@@ -10,7 +10,8 @@
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "tsx --test tests/*.test.ts",
     "test:e2e": "playwright test --config=playwright.config.ts",
-    "debug:seasons": "tsx tests/diagnostics.ts"
+    "debug:seasons": "tsx tests/diagnostics.ts",
+    "debug:club-creation": "tsx tests/club-creation-diagnostics.ts"
   },
   "devDependencies": {
     "@babel/core": "^7.25.2",
@@ -59,5 +60,8 @@
     "typescript": "~6.0.3",
     "zod": "catalog:",
     "zod-validation-error": "^3.4.0"
+  },
+  "dependencies": {
+    "@expo-google-fonts/cinzel": "^0.4.2"
   }
 }

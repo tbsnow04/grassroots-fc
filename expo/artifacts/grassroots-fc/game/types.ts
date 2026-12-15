@@ -4,6 +4,14 @@ export type PlayStyle = 'Possession' | 'Counter-attack' | 'High press';
 export type LegacyTempo = 'Defensive' | 'Balanced' | 'Attacking';
 export type PlayerRole='Key player'|'Starter'|'Rotation'|'Squad';
 export type Attributes = Record<'passing' | 'shooting' | 'tackling' | 'speed' | 'stamina' | 'composure', number>;
+export type ClubRegion='North East'|'North West'|'Yorkshire'|'Midlands'|'East'|'South East'|'South West';
+export type GroundStyle='Traditional'|'Industrial'|'Modern'|'Coastal'|'Parkland';
+export type StartingSquad='Young and hungry'|'Balanced'|'Experienced';
+export interface ClubIdentity {
+  home:import('./clubIdentity').Kit;
+  away:import('./clubIdentity').Kit;
+  badge:import('./clubIdentity').Badge;
+}
 export interface PotentialRange { min:number; max:number }
 export interface PlayerContract {
   weeklyWage:number;endSeason:number;role:PlayerRole;
@@ -49,6 +57,8 @@ export interface YouthAcademy {
 export interface Club {
   id: string; name: string; squad: Player[]; formation: Formation; style: PlayStyle;
   lineup: (number | null)[]; fanInterest: number; division: number;
+  identity?:ClubIdentity;town?:string;region?:ClubRegion;nickname?:string;managerName?:string;
+  groundStyle?:GroundStyle;rivalId?:string|null;rivalDistanceMiles?:number;derbyName?:string;
 }
 export interface TableRow {
   clubId: string; p: number; w: number; d: number; l: number; gf: number; ga: number; pts: number;
@@ -154,7 +164,7 @@ export interface MatchTotals { goals: number; games: number; homeWins: number; d
 export interface SeasonTotals extends MatchTotals { operatingNet: number; totalIncome: number; totalWages: number }
 export interface DivisionState { division: number; table: TableRow[]; schedule: Fixture[][]; totals: MatchTotals }
 export interface GameState {
-  version: 5; rng: number; nextId: number; ownClubId: string; clubs: Club[];
+  version: 6; rng: number; nextId: number; ownClubId: string; clubs: Club[];
   season: number; round: number; division: number; cash: number; progressIndex: number; facilities:string[];
   leagues: DivisionState[]; market: MarketPlayer[]; listings: Listing[];freeAgents:Player[];shortlist:number[];
   transferBids:TransferBid[];incomingBids:IncomingBid[];preContracts:PreContract[];
@@ -166,6 +176,7 @@ export interface GameState {
   aiQualityTargets?:number[];
   aiTransfers?:{season:number;clubId:string;playerId:number;replacedId?:number;reason:'vacancy'|'signing'|'market'}[];
   debtWarning?:boolean;
+  derbyHistory?:{season:number;round:number;homeId:string;awayId:string;homeGoals:number;awayGoals:number}[];
 }
 export type LegacyPlayer=Omit<Player,'contract'|'seasonStats'>&{contract?:PlayerContract;seasonStats?:PlayerSeasonStats[]};
 export type LegacyGameState = Omit<GameState,'version'|'facilities'|'leagues'|'clubs'|'totals'|'summaries'|'objectives'|'academy'|'freeAgents'|'shortlist'|'market'|'transferBids'|'incomingBids'|'preContracts'> & {

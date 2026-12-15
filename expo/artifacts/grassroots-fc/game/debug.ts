@@ -5,6 +5,7 @@ import { seededRandom } from './random';
 import { autoLineup, teamStrength } from './lineup';
 import { simulateMatch } from './sim';
 import { createPlayerContract, renewalDemand } from './contracts';
+import type { ClubSetup } from './clubCreation';
 export interface DebugReport {
   seed:number; seasons:number; games:number; goals:number; goalsPerMatch:number;
   homeWinPct:number; drawPct:number; awayWinPct:number; rows:SeasonSummary[];
@@ -51,8 +52,8 @@ export function runDebug(seasons=10,seed=20261202):DebugReport {
   };
 }
 
-export function runAutoManagerDebug(seasons=10,seed=20261202):DebugReport&{renewals:number;renewalsBySeason:number[]} {
-  const game=createGame(seed);
+export function runAutoManagerDebug(seasons=10,seed=20261202,setup?:ClubSetup):DebugReport&{renewals:number;renewalsBySeason:number[]} {
+  const game=createGame(seed,setup);
   let renewals=0;const renewalsBySeason:number[]=[];
   for(let season=0;season<seasons;season++) {
     for(let round=0;round<14;round++)playRound(game,round===13);

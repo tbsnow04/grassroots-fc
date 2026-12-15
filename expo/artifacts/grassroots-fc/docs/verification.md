@@ -4,9 +4,52 @@ These are actual outputs from the current local implementation, not hand-entered
 
 ## Current task verification
 
-The current implementation passed app typecheck and the full local suite (**157 tests, 0 failed**). The Playwright suite passed **9/9** at mobile-sized viewports, including the contract clause on profile and renewal screens.
+The current implementation passed app typecheck and the full local suite (**165 tests, 0 failed**). The Playwright suite passed **10/10** at mobile-sized viewports, including the seven-step club creator and post-creation kit/badge editing. iOS and Android JavaScript exports passed; these exports do not establish physical-device rendering.
 
 Starting contract assignment was checked across 50 new worlds: remaining-season buckets were **4,800 / 4,800 / 4,800 / 3,600 / 3,600** across the five lengths, with a maximum of **5/18 players (27.8%)** expiring together. Players aged 30+ averaged **1.31 years** remaining; high-rated players aged 23 or younger averaged **4.43 years**.
+
+### Seven-step club creator
+
+The supplied `clubIdentity.ts` was copied byte-for-byte at **111,763 bytes**. All 120 town suggestions are unique; 23 AI clubs have saved region and identity data. The artwork tests cover all 33 kit pattern/collar pairs and all 1,710 badge shape/background/symbol combinations. Version-five careers migrate to version six with deterministic club identities and retain their existing club names and RNG.
+
+The seven-step flow and the later “Refresh kits and badge” editor passed Playwright at **390×664**. The roundel’s curved `textPath` rendered in the web preview with one `EST. 2026` line. The native JavaScript exports succeeded, but no physical phone visual check was available.
+
+The 10-season automatic-manager runs use the same seed sequence, renew players at or above division-average OVR at their asked terms, and start with £80,000. Every season-end balance stayed positive; every average squad age remained between 18 and 35.
+
+| Starting squad | Season | Division | Pos | Renewals | Avg age | Cash | Income | Wages | Net |
+| --- | ---: | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Young and hungry | 1 | Division Two | 8 | 0 | 22.94 | 124,486 | 299,548 | 261,562 | 37,986 |
+| Young and hungry | 2 | Division Two | 6 | 0 | 23.83 | 169,359 | 295,475 | 272,902 | 22,573 |
+| Young and hungry | 3 | Division Two | 8 | 2 | 24.83 | 192,894 | 302,033 | 284,998 | 17,035 |
+| Young and hungry | 4 | Division Two | 5 | 5 | 25.89 | 200,879 | 302,361 | 295,876 | 6,485 |
+| Young and hungry | 5 | Division Two | 7 | 6 | 27.06 | 198,875 | 298,564 | 307,468 | -8,904 |
+| Young and hungry | 6 | Division Two | 1 | 5 | 27.83 | 243,708 | 312,109 | 316,876 | -4,767 |
+| Young and hungry | 7 | Division One | 7 | 2 | 27.89 | 249,347 | 441,237 | 445,858 | -4,621 |
+| Young and hungry | 8 | Division Two | 1 | 4 | 27.06 | 277,227 | 311,474 | 327,194 | -15,720 |
+| Young and hungry | 9 | Division One | 5 | 3 | 27.61 | 297,610 | 444,767 | 448,084 | -3,317 |
+| Young and hungry | 10 | Division One | 7 | 2 | 27.44 | 275,111 | 419,229 | 442,988 | -23,759 |
+| Balanced | 1 | Division Two | 5 | 2 | 25.67 | 101,592 | 305,076 | 305,984 | -908 |
+| Balanced | 2 | Division Two | 6 | 0 | 25.22 | 114,432 | 304,736 | 308,196 | -3,460 |
+| Balanced | 3 | Division Two | 4 | 0 | 25.72 | 146,941 | 312,237 | 308,728 | 3,509 |
+| Balanced | 4 | Division Two | 7 | 4 | 26.17 | 155,135 | 311,814 | 310,520 | 1,294 |
+| Balanced | 5 | Division Two | 4 | 7 | 26.28 | 157,782 | 306,447 | 310,800 | -4,353 |
+| Balanced | 6 | Division Two | 2 | 2 | 26.72 | 178,450 | 305,432 | 315,364 | -9,932 |
+| Balanced | 7 | Division One | 8 | 0 | 26.28 | 151,886 | 417,670 | 444,934 | -27,264 |
+| Balanced | 8 | Division Two | 5 | 9 | 26.83 | 122,460 | 295,834 | 326,760 | -30,926 |
+| Balanced | 9 | Division Two | 6 | 3 | 27.44 | 111,373 | 300,855 | 319,242 | -18,387 |
+| Balanced | 10 | Division Two | 3 | 10 | 27.17 | 114,316 | 303,101 | 315,658 | -12,557 |
+| Experienced | 1 | Division Two | 3 | 2 | 28.61 | 49,219 | 311,587 | 357,868 | -46,281 |
+| Experienced | 2 | Division Two | 7 | 2 | 27.83 | 15,168 | 307,845 | 348,796 | -40,951 |
+| Experienced | 3 | Division Two | 1 | 2 | 27.17 | 35,372 | 309,880 | 339,276 | -29,396 |
+| Experienced | 4 | Division One | 5 | 1 | 26.06 | 63,302 | 444,104 | 461,874 | -17,770 |
+| Experienced | 5 | Division One | 1 | 2 | 26.22 | 149,800 | 447,860 | 453,362 | -5,502 |
+| Experienced | 6 | Premier Division | 6 | 0 | 26.33 | 204,099 | 630,947 | 640,248 | -9,301 |
+| Experienced | 7 | Premier Division | 7 | 0 | 26.61 | 209,199 | 620,866 | 642,166 | -21,300 |
+| Experienced | 8 | Division One | 3 | 7 | 26.72 | 201,460 | 433,305 | 475,944 | -42,639 |
+| Experienced | 9 | Division One | 2 | 8 | 26.72 | 214,754 | 432,432 | 462,938 | -30,506 |
+| Experienced | 10 | Premier Division | 3 | 0 | 27.22 | 289,844 | 620,930 | 644,840 | -23,910 |
+
+Final 10-season cash changes: Young and hungry **+£195,111** (low £124,486); Balanced **+£34,316** (low £101,592); Experienced **+£209,844** (low £15,168). Age ranges: **22.94–27.89**, **25.22–27.44**, and **26.06–28.61**, respectively.
 
 ### Ten-season no-action career
 
@@ -60,10 +103,12 @@ Academy graduates receive the cap only on promotion for new cohorts; old `academ
 pnpm --filter @workspace/grassroots-fc typecheck
 pnpm --filter @workspace/grassroots-fc run test
 pnpm --filter @workspace/grassroots-fc run debug:seasons -- --save
+pnpm --filter @workspace/grassroots-fc run debug:club-creation
+pnpm --filter @workspace/grassroots-fc test:e2e
 pnpm --filter @workspace/grassroots-fc exec expo export --platform ios --platform android --output-dir ../../generated-artifacts/native-check
 ```
 
-Typecheck and all 157 tests passed. The debug command does not mutate the live career; its seeded JSON snapshot is saved under ignored `generated-artifacts/verification/engine-checks.json`.
+Typecheck, all 165 unit tests, and all 10 Playwright tests passed. The simulation diagnostics do not mutate the live career; their seeded JSON snapshot is saved under ignored `generated-artifacts/verification/engine-checks.json`.
 
 ## Previous ten-season baseline (superseded above)
 

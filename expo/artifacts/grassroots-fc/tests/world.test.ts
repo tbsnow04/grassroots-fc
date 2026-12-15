@@ -126,7 +126,8 @@ test('midseason v2 save migration preserves career data and catches up only adde
   const active=divisionState(fresh);
   const legacy:LegacyGameState={
     ...rest,version:2,
-    clubs:fresh.clubs.filter(c=>c.division===fresh.division).map(({division,style,squad,...club})=>({
+    clubs:fresh.clubs.filter(c=>c.division===fresh.division).map(({division,style,squad,identity,town,region,
+      nickname,managerName,groundStyle,rivalId,rivalDistanceMiles,derbyName,...club})=>({
       ...club,squad:squad.map(({contract,seasonStats,...player})=>player),
       tempo:style==='Possession'?'Balanced':style==='Counter-attack'?'Attacking':'Defensive',
     })),
@@ -138,12 +139,14 @@ test('midseason v2 save migration preserves career data and catches up only adde
     summaries:[],
   };
   const raw=JSON.stringify(legacy),upgraded=parseSave(raw);
-  assert.equal(upgraded.version,5);assert.equal(upgraded.clubs.length,24);
+  assert.equal(upgraded.version,6);assert.equal(upgraded.clubs.length,24);
   assert.equal(upgraded.cash,legacy.cash);assert.equal(upgraded.round,4);assert.equal(upgraded.rng,legacy.rng);
-  assert.deepEqual(upgraded.clubs.slice(0,8).map(({division,style,squad,...c})=>({
+  assert.deepEqual(upgraded.clubs.slice(0,8).map(({division,style,squad,identity,town,region,
+    nickname,managerName,groundStyle,rivalId,rivalDistanceMiles,derbyName,...c})=>({
     ...c,squad:squad.map(({contract,seasonStats,...player})=>player),
     tempo:style==='Possession'?'Balanced':style==='Counter-attack'?'Attacking':'Defensive',
   })),legacy.clubs);
+  assert.ok(upgraded.clubs.slice(0,8).every(club=>club.identity&&club.town&&club.region));
   assert.deepEqual(divisionState(upgraded).table,legacy.table);
   assert.equal(upgraded.totals.games,48);assert.ok(upgraded.leagues.every(l=>l.totals.games===16));
   const copy=parseSave(JSON.stringify(upgraded));playRound(upgraded);playRound(copy);

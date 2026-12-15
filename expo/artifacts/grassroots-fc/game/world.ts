@@ -10,11 +10,56 @@ import {
 } from './contracts';
 import { MAX_SQUAD_SIZE } from './constants';
 import { surnameKeyForName } from './playerNames';
+import { randomIdentity } from './clubIdentity';
+import { AI_CLUB_LOCATIONS, applyStartingSquad, badgeEstText, clubNameFor } from './clubCreation';
+import type { ClubSetup } from './clubCreation';
+import { seededRandom } from './random';
 export const CLUB_NAMES=[
   'Grassroots FC','Frostgate Athletic','Ironbridge United','Redwood Town','Cobalt Rovers','Ashford Dynamo','Marlowe City','Thistledown FC',
   'Brambleford United','Eastmere Town','Kingswell Rovers','Northwick Athletic','Stonehaven FC','Westbrook City','Oakridge Albion','Harbour Vale',
   'Aldercrest City','Blackwater Athletic','Crownfield United','Dunwick Rovers','Elmstead FC','Highmoor Town','Ridgeway Albion','Silverlake City',
 ];
+export function assignInitialClubIdentities(
+  clubs:Club[],ownClubId:string,seed:number,setup?:ClubSetup,
+):void {
+  let aiIndex=0;
+  for(const club of clubs) {
+    const isOwn=club.id===ownClubId;
+    const clubIndex=Number(club.id.replace('club-',''));
+    const location=isOwn
+      ?{town:setup?.town??'Grassroots',region:setup?.region??'North West' as const}
+      :AI_CLUB_LOCATIONS[aiIndex++]!;
+    const name=isOwn&&setup?clubNameFor(setup.town,setup.ending):club.name;
+    const identitySeed=stableIdentitySeed(seed,club.id);
+    const year=String(1900+(Math.max(0,clubIndex)*17)%120);
+    const generated=randomIdentity(seededRandom(identitySeed),name,year);
+    generated.badge.est=badgeEstText(generated.badge.shape,year);
+    club.name=name;
+    club.town=location.town;
+    club.region=location.region;
+    if(isOwn&&setup) {
+      const badge={...setup.identity.badge,name:name.toLocaleUpperCase('en-GB')};
+      if(badge.est)badge.est=badgeEstText(badge.shape,badge.est.replace(/^EST\.\s*/,''));
+      club.identity={...setup.identity,badge};
+    } else club.identity=generated;
+    if(isOwn) {
+      club.nickname=setup?.nickname??'The Club';
+      club.managerName=setup?.managerName??'Manager';
+      club.groundStyle=setup?.groundStyle??'Traditional';
+      club.rivalId=setup?.rivalId??null;
+      if(setup) {
+        club.rivalDistanceMiles=setup.rivalDistanceMiles;
+        club.derbyName=setup.derbyName;
+        applyStartingSquad(club,setup.startingSquad,club.division);
+      }
+    }
+  }
+}
+function stableIdentitySeed(seed:number,clubId:string):number {
+  let hash=2166136261;
+  for(const char of clubId)hash=Math.imul(hash^char.charCodeAt(0),16777619);
+  return (seed^hash)>>>0||1;
+}
 export function generateClub(game:Pick<GameState,'nextId'>,rng:Random,index:number,division:number):Club {
   const club:Club={id:`club-${index}`,name:CLUB_NAMES[index]!,division,squad:[],formation:'4-4-2',style:'Possession',lineup:[],fanInterest:50};
   for(const position of POSITIONS) for(let n=0;n<SQUAD_COUNTS[position];n++) {

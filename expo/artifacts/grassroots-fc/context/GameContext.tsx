@@ -3,16 +3,19 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import type { GameState } from '@/game/types';
 import { createGame } from '@/game/game';
 import { BACKUP_KEY, parseSave, SAVE_KEY } from '@/game/save';
+import type { ClubSetup } from '@/game/clubCreation';
 
 interface GameContextValue {
-  game:GameState|null; ready:boolean; error:string|null; saveStatus:string;
+  game:GameState|null; ready:boolean; error:string|null; saveStatus:string;creationOpen:boolean;
   act:(change:(game:GameState)=>void)=>boolean; retryLoad:()=>void;
-  retrySave:()=>void; newGame:()=>void; restoreBackup:()=>void; clearError:()=>void;
+  retrySave:()=>void; beginNewGame:()=>void;cancelNewGame:()=>void;newGame:(setup:ClubSetup)=>void;
+  restoreBackup:()=>void; clearError:()=>void;
 }
 const Context=createContext<GameContextValue|null>(null);
 export function GameProvider({children}:{children:React.ReactNode}) {
   const [game,setGame]=useState<GameState|null>(null);
   const [ready,setReady]=useState(false),[error,setError]=useState<string|null>(null),[saveStatus,setSaveStatus]=useState('Loading save…');
+  const [creationOpen,setCreationOpen]=useState(false);
   const current=useRef<GameState|null>(null),queue=useRef<Promise<void>>(Promise.resolve());
   const save=(value:GameState) => {
     const serialized=JSON.stringify(value);
@@ -36,9 +39,11 @@ export function GameProvider({children}:{children:React.ReactNode}) {
     try {
       await queue.current;
       const raw=await AsyncStorage.getItem(SAVE_KEY);
-      const value=raw?parseSave(raw):createGame();
-      install(value);
-      if(!raw) save(value); else setSaveStatus('Saved on this device');
+      if(raw) {
+        install(parseSave(raw));setCreationOpen(false);setSaveStatus('Saved on this device');
+      } else {
+        current.current=null;setGame(null);setReady(true);setCreationOpen(true);setSaveStatus('New club setup');
+      }
     } catch(e) {setError(e instanceof Error?e.message:'Unable to load your save.');setSaveStatus('Save not loaded');}
   };
   useEffect(()=>{void load();},[]);
@@ -55,13 +60,18 @@ export function GameProvider({children}:{children:React.ReactNode}) {
       const raw=await AsyncStorage.getItem(BACKUP_KEY);
       if(!raw) throw new Error('No recovery save is available.');
       const value=parseSave(raw);
-      install(value);setError(null);save(value);
+      install(value);setCreationOpen(false);setError(null);save(value);
     } catch(e) {setError(e instanceof Error?e.message:'Could not restore the recovery save.');}
   };
   return <Context.Provider value={{
-    game,ready,error,saveStatus,act,retryLoad:()=>{void load();},
+    game,ready,error,saveStatus,creationOpen,act,retryLoad:()=>{void load();},
     retrySave:()=>{if(current.current) save(current.current);},
-    newGame:()=>{const value=createGame();install(value);setError(null);save(value);},
+    beginNewGame:()=>setCreationOpen(true),
+    cancelNewGame:()=>{if(current.current)setCreationOpen(false);},
+    newGame:(setup:ClubSetup)=>{
+      const value=createGame(20261202,setup);
+      install(value);setCreationOpen(false);setError(null);save(value);
+    },
     restoreBackup:()=>{void restoreBackup();},clearError:()=>setError(null),
   }}>{children}</Context.Provider>;
 }

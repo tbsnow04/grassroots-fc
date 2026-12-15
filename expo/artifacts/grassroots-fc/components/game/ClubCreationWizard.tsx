@@ -1,0 +1,645 @@
+import React, { useMemo, useState } from 'react';
+import {
+  KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View,
+} from 'react-native';
+import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { G, Path, Rect, Svg, SvgXml, Circle } from 'react-native-svg';
+import colors from '@/constants/colors';
+import { createGame } from '@/game/game';
+import { DIVISIONS } from '@/game/league';
+import {
+  BACKGROUND_LABELS, BADGE_BACKGROUNDS, BADGE_SHAPES, COLLAR_LABELS, COLLARS,
+  COLOURS, PATTERN_LABELS, PATTERNS, SYMBOLS, SYMBOL_CATEGORY_LABELS,
+  badgeSvg, shirtSvg, shortsSvg, socksSvg, symbolSvg,
+} from '@/game/clubIdentity';
+import type { Badge, Collar, ColourId, Kit, SymbolCategory } from '@/game/clubIdentity';
+import {
+  CLUB_ENDINGS, CLUB_REGIONS,
+  ENGLISH_TOWNS, GROUND_STYLES, STARTING_SQUADS, clubNameFor, derbyNameFor,
+  badgeEstText, defaultClubSetup, nicknameSuggestions, rivalryDistance,
+} from '@/game/clubCreation';
+import type { ClubSetup } from '@/game/clubCreation';
+import type { Club, GroundStyle, StartingSquad } from '@/game/types';
+import { ClubBadge } from './ClubBadge';
+import { Button, Note, PillChip, money, s } from './UI';
+
+const c=colors.light;
+const colorEntries=Object.entries(COLOURS) as [ColourId,string][];
+const contrastColor=(value:string,against:string)=>value===against
+  ?against===COLOURS.white?COLOURS.navy:COLOURS.white
+  :value;
+const quickSymbols=['castle','lion','fox','deer','eagle-emblem','oak','galleon'];
+const CATEGORY_FILTERS=['All','animals','town','nature','trades'] as const;
+type CategoryFilter=typeof CATEGORY_FILTERS[number];
+
+function freshDraft():ClubSetup {
+  return defaultClubSetup();
+}
+function Label({children}:{children:React.ReactNode}) {
+  const content=typeof children==='string'?children.toLocaleUpperCase('en-GB'):children;
+  return <Text style={styles.label}>{content}</Text>;
+}
+function ColorSwatches({selected,onSelect,idPrefix}:{selected:string;onSelect:(value:string)=>void;idPrefix:string}) {
+  return <View style={styles.swatches}>
+    {colorEntries.map(([key,value])=><Pressable key={key} testID={`${idPrefix}-${key}`}
+      accessibilityRole="button" accessibilityLabel={`${key} colour`}
+      accessibilityState={{selected:selected===value}} onPress={()=>onSelect(value)}
+      style={[styles.swatch,{backgroundColor:value,borderColor:selected===value?c.primary:c.border,
+        borderWidth:selected===value?3:1}]}/>)}
+  </View>;
+}
+function MiniSymbol({symbol,selected,onPress,id}:{symbol:string;selected?:boolean;onPress?:()=>void;id?:string}) {
+  const item=SYMBOLS.find(candidate=>candidate.id===symbol);
+  const xml=`<svg viewBox="-28 -28 56 56" xmlns="http://www.w3.org/2000/svg">${symbolSvg(symbol,COLOURS.amber,COLOURS.navy)}</svg>`;
+  return <Pressable testID={id} disabled={!onPress} accessibilityRole={onPress?'button':undefined}
+    accessibilityLabel={item?.label??symbol} accessibilityState={selected===undefined?undefined:{selected}}
+    onPress={onPress} style={[styles.symbolCell,selected&&styles.selectedCell]}>
+    <View style={styles.symbolArt}><SvgXml xml={xml} width={30} height={30}/></View>
+    <Text numberOfLines={1} style={styles.symbolLabel}>{item?.label??symbol}</Text>
+  </Pressable>;
+}
+function SectionChips<T extends string>({values,selected,onSelect,idPrefix,label}:{values:readonly T[];selected:T;
+  onSelect:(value:T)=>void;idPrefix:string;label:(value:T)=>string}) {
+  return <View style={styles.chipWrap}>{values.map(value=><PillChip key={value} id={`${idPrefix}-${value.toLowerCase().replaceAll(' ','-')}`}
+    title={label(value)} selected={selected===value} onPress={()=>onSelect(value)}/>)}</View>;
+}
+function ShirtPreview({kit,badge,small=false}:{kit:Kit;badge:Badge;small?:boolean}) {
+  return <SvgXml xml={shirtSvg(kit,{badge,sponsor:!small})} width={small?46:'100%'} height={small?42:236}/>;
+}
+function GroundIllustration({style}:{style:GroundStyle}) {
+  const grass=COLOURS.green,sky=COLOURS.sky,navy=COLOURS.navy,brick=COLOURS.claret,metal=COLOURS.black;
+  return <Svg width={120} height={52} viewBox="0 0 120 52">
+    <Rect x="0" y="0" width="120" height="43" fill={sky} opacity=".24"/>
+    <Rect x="0" y="43" width="120" height="9" fill={grass}/>
+    {style==='Traditional'&&<G fill={brick}>
+      <Path d="M5 29h28v14H5zM3 29l16-8 16 8zM38 23h50v20H38zM35 23l28-13 28 13zM92 30h22v13H92zM90 30l13-7 13 7z"/>
+      <Path d="M10 34h4v5h-4zm10 0h4v5h-4zm26 2h7v7h-7zm14 0h7v7h-7zm14 0h7v7h-7zm22-2h4v5h-4z" fill={COLOURS.amber}/>
+    </G>}
+    {style==='Industrial'&&<G fill={metal}>
+      <Path d="M3 28h35v15H3zM38 24h48v19H38zM86 31h30v12H86zM8 18h5v12H8zM93 10h5v22h-5z"/>
+      <Path d="M0 27h40M36 22h53M82 30h36" stroke={navy} strokeWidth="2"/>
+    </G>}
+    {style==='Modern'&&<G fill="none" stroke={COLOURS.white} strokeWidth="4">
+      <Path d="M5 35Q60 2 115 35M13 39Q60 12 107 39"/>
+      <Path d="M8 39h104M15 32v11m22-17v17m23-23v23m23-17v17m22-11v11" stroke={navy} strokeWidth="2"/>
+    </G>}
+    {style==='Coastal'&&<G>
+      <Rect x="0" y="37" width="120" height="6" fill={COLOURS.royal}/>
+      <Rect x="10" y="28" width="18" height="9" fill={COLOURS.white}/>
+      <Rect x="35" y="24" width="27" height="13" fill={COLOURS.white}/>
+      <Rect x="70" y="29" width="15" height="8" fill={COLOURS.white}/>
+      <Path d="M92 29V9m0 0 9 4-9 4" stroke={brick} strokeWidth="2"/>
+      <Path d="M108 29V13m0 0 8 4-8 4" stroke={navy} strokeWidth="2"/>
+    </G>}
+    {style==='Parkland'&&<G>
+      <Circle cx="14" cy="27" r="11" fill={grass}/><Circle cx="106" cy="25" r="13" fill={grass}/>
+      <Circle cx="25" cy="33" r="8" fill={COLOURS.green}/><Circle cx="96" cy="33" r="9" fill={COLOURS.green}/>
+      <Path d="M45 31h33v12H45zM42 31l19-12 20 12z" fill={brick}/>
+    </G>}
+  </Svg>;
+}
+function ProgressDots({count}:{count:number}) {
+  return <View style={styles.dots}>{Array.from({length:5},(_,index)=><View key={index}
+    style={[styles.dot,index<count&&styles.dotActive]}/>)}</View>;
+}
+function ReviewRow({label,value,onPress,testID}:{label:string;value:string;onPress:()=>void;testID:string}) {
+  return <Pressable testID={testID} accessibilityRole="button" onPress={onPress} style={styles.reviewRow}>
+    <Text style={styles.reviewLabel}>{label}</Text><Text numberOfLines={1} style={styles.reviewValue}>{value}</Text>
+  </Pressable>;
+}
+function IdentityStripeCard({children}:{children:React.ReactNode}) {
+  return <View style={styles.identityCard}>
+    <View pointerEvents="none" style={styles.identityStripes}>
+      {Array.from({length:16},(_,index)=><View key={index} style={styles.identityStripe}/>)}
+    </View>{children}
+  </View>;
+}
+
+export function ClubCreationWizard({onCreate,onSaveIdentity,onCancel,canCancel=false,mode='create',
+  initialIdentity,displayName}:{
+  onCreate?:(setup:ClubSetup)=>void;
+  onSaveIdentity?:(identity:ClubSetup['identity'])=>void;
+  onCancel:()=>void;canCancel?:boolean;mode?:'create'|'edit';
+  initialIdentity?:ClubSetup['identity'];displayName?:string;
+}) {
+  const insets=useSafeAreaInsets();
+  const previewGame=useMemo(()=>createGame(20261202),[]);
+  const [draft,setDraft]=useState<ClubSetup>(()=> {
+    const initial=freshDraft();
+    return initialIdentity?{...initial,identity:{
+      home:{...initialIdentity.home},away:{...initialIdentity.away},badge:{...initialIdentity.badge},
+    }}:initial;
+  });
+  const [step,setStep]=useState(mode==='edit'?2:1);
+  const [townFocused,setTownFocused]=useState(false);
+  const [nicknameEditing,setNicknameEditing]=useState(false);
+  const [kitSide,setKitSide]=useState<'Home'|'Away'>('Home');
+  const [badgeColorTarget,setBadgeColorTarget]=useState<'field'|'second'|'metal'>('field');
+  const [symbolGrid,setSymbolGrid]=useState(false);
+  const [symbolCategory,setSymbolCategory]=useState<CategoryFilter>('All');
+  const clubName=displayName??clubNameFor(draft.town,draft.ending);
+  const badge={...draft.identity.badge,name:clubName.toLocaleUpperCase('en-GB')};
+  const identity={...draft.identity,badge};
+  const candidates=previewGame.clubs.filter(club=>club.id!==previewGame.ownClubId&&club.region===draft.region).slice(0,4);
+  const selectedRival=candidates.find(club=>club.id===draft.rivalId)??candidates[0];
+  const currentKitKey=kitSide==='Home'?'home':'away';
+  const currentKit=draft.identity[currentKitKey];
+  const excludedTowns=new Set(previewGame.clubs.filter(club=>club.id!==previewGame.ownClubId)
+    .map(club=>club.town?.toLocaleLowerCase('en-GB')).filter((town):town is string=>Boolean(town)));
+  const query=draft.town.trim().toLocaleLowerCase('en-GB');
+  const townSuggestions=ENGLISH_TOWNS.filter(town=>!excludedTowns.has(town.name.toLocaleLowerCase('en-GB'))
+    &&(!query||town.name.toLocaleLowerCase('en-GB').includes(query))).slice(0,5);
+  const matchingNicknames=nicknameSuggestions(draft.town);
+  const customNickname=!matchingNicknames.includes(draft.nickname);
+  const filteredSymbols=symbolCategory==='All'?SYMBOLS:SYMBOLS.filter(symbol=>symbol.category===symbolCategory);
+  const scroll=(
+    <ScrollView style={styles.body} contentContainerStyle={styles.bodyContent} keyboardShouldPersistTaps="handled"
+      keyboardDismissMode="interactive" showsVerticalScrollIndicator={false}>
+      {symbolGrid?<>
+        <View style={styles.symbolGridTitleRow}>
+          <Text style={styles.screenTitle}>Choose a symbol</Text>
+          <Pressable testID="creation-symbol-grid-close" accessibilityRole="button" accessibilityLabel="Back to badge design"
+            onPress={()=>setSymbolGrid(false)}><Text style={styles.closeText}>×</Text></Pressable>
+        </View>
+        <View style={styles.chipWrap}>{CATEGORY_FILTERS.map(category=><PillChip key={category}
+          title={category==='All'?'All':SYMBOL_CATEGORY_LABELS[category as SymbolCategory]}
+          id={`creation-symbol-category-${category}`} selected={symbolCategory===category}
+          onPress={()=>setSymbolCategory(category)}/>)}</View>
+        {CATEGORY_FILTERS.filter(category=>category==='All'||symbolCategory==='All'||symbolCategory===category)
+          .filter(category=>category!=='All').map(category=>{
+            const rows=SYMBOLS.filter(symbol=>symbol.category===category&&filteredSymbols.includes(symbol));
+            return rows.length?<View key={category} style={styles.symbolGroup}>
+              <View style={styles.symbolGroupHead}><Text style={styles.label}>{SYMBOL_CATEGORY_LABELS[category]}</Text>
+                <Text style={s.note}>{rows.length}</Text></View>
+              <View style={styles.symbolGrid}>{rows.map(symbol=><MiniSymbol key={symbol.id} symbol={symbol.id}
+                selected={badge.symbol===symbol.id} id={`creation-symbol-${symbol.id}`}
+                onPress={()=>{setDraft(current=>({...current,identity:{...current.identity,badge:{
+                  ...current.identity.badge,symbol:symbol.id,
+                }}}));setSymbolGrid(false);}}/>)}</View>
+            </View>:null;
+        })}
+        <Note>Every symbol works with every badge shape and colour.</Note>
+      </>:<>
+        {step===1&&<View style={styles.stepContent}>
+          <Text style={styles.screenTitle}>Name your club</Text>
+          <Text style={styles.intro}>Your home town sets your region, your nearby rivals and what the crowd sings.</Text>
+          <Label>Home town</Label>
+          <TextInput testID="creation-town-input" value={draft.town} onChangeText={value=>{
+            const match=ENGLISH_TOWNS.find(town=>town.name.toLocaleLowerCase('en-GB')===value.trim().toLocaleLowerCase('en-GB'));
+            const region=match?.region??draft.region;
+            const options=previewGame.clubs.filter(club=>club.id!==previewGame.ownClubId&&club.region===region).slice(0,4);
+            const rival=options.find(club=>club.id===draft.rivalId)??options[0];
+            setDraft(current=>({...current,town:value,region,rivalId:rival?.id??'',rivalDistanceMiles:rival?rivalryDistance(value,rival.id):0,
+              derbyName:rival?derbyNameFor(options.indexOf(rival)):''}));
+          }} onFocus={()=>setTownFocused(true)} onBlur={()=>setTownFocused(false)}
+            placeholder="Enter a home town" returnKeyType="done" maxLength={28}
+            style={styles.input} accessibilityLabel="Home town"/>
+          <Note>Pick from 120 English towns, or type your own.</Note>
+          {townFocused&&townSuggestions.length>0&&<View style={styles.suggestionList}>
+            {townSuggestions.map(town=><Pressable key={town.name} testID={`town-suggestion-${town.name}`}
+              onPress={()=>{const options=previewGame.clubs.filter(club=>club.id!==previewGame.ownClubId&&club.region===town.region).slice(0,4);
+                const rival=options[0];setDraft(current=>({...current,town:town.name,region:town.region,
+                  rivalId:rival?.id??'',rivalDistanceMiles:rival?rivalryDistance(town.name,rival.id):0,
+                  derbyName:rival?derbyNameFor(0):''}));setTownFocused(false);}}>
+              <Text style={styles.suggestionText}>{town.name}<Text style={s.note}> · {town.region}</Text></Text>
+            </Pressable>)}
+          </View>}
+          <Label>Region</Label>
+          <View style={styles.chipWrap}>{CLUB_REGIONS.map(region=><PillChip key={region}
+            title={region} selected={draft.region===region} id={`creation-region-${region.toLowerCase().replaceAll(' ','-')}`}
+            onPress={()=>{
+              const options=previewGame.clubs.filter(club=>club.id!==previewGame.ownClubId&&club.region===region).slice(0,4);
+              const rival=options.find(club=>club.id===draft.rivalId)??options[0];
+              setDraft(current=>({...current,region,rivalId:rival?.id??'',rivalDistanceMiles:rival?rivalryDistance(current.town,rival.id):0,
+                derbyName:rival?derbyNameFor(options.indexOf(rival)):''}));
+            }}/>)}</View>
+          <Label>Club name</Label>
+          <View style={styles.chipWrap}>{CLUB_ENDINGS.map(ending=><PillChip key={ending}
+            title={ending} selected={draft.ending===ending} id={`creation-ending-${ending.toLowerCase().replaceAll(' ','-')}`}
+            onPress={()=>setDraft(current=>({...current,ending}))}/>)}</View>
+          <View style={styles.nicknameHeading}><Label>Nickname</Label>
+            <Pressable testID="creation-nickname-custom" onPress={()=>setNicknameEditing(!nicknameEditing)}>
+              <Text style={styles.linkText}>{nicknameEditing?'Suggestions':'Type your own'}</Text>
+            </Pressable>
+          </View>
+          {nicknameEditing
+            ?<TextInput testID="creation-nickname-input" value={draft.nickname} onChangeText={nickname=>setDraft(current=>({...current,nickname}))}
+              placeholder="Your club nickname" maxLength={24} style={styles.input}/>
+            :<View style={styles.chipWrap}>{matchingNicknames.map(nickname=><PillChip key={nickname}
+              title={nickname} selected={draft.nickname===nickname} id={`creation-nickname-${nickname.toLowerCase().replaceAll(' ','-')}`}
+              onPress={()=>setDraft(current=>({...current,nickname}))}/>)}</View>}
+          <IdentityStripeCard>
+            <Text style={styles.heroKicker}>{draft.region.toLocaleUpperCase('en-GB')} · DIVISION TWO</Text>
+            <Text numberOfLines={1} style={styles.heroTitle}>{clubName}</Text>
+            <Text style={styles.heroSub}>“{draft.nickname||'Your club'}” · founded 2026</Text>
+          </IdentityStripeCard>
+        </View>}
+
+        {step===2&&<View style={styles.stepContent}>
+          <Text style={styles.screenTitle}>Design your kits</Text>
+          <View style={styles.segmentTrack}>{(['Home','Away'] as const).map(value=><Pressable key={value}
+            testID={`creation-kit-${value.toLowerCase()}`} accessibilityRole="tab" accessibilityState={{selected:kitSide===value}}
+            onPress={()=>setKitSide(value)} style={[styles.segment,kitSide===value&&styles.segmentSelected]}>
+            <Text style={[styles.segmentText,kitSide===value&&styles.segmentTextSelected]}>{value}</Text>
+          </Pressable>)}</View>
+          <View style={styles.kitStage}>
+            <View style={styles.shirtLarge}><ShirtPreview kit={currentKit} badge={identity.badge}/></View>
+            <View style={styles.kitSideDetails}>
+              <SvgXml xml={shortsSvg(currentKit)} width={90} height={58}/>
+              <SvgXml xml={socksSvg(currentKit)} width={70} height={76}/>
+            </View>
+          </View>
+          <Text style={styles.kitCaption}>{clubName} · {kitSide} · {currentKit.main===COLOURS.navy?'navy and amber stripes':`${kitSide.toLocaleLowerCase()} colours`}</Text>
+          <Label>Pattern</Label>
+          <View style={styles.patternGrid}>{PATTERNS.map(pattern=><Pressable key={pattern}
+            testID={`creation-pattern-${pattern}`} accessibilityRole="button" accessibilityState={{selected:currentKit.pattern===pattern}}
+            onPress={()=>setDraft(prev=>({...prev,identity:{...prev.identity,[currentKitKey]:{...prev.identity[currentKitKey],pattern}}}))}
+            style={[styles.patternCell,currentKit.pattern===pattern&&styles.selectedCell]}>
+            <SvgXml xml={shirtSvg({...currentKit,pattern})} width={42} height={40}/>
+            <Text numberOfLines={1} style={styles.patternText}>{PATTERN_LABELS[pattern]}</Text>
+          </Pressable>)}</View>
+          <Label>Colours</Label>
+          {(['main','second','trim'] as const).map(key=><View key={key} style={styles.colorRow}>
+            <Text style={styles.colorLabel}>{key[0]!.toUpperCase()+key.slice(1)}</Text>
+            <ColorSwatches idPrefix={`creation-kit-${kitSide.toLowerCase()}-${key}`}
+              selected={currentKit[key]} onSelect={value=>setDraft(prev=>{
+                const home={...prev.identity.home},away={...prev.identity.away};
+                if(currentKitKey==='home') {
+                  home[key]=value;
+                  if(key==='main')away.main=contrastColor(away.main,home.main);
+                } else {
+                  away[key]=key==='main'?contrastColor(value,home.main):value;
+                }
+                return {...prev,identity:{...prev.identity,home,away}};
+              })}/>
+          </View>)}
+          <Note>The away shirt keeps a different main colour from your home shirt.</Note>
+          <Label>Collar</Label>
+          <SectionChips values={COLLARS} selected={currentKit.collar} idPrefix={`creation-collar-${kitSide.toLowerCase()}`}
+            label={value=>COLLAR_LABELS[value]} onSelect={(collar:Collar)=>setDraft(prev=>({...prev,identity:{
+              ...prev.identity,[currentKitKey]:{...prev.identity[currentKitKey],collar},
+            }}))}/>
+        </View>}
+
+        {step===3&&<View style={styles.stepContent}>
+          <Text style={styles.screenTitle}>Design your badge</Text>
+          <Text style={styles.intro}>Built from your kit colours. Tap a colour below to swap it.</Text>
+          <View style={styles.badgeStage}><SvgXml xml={badgeSvg(badge)} width={174} height={203}/></View>
+          <Label>Shape</Label>
+          <View style={styles.badgeShapeRow}>{BADGE_SHAPES.map(shape=>{
+            const shapeBadge={...badge,shape};
+            return <Pressable key={shape} testID={`creation-badge-shape-${shape}`}
+              accessibilityRole="button" accessibilityState={{selected:badge.shape===shape}}
+              onPress={()=>setDraft(prev=>{
+                const nextBadge={...prev.identity.badge,shape};
+                if(nextBadge.est)nextBadge.est=badgeEstText(shape,nextBadge.est.replace(/^EST\.\s*/,''));
+                return {...prev,identity:{...prev.identity,badge:nextBadge}};
+              })}
+              style={[styles.shapeCard,badge.shape===shape&&styles.selectedCell]}>
+              <SvgXml xml={badgeSvg(shapeBadge,true)} width={42} height={50}/>
+              <Text style={styles.shapeLabel}>{shape[0]!.toUpperCase()+shape.slice(1)}</Text>
+            </Pressable>;
+          })}</View>
+          <View style={styles.symbolHeader}><Label>Symbol</Label>
+            <Pressable testID="creation-open-symbol-grid" accessibilityRole="button" onPress={()=>setSymbolGrid(true)}>
+              <Text style={styles.linkText}>All {SYMBOLS.length} symbols</Text>
+            </Pressable>
+          </View>
+          <View style={styles.quickSymbols}>{quickSymbols.map(symbol=><MiniSymbol key={symbol} symbol={symbol}
+            id={`creation-quick-symbol-${symbol}`} selected={badge.symbol===symbol}
+            onPress={()=>setDraft(prev=>({...prev,identity:{...prev.identity,badge:{...prev.identity.badge,symbol}}}))}/>)}</View>
+          <Label>Background</Label>
+          <View style={styles.chipWrap}>{BADGE_BACKGROUNDS.map(background=><PillChip key={background}
+            title={BACKGROUND_LABELS[background]} selected={badge.background===background}
+            id={`creation-badge-background-${background}`} onPress={()=>setDraft(prev=>({...prev,identity:{
+              ...prev.identity,badge:{...prev.identity.badge,background},
+            }}))}/>)}</View>
+          <Label>Badge colours · {badgeColorTarget}</Label>
+          <View style={styles.chipWrap}>{(['field','second','metal'] as const).map(target=><PillChip key={target}
+            title={target[0]!.toUpperCase()+target.slice(1)} selected={badgeColorTarget===target}
+            id={`creation-badge-color-target-${target}`} onPress={()=>setBadgeColorTarget(target)}/>)}</View>
+          <ColorSwatches idPrefix={`creation-badge-color-${badgeColorTarget}`} selected={badge[badgeColorTarget]}
+            onSelect={value=>{
+              setDraft(prev=>({...prev,identity:{...prev.identity,badge:{
+                ...prev.identity.badge,[badgeColorTarget]:value,
+              }}}));
+            }}/>
+          <View style={styles.wordingCard}>
+            <View style={styles.reviewRow}><Text style={styles.reviewLabel}>Name</Text><Text style={styles.reviewValue}>{clubName.toLocaleUpperCase('en-GB')}</Text></View>
+            <View style={styles.reviewRow}><Text style={styles.reviewLabel}>Show founding year</Text>
+              <Switch testID="creation-badge-year-toggle" value={Boolean(badge.est)}
+                onValueChange={value=>setDraft(prev=>({...prev,identity:{...prev.identity,badge:{
+                  ...prev.identity.badge,est:value?badgeEstText(prev.identity.badge.shape):undefined,
+                }}}))} trackColor={{false:c.border,true:c.primary}} thumbColor={c.card}/>
+            </View>
+          </View>
+        </View>}
+
+        {step===4&&<View style={styles.stepContent}>
+          <Text style={styles.screenTitle}>Choose your ground’s style</Text>
+          <Text style={styles.intro}>Your ground keeps this character as it grows from a park pitch into a great stadium.</Text>
+          <View style={styles.groundChoices}>{GROUND_STYLES.map(style=><Pressable key={style}
+            testID={`creation-ground-${style.toLowerCase()}`} accessibilityRole="button"
+            accessibilityState={{selected:draft.groundStyle===style}}
+            onPress={()=>setDraft(current=>({...current,groundStyle:style}))}
+            style={[styles.groundCard,draft.groundStyle===style&&styles.groundCardSelected]}>
+            <GroundIllustration style={style}/>
+            <View style={styles.groundText}><Text style={styles.groundTitle}>{style}</Text>
+              <Text style={styles.groundDescription}>{groundDescription(style)}</Text></View>
+            <View style={[styles.radio,draft.groundStyle===style&&styles.radioSelected]}>
+              {draft.groundStyle===style&&<View style={styles.radioDot}/>}
+            </View>
+          </Pressable>)}</View>
+          <Note>You can’t change style later. Every rebuild stays true to it.</Note>
+        </View>}
+
+        {step===5&&<View style={styles.stepContent}>
+          <Text style={styles.screenTitle}>Pick your local rival</Text>
+          <Text style={styles.intro}>Clubs near {draft.town}. You can only have one, and it never changes.</Text>
+          <View style={styles.rivalList}>{candidates.map((club,index)=>{
+            const distance=rivalryDistance(draft.town,club.id),derby=derbyNameFor(index);
+            return <Pressable key={club.id} testID={`creation-rival-${club.id}`}
+              accessibilityRole="button" accessibilityState={{selected:draft.rivalId===club.id}}
+              onPress={()=>setDraft(current=>({...current,rivalId:club.id,rivalDistanceMiles:distance,derbyName:derby}))}
+              style={[styles.rivalCard,draft.rivalId===club.id&&styles.rivalSelected]}>
+              <ClubBadge club={club} size={34}/>
+              <View style={styles.rivalText}>
+                <Text style={styles.rivalName}>{club.name}</Text>
+                <Text style={styles.rivalMeta}>{DIVISIONS[club.division]!.name} · {distance} miles</Text>
+                <Text style={styles.rivalDerby}>{derby}</Text>
+              </View>
+              <View style={[styles.radio,draft.rivalId===club.id&&styles.radioSelected]}>
+                {draft.rivalId===club.id&&<View style={styles.radioDot}/>}
+              </View>
+            </Pressable>;
+          })}</View>
+          <Note>Not in the same division? The derby happens when you meet, in the league or a cup.</Note>
+          <Label>What a derby changes</Label>
+          <View style={styles.derbyInfo}>
+            <Text style={styles.derbyInfoLine}>▢  Derby fixtures are marked on matchday</Text>
+            <Text style={styles.derbyInfoLine}>↗  A permanent local rivalry against one club</Text>
+            <Text style={styles.derbyInfoLine}>▣  A head-to-head record in your club history</Text>
+          </View>
+        </View>}
+
+        {step===6&&<View style={styles.stepContent}>
+          <Text style={styles.screenTitle}>You and your squad</Text>
+          <Label>Your name (manager)</Label>
+          <TextInput testID="creation-manager-input" value={draft.managerName}
+            onChangeText={managerName=>setDraft(current=>({...current,managerName}))}
+            placeholder="Manager name" maxLength={28} returnKeyType="done" style={styles.input}/>
+          <Label>Starting squad</Label>
+          <View style={styles.squadChoices}>{STARTING_SQUADS.map(squad=>{
+            const selected=draft.startingSquad===squad;
+            const levels=squad==='Young and hungry'?{now:2,future:5,wages:'£'}:
+              squad==='Experienced'?{now:4,future:1,wages:'£££'}:{now:3,future:3,wages:'££'};
+            return <Pressable key={squad} testID={`creation-squad-${squad.toLowerCase().replaceAll(' ','-')}`}
+              accessibilityRole="button" accessibilityState={{selected}}
+              onPress={()=>setDraft(current=>({...current,startingSquad:squad}))}
+              style={[styles.squadCard,selected&&styles.squadCardSelected]}>
+              <View style={styles.squadCardTitle}><Text style={styles.squadTitle}>{squad}</Text>
+                <View style={[styles.radio,selected&&styles.radioSelected]}>{selected&&<View style={styles.radioDot}/>}</View></View>
+              <Text style={styles.squadDescription}>{squadDescription(squad)}</Text>
+              <View style={styles.squadMetrics}>
+                <Text style={styles.metricLabel}>Now</Text><ProgressDots count={levels.now}/>
+                <Text style={styles.metricLabel}>Future</Text><ProgressDots count={levels.future}/>
+                <Text style={styles.metricLabel}>Wages {levels.wages}</Text>
+              </View>
+            </Pressable>;
+          })}</View>
+          <View style={styles.wordingCard}>
+            <View style={styles.reviewRow}><Text style={styles.reviewLabel}>Players</Text><Text style={styles.reviewValue}>18 · 2 keepers</Text></View>
+            <View style={styles.reviewRow}><Text style={styles.reviewLabel}>Wonderkids</Text><Text style={styles.reviewValue}>None. Find them with scouting</Text></View>
+            <View style={styles.reviewRow}><Text style={styles.reviewLabel}>Starting cash</Text><Text style={styles.reviewValue}>Same for every club</Text></View>
+          </View>
+        </View>}
+
+        {step===7&&<View style={styles.stepContent}>
+          <Text style={styles.screenTitle}>Check your club</Text>
+          <IdentityStripeCard>
+            <View style={styles.reviewHeroTop}>
+              <ClubBadge club={reviewClub(draft,previewGame.clubs[0]!)} size={68}/>
+              <View style={styles.reviewHeroText}>
+                <Text style={styles.heroKicker}>EST. 2026 · DIVISION TWO</Text>
+                <Text numberOfLines={2} style={styles.heroTitle}>{clubName}</Text>
+                <Text style={styles.heroSub}>“{draft.nickname}”</Text>
+              </View>
+            </View>
+            <View style={styles.kitReview}>
+              <View style={styles.kitReviewItem}><ShirtPreview kit={draft.identity.home} badge={badge} small/>
+                <Text style={styles.kitReviewLabel}>Home</Text></View>
+              <View style={styles.kitReviewItem}><ShirtPreview kit={draft.identity.away} badge={badge} small/>
+                <Text style={styles.kitReviewLabel}>Away</Text></View>
+            </View>
+          </IdentityStripeCard>
+          <View style={styles.reviewRows}>
+            <ReviewRow label="Ground" value={`The Rec · ${draft.groundStyle}`} onPress={()=>setStep(4)} testID="review-ground"/>
+            <ReviewRow label="Local rival" value={`${selectedRival?.name??'Choose a rival'} · ${draft.rivalDistanceMiles} miles`}
+              onPress={()=>setStep(5)} testID="review-rival"/>
+            <ReviewRow label="Manager" value={draft.managerName} onPress={()=>setStep(6)} testID="review-manager"/>
+            <ReviewRow label="Squad" value={squadReview(draft.startingSquad)} onPress={()=>setStep(6)} testID="review-squad"/>
+            <ReviewRow label="Starting cash" value={`${money(80_000)} · same for every new club`}
+              onPress={()=>setStep(6)} testID="review-cash"/>
+          </View>
+          <Note>Tap any row to change it. Your kits and badge can be refreshed later; the ground’s style is for good.</Note>
+        </View>}
+      </>}
+    </ScrollView>
+  );
+  const keyboardBody=Platform.OS==='web'
+    ?scroll
+    :<KeyboardAwareScrollView style={styles.body} contentContainerStyle={styles.bodyContent}
+      keyboardShouldPersistTaps="handled" keyboardDismissMode="interactive" bottomOffset={90}
+      showsVerticalScrollIndicator={false}>
+      {scroll.props.children}
+    </KeyboardAwareScrollView>;
+  const content=<>
+    <View style={[styles.header,{paddingTop:Platform.OS==='web'?'env(safe-area-inset-top, 0px)':insets.top}]}>
+      {(step>1||canCancel)&&<Pressable testID="creation-back" accessibilityRole="button"
+        accessibilityLabel={mode==='edit'&&step===2?'Cancel club look':step>1?'Back to previous step':'Cancel club creation'}
+        onPress={()=>mode==='edit'?(step>2?setStep(2):onCancel()):step>1?setStep(step-1):onCancel()}
+        style={styles.backButton}>
+        <Text style={styles.backArrow}>‹</Text>
+      </Pressable>}
+      <View style={{flex:1}}>
+        <Text style={styles.stepLabel}>{symbolGrid
+          ?`${mode==='edit'?'EDIT CLUB LOOK':'FOUND YOUR CLUB'} · BADGE SYMBOLS`
+          :mode==='edit'?`EDIT CLUB LOOK · STEP ${step===2?1:2} OF 2`:`FOUND YOUR CLUB · STEP ${step} OF 7`}</Text>
+      </View>
+    </View>
+    <View style={styles.bodyFrame}>{keyboardBody}</View>
+    {!symbolGrid&&<View style={[styles.footer,{paddingBottom:Math.max(insets.bottom,10)}]}>
+      {mode==='edit'
+        ?step===2
+          ?<Button title="Next: your badge" id="identity-edit-next-kits" onPress={()=>setStep(3)}/>
+          :<Button title="Save club look" id="identity-edit-save" onPress={()=>onSaveIdentity?.({
+            ...draft.identity,badge,
+          })}/>
+        :step<7
+        ?<Button title={`Next: ${['','your kits','your badge','your ground','local rival','you and your squad','check your club'][step]}`}
+          id={`creation-next-${step}`} disabled={step===6&&!draft.managerName.trim()}
+          onPress={()=>{
+            if(step===2) {
+              const nextBadge={...draft.identity.badge,field:draft.identity.home.main,
+                second:draft.identity.home.second,metal:draft.identity.home.trim,
+                name:clubName.toLocaleUpperCase('en-GB')};
+              setDraft(current=>({...current,identity:{...current.identity,badge:nextBadge}}));
+            }
+            if(step===5&&!candidates.some(club=>club.id===draft.rivalId)) {
+              const first=candidates[0];
+              if(first)setDraft(current=>({...current,rivalId:first.id,
+                rivalDistanceMiles:rivalryDistance(current.town,first.id),derbyName:derbyNameFor(0)}));
+            }
+            setStep(step+1);
+          }}/>
+        :<Button title={`Found ${clubName}`} id="creation-found-club"
+          onPress={()=>onCreate?.({...draft,identity:{...draft.identity,badge},rivalId:selectedRival?.id??draft.rivalId,
+            rivalDistanceMiles:selectedRival?rivalryDistance(draft.town,selectedRival.id):draft.rivalDistanceMiles,
+            derbyName:selectedRival?derbyNameFor(candidates.indexOf(selectedRival)):draft.derbyName})}/>}
+      {(mode==='edit'||canCancel)&&<Pressable testID={mode==='edit'?'identity-edit-cancel':'creation-cancel'}
+        accessibilityRole="button" onPress={onCancel}>
+        <Text style={styles.cancelLink}>{mode==='edit'?'Cancel':'Keep my current club'}</Text>
+      </Pressable>}
+    </View>}
+  </>;
+  return Platform.OS==='web'
+    ?<View style={styles.screen}>{content}</View>
+    :<KeyboardAvoidingView style={styles.screen} behavior="padding" keyboardVerticalOffset={0}>{content}</KeyboardAvoidingView>;
+}
+
+function groundDescription(style:GroundStyle):string {
+  switch(style) {
+    case 'Traditional':return 'Red brick, pitched roofs, terraces close to the pitch.';
+    case 'Industrial':return 'Steel and concrete by the docks, cranes on the skyline.';
+    case 'Modern':return 'Glass and a sweeping white roof. Built to impress.';
+    case 'Coastal':return 'Low white stands by the sea, flags snapping in the wind.';
+    case 'Parkland':return 'Tree-lined, a grass bank and a timber stand. A ground in a park.';
+  }
+}
+function squadDescription(squad:StartingSquad):string {
+  if(squad==='Young and hungry')return 'Average age 22. Weaker now, will grow. Cheap wages.';
+  if(squad==='Experienced')return 'Average age 29. Ready now, but will fade. Higher wages.';
+  return 'Average age 25. A mix of steady pros and prospects.';
+}
+function squadReview(squad:StartingSquad):string {
+  if(squad==='Young and hungry')return 'Young and hungry · avg age 22';
+  if(squad==='Experienced')return 'Experienced · avg age 29';
+  return 'Balanced · avg age 25';
+}
+function reviewClub(draft:ClubSetup,base:Club):Club {
+  return {...base,name:clubNameFor(draft.town,draft.ending),identity:{...draft.identity,badge:{
+    ...draft.identity.badge,name:clubNameFor(draft.town,draft.ending).toLocaleUpperCase('en-GB'),
+  }}};
+}
+
+const styles=StyleSheet.create({
+  screen:{flex:1,backgroundColor:c.background},
+  header:{minHeight:58,flexDirection:'row',alignItems:'center',gap:colors.space[2],paddingHorizontal:colors.space[3],paddingBottom:colors.space[1]},
+  backButton:{width:34,height:40,alignItems:'flex-start',justifyContent:'center'},
+  backArrow:{fontSize:34,lineHeight:36,color:c.foreground,fontWeight:'300'},
+  stepLabel:{fontSize:colors.text.xs,fontWeight:'700',letterSpacing:colors.tracking.wide,color:c.mutedForeground},
+  bodyFrame:{flex:1,minHeight:0},
+  body:{flex:1},
+  bodyContent:{paddingHorizontal:colors.space[3],paddingTop:colors.space[2],paddingBottom:colors.space[3],gap:colors.space[2]},
+  stepContent:{gap:colors.space[2]},
+  screenTitle:{fontSize:colors.text.display,fontWeight:'700',lineHeight:colors.lineHeight.display,color:c.foreground},
+  intro:{fontSize:colors.text.md,lineHeight:colors.lineHeight.body,color:c.mutedForeground,marginTop:-colors.space[1]},
+  label:{fontSize:colors.text.sm,fontWeight:'700',letterSpacing:colors.tracking.wide,color:c.mutedForeground},
+  input:{minHeight:48,borderWidth:1,borderColor:c.border,borderRadius:colors.radiusLarge,backgroundColor:c.card,
+    paddingHorizontal:colors.space[3],fontSize:colors.text.lg,color:c.foreground},
+  suggestionList:{borderWidth:1,borderColor:c.border,borderRadius:colors.radius,backgroundColor:c.card,overflow:'hidden'},
+  suggestionText:{padding:colors.space[2],fontSize:colors.text.md,color:c.foreground,borderBottomWidth:1,borderBottomColor:c.border},
+  chipWrap:{flexDirection:'row',flexWrap:'wrap',gap:colors.space[1],alignItems:'center'},
+  nicknameHeading:{flexDirection:'row',justifyContent:'space-between',alignItems:'center'},
+  linkText:{fontSize:colors.text.sm,fontWeight:'700',color:c.primary},
+  identityCard:{minHeight:138,overflow:'hidden',borderRadius:colors.radiusLarge,backgroundColor:COLOURS.navy,padding:colors.space[3],justifyContent:'center'},
+  identityStripes:{position:'absolute',top:0,right:0,bottom:0,left:0,flexDirection:'row',justifyContent:'space-around'},
+  identityStripe:{height:'100%',width:12,backgroundColor:c.card,opacity:.045},
+  heroKicker:{fontSize:colors.text.sm,fontWeight:'700',letterSpacing:colors.tracking.wide,color:COLOURS.amber},
+  heroTitle:{fontSize:colors.text.display,fontWeight:'700',lineHeight:colors.lineHeight.display,color:COLOURS.white},
+  heroSub:{fontSize:colors.text.md,color:COLOURS.white,opacity:.86,marginTop:colors.space[1]},
+  footer:{paddingHorizontal:colors.space[3],paddingTop:colors.space[2],gap:colors.space[1],backgroundColor:c.background},
+  cancelLink:{paddingVertical:colors.space[1],textAlign:'center',fontSize:colors.text.sm,color:c.mutedForeground},
+  segmentTrack:{flexDirection:'row',backgroundColor:c.secondary,borderRadius:colors.radiusLarge,padding:3},
+  segment:{flex:1,minHeight:38,justifyContent:'center',alignItems:'center',borderRadius:colors.radius},
+  segmentSelected:{backgroundColor:c.card},
+  segmentText:{fontSize:colors.text.md,color:c.mutedForeground,fontWeight:'500'},
+  segmentTextSelected:{color:c.foreground,fontWeight:'700'},
+  kitStage:{minHeight:220,flexDirection:'row',alignItems:'center',justifyContent:'space-around',padding:colors.space[2],
+    backgroundColor:c.muted,borderWidth:1,borderColor:c.border,borderRadius:colors.radiusLarge},
+  shirtLarge:{flex:1,height:210,justifyContent:'center',alignItems:'center'},
+  kitSideDetails:{width:94,alignItems:'center',justifyContent:'center',gap:colors.space[1]},
+  kitCaption:{fontSize:colors.text.sm,color:c.mutedForeground},
+  patternGrid:{flexDirection:'row',flexWrap:'wrap',gap:colors.space[1]},
+  patternCell:{width:'15.5%',minWidth:50,minHeight:66,alignItems:'center',justifyContent:'center',
+    backgroundColor:c.card,borderWidth:1,borderColor:c.border,borderRadius:colors.radius,padding:3},
+  patternText:{fontSize:9,color:c.foreground,textAlign:'center'},
+  colorRow:{flexDirection:'row',alignItems:'center',gap:colors.space[1]},
+  colorLabel:{width:46,fontSize:colors.text.sm,color:c.mutedForeground},
+  swatches:{flex:1,flexDirection:'row',justifyContent:'space-between',alignItems:'center',gap:3},
+  swatch:{width:22,height:22,borderRadius:colors.radiusPill},
+  badgeStage:{height:218,alignItems:'center',justifyContent:'center',backgroundColor:c.muted,
+    borderWidth:1,borderColor:c.border,borderRadius:colors.radiusLarge},
+  badgeShapeRow:{flexDirection:'row',justifyContent:'space-between',gap:4},
+  shapeCard:{flex:1,minHeight:78,alignItems:'center',justifyContent:'center',backgroundColor:c.card,
+    borderWidth:1,borderColor:c.border,borderRadius:colors.radius,paddingVertical:colors.space[1]},
+  shapeLabel:{fontSize:10,color:c.foreground},
+  selectedCell:{borderColor:c.primary,borderWidth:2},
+  symbolHeader:{flexDirection:'row',alignItems:'center',justifyContent:'space-between'},
+  quickSymbols:{flexDirection:'row',justifyContent:'space-between',gap:4},
+  symbolCell:{width:'13.7%',minHeight:60,alignItems:'center',justifyContent:'center',backgroundColor:c.card,
+    borderWidth:1,borderColor:c.border,borderRadius:colors.radius,padding:2},
+  symbolArt:{width:36,height:36,alignItems:'center',justifyContent:'center'},
+  symbolLabel:{fontSize:9,color:c.foreground},
+  wordingCard:{backgroundColor:c.card,borderWidth:1,borderColor:c.border,borderRadius:colors.radiusLarge,overflow:'hidden'},
+  reviewRow:{minHeight:40,flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:colors.space[2],
+    paddingHorizontal:colors.space[2],borderBottomWidth:1,borderColor:c.border},
+  reviewLabel:{fontSize:colors.text.md,color:c.mutedForeground},
+  reviewValue:{flex:1,fontSize:colors.text.md,fontWeight:'600',color:c.foreground,textAlign:'right'},
+  groundChoices:{gap:colors.space[2]},
+  groundCard:{minHeight:78,flexDirection:'row',alignItems:'center',gap:colors.space[2],padding:colors.space[2],
+    backgroundColor:c.card,borderWidth:1,borderColor:c.border,borderRadius:colors.radiusLarge},
+  groundCardSelected:{borderColor:c.primary,borderWidth:2},
+  groundText:{flex:1,gap:2},
+  groundTitle:{fontSize:colors.text.lg,fontWeight:'700',color:c.foreground},
+  groundDescription:{fontSize:colors.text.sm,lineHeight:colors.lineHeight.compact,color:c.mutedForeground},
+  radio:{width:20,height:20,borderRadius:colors.radiusPill,borderWidth:2,borderColor:c.border,alignItems:'center',justifyContent:'center'},
+  radioSelected:{borderColor:c.primary},
+  radioDot:{width:10,height:10,borderRadius:colors.radiusPill,backgroundColor:c.primary},
+  rivalList:{gap:colors.space[1]},
+  rivalCard:{minHeight:76,flexDirection:'row',alignItems:'center',gap:colors.space[2],padding:colors.space[2],
+    backgroundColor:c.card,borderWidth:1,borderColor:c.border,borderRadius:colors.radiusLarge},
+  rivalSelected:{borderColor:c.primary,borderWidth:2},
+  rivalText:{flex:1,gap:2},
+  rivalName:{fontSize:colors.text.md,fontWeight:'700',color:c.foreground},
+  rivalMeta:{fontSize:colors.text.sm,color:c.mutedForeground},
+  rivalDerby:{fontSize:colors.text.sm,fontWeight:'600',color:c.primary},
+  derbyInfo:{padding:colors.space[2],gap:colors.space[2],backgroundColor:c.card,borderWidth:1,borderColor:c.border,
+    borderRadius:colors.radiusLarge},
+  derbyInfoLine:{fontSize:colors.text.md,lineHeight:colors.lineHeight.body,color:c.foreground},
+  squadChoices:{gap:colors.space[2]},
+  squadCard:{minHeight:100,padding:colors.space[2],gap:colors.space[1],backgroundColor:c.card,borderWidth:1,
+    borderColor:c.border,borderRadius:colors.radiusLarge},
+  squadCardSelected:{borderColor:c.primary,borderWidth:2},
+  squadCardTitle:{flexDirection:'row',justifyContent:'space-between',alignItems:'center'},
+  squadTitle:{fontSize:colors.text.lg,fontWeight:'700',color:c.foreground},
+  squadDescription:{fontSize:colors.text.sm,color:c.mutedForeground},
+  squadMetrics:{flexDirection:'row',alignItems:'center',gap:colors.space[1],flexWrap:'wrap'},
+  metricLabel:{fontSize:colors.text.xs,color:c.mutedForeground},
+  dots:{flexDirection:'row',gap:3},
+  dot:{width:7,height:7,borderRadius:colors.radiusPill,backgroundColor:c.border},
+  dotActive:{backgroundColor:c.primary},
+  reviewHeroTop:{flexDirection:'row',alignItems:'center',gap:colors.space[3],minHeight:96},
+  reviewHeroText:{flex:1,gap:3},
+  kitReview:{flexDirection:'row',justifyContent:'center',gap:colors.space[5],marginTop:colors.space[1],
+    paddingTop:colors.space[2],backgroundColor:c.muted,borderRadius:colors.radius},
+  kitReviewItem:{alignItems:'center',gap:2},
+  kitReviewLabel:{fontSize:colors.text.sm,color:c.mutedForeground},
+  reviewRows:{borderWidth:1,borderColor:c.border,borderRadius:colors.radiusLarge,overflow:'hidden',backgroundColor:c.card},
+  symbolGridTitleRow:{flexDirection:'row',alignItems:'center',justifyContent:'space-between'},
+  closeText:{fontSize:32,color:c.foreground},
+  symbolGroup:{gap:colors.space[1]},
+  symbolGroupHead:{flexDirection:'row',alignItems:'center',justifyContent:'space-between'},
+  symbolGrid:{flexDirection:'row',flexWrap:'wrap',justifyContent:'flex-start',gap:colors.space[1]},
+});

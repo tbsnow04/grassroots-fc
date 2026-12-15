@@ -16,9 +16,10 @@ import { academyAgeLimitPlayers } from '@/game/academy';
 import { Button, Line, money, Note, Panel, s } from './UI';
 import { duplicateSurnamePlayerIds, formatPlayerName, formatPlayerNamesInText } from './playerBadges';
 import colors from '@/constants/colors';
-export function ClubPanel({onPlayMatch,onViewLatestMatch,onOpenAcademy,onOpenInjuries,onOpenEndingContracts}:{
+import { ClubBadge } from './ClubBadge';
+export function ClubPanel({onPlayMatch,onViewLatestMatch,onOpenAcademy,onOpenInjuries,onOpenEndingContracts,onEditIdentity}:{
   onPlayMatch:()=>void;onViewLatestMatch:()=>void;onOpenAcademy:()=>void;onOpenInjuries:()=>void;
-  onOpenEndingContracts:()=>void;
+  onOpenEndingContracts:()=>void;onEditIdentity?:()=>void;
 }) {
   const {game}=useGame();
   if(!game) return null;
@@ -26,6 +27,19 @@ export function ClubPanel({onPlayMatch,onViewLatestMatch,onOpenAcademy,onOpenInj
   const club=ownClub(game),fixture=league.schedule[game.round]!.find(f=>f.homeId===club.id||f.awayId===club.id)!;
   const duplicateIds=duplicateSurnamePlayerIds([...club.squad,...game.academy.players,...game.academy.candidates]);
   const home=fixture.homeId===club.id,opponent=game.clubs.find(c=>c.id===(home?fixture.awayId:fixture.homeId))!;
+  const isDerby=opponent.id===club.rivalId;
+  const derbyHistory=(game.derbyHistory??[]).filter(result=>
+    (result.homeId===club.id&&result.awayId===club.rivalId)
+      ||(result.awayId===club.id&&result.homeId===club.rivalId),
+  );
+  const derbyRecord=derbyHistory.reduce((record,result)=>{
+    const ownGoals=result.homeId===club.id?result.homeGoals:result.awayGoals;
+    const rivalGoals=result.homeId===club.id?result.awayGoals:result.homeGoals;
+    if(ownGoals>rivalGoals)record.wins++;
+    else if(ownGoals===rivalGoals)record.draws++;
+    else record.losses++;
+    return record;
+  },{wins:0,draws:0,losses:0});
   const position=sortedTable(league.table).findIndex(t=>t.clubId===club.id)+1;
   const injuredCount=club.squad.filter(player=>player.injury>0).length;
   const suspendedCount=club.squad.filter(player=>player.ban>0).length;
@@ -51,7 +65,14 @@ export function ClubPanel({onPlayMatch,onViewLatestMatch,onOpenAcademy,onOpenInj
     </Panel>}
     <Panel title="Next match">
       <Note>{DIVISIONS[game.division]!.name} · Season {game.season} · Round {game.round+1} of 14</Note>
-      <Text style={[s.heading,{fontSize:colors.text.lg}]}>{home?`${club.name} vs ${opponent.name}`:`${opponent.name} vs ${club.name}`}</Text>
+      <View style={[s.row,{alignItems:'center'}]}>
+        <ClubBadge club={home?club:opponent} size={28}/>
+        <Text style={[s.heading,{fontSize:colors.text.lg,flexShrink:1}]}>{home?club.name:opponent.name}</Text>
+        <Text style={s.text}>vs</Text>
+        <Text style={[s.heading,{fontSize:colors.text.lg,flexShrink:1}]}>{home?opponent.name:club.name}</Text>
+        <ClubBadge club={home?opponent:club} size={28}/>
+      </View>
+      {isDerby&&<Text style={styles.derbyLabel}>DERBY · {club.derbyName??'Local rivalry'}</Text>}
       <Line label="Venue" value={home?'Home · Snowfield Park':'Away'}/>
       <Line label="Your team / opponent rating" value={`${teamStrength(club).toFixed(0)} / ${teamStrength(opponent).toFixed(0)}`}/>
       <Line label="Selected players" value={`${startingXI(club).length} / 11`}/>
@@ -63,6 +84,9 @@ export function ClubPanel({onPlayMatch,onViewLatestMatch,onOpenAcademy,onOpenInj
       <Line label="Cash" value={money(game.cash)}/>
       <Line label="Fans" value={`${club.fanInterest.toFixed(0)} / 100`}/>
       <Line label="Squad / average age" value={`${club.squad.length} players / ${averageAge(club.squad).toFixed(1)}`}/>
+      {onEditIdentity&&<Button title="Refresh kits and badge" secondary id="club-edit-identity" onPress={onEditIdentity}/>}
+      {club.rivalId&&<Line label={`${game.clubs.find(item=>item.id===club.rivalId)?.name??'Local rival'} derby record`}
+        value={`${derbyRecord.wins}–${derbyRecord.draws}–${derbyRecord.losses}`}/>}
       {game.round>=7&&expiring.length>0&&<Pressable
         accessibilityRole="button"
         accessibilityLabel={`${expiring.length} contracts end this season. Open Squad Hub filtered to Ending.`}
@@ -127,6 +151,7 @@ export function LeaguePanel() {
           accessibilityRole="button" accessibilityLabel={`Open ${team.name} squad`}
           onPress={()=>setClubId(row.clubId===clubId?null:row.clubId)} style={styles.leagueRow}>
           <View style={s.line}>
+            <ClubBadge club={team} size={24}/>
             <Text numberOfLines={1} style={[s.text,{flex:1,fontWeight:row.clubId===game.ownClubId?'700':'400'}]}>{index+1}. {team.name}</Text>
             <Text style={s.value}>{row.pts} Pts · {row.gf-row.ga} GD</Text>
           </View>
@@ -140,10 +165,26 @@ export function LeaguePanel() {
       {selected.squad.map(p=><Line key={p.id} label={`${formatPlayerName(p,selectedDuplicateIds)} · ${p.subPosition} · ${p.age}`} value={`${p.overall} OVR${p.injury?' · Injured':''}${p.ban?' · Banned':''}`}/>)}
     </Panel></View>}
     <Panel title="Next round">
-      {league.schedule[game.round]!.map(f=><Text key={f.homeId} style={s.text}>{game.clubs.find(c=>c.id===f.homeId)!.name} vs {game.clubs.find(c=>c.id===f.awayId)!.name}</Text>)}
+      {league.schedule[game.round]!.map(f=>{
+        const home=game.clubs.find(c=>c.id===f.homeId)!,away=game.clubs.find(c=>c.id===f.awayId)!;
+        const derby=(home.id===game.ownClubId&&away.id===ownClub(game).rivalId)
+          ||(away.id===game.ownClubId&&home.id===ownClub(game).rivalId);
+        return <View key={f.homeId} style={s.row}>
+          <ClubBadge club={home} size={22}/><Text style={s.text}>{home.name}</Text>
+          <Text style={s.note}>vs</Text><ClubBadge club={away} size={22}/><Text style={s.text}>{away.name}</Text>
+          {derby&&<Text style={styles.derbyLabel}>Derby</Text>}
+        </View>;
+      })}
     </Panel>
     {!!game.lastRound.length&&<Panel title="Latest results">
-      {game.lastRound.map(r=><Text key={r.homeId} style={s.text}>{game.clubs.find(c=>c.id===r.homeId)!.name} {r.homeGoals} – {r.awayGoals} {game.clubs.find(c=>c.id===r.awayId)!.name}</Text>)}
+      {game.lastRound.map(r=>{
+        const home=game.clubs.find(c=>c.id===r.homeId)!,away=game.clubs.find(c=>c.id===r.awayId)!;
+        return <View key={r.homeId} style={s.row}>
+          <ClubBadge club={home} size={22}/><Text style={s.text}>{home.name}</Text>
+          <Text style={s.value}>{r.homeGoals}–{r.awayGoals}</Text><ClubBadge club={away} size={22}/>
+          <Text style={s.text}>{away.name}</Text>
+        </View>;
+      })}
     </Panel>}
   </>;
 }
@@ -217,6 +258,7 @@ export function GroundPanel() {
   </>;
 }
 const styles=StyleSheet.create({
+  derbyLabel:{fontSize:colors.text.xs,fontWeight:'700',letterSpacing:.6,color:colors.light.primary},
   placeholder:{height:150,backgroundColor:colors.light.placeholder,alignItems:'center',justifyContent:'center'},
   availabilityLink:{minHeight:40,justifyContent:'center',paddingVertical:colors.space[1]},
   availabilityText:{fontSize:colors.text.sm,fontWeight:'600',color:colors.light.destructive},

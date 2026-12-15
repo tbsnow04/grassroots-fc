@@ -1,0 +1,119 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import {
+  BADGE_BACKGROUNDS, BADGE_SHAPES, COLLARS,
+  PATTERNS, SYMBOLS, badgeSvg, randomIdentity, shirtSvg, shortsSvg, socksSvg,
+} from '../game/clubIdentity';
+import {
+  AI_CLUB_LOCATIONS, CLUB_REGIONS, DEFAULT_BADGE, DEFAULT_HOME_KIT, ENGLISH_TOWNS, STARTING_SQUADS,
+  badgeEstText, defaultClubSetup, nicknameSuggestions,
+} from '../game/clubCreation';
+import { createGame } from '../game/game';
+import { seededRandom } from '../game/random';
+import { parseSave } from '../game/save';
+import { runAutoManagerDebug } from '../game/debug';
+import type { ClubSetup } from '../game/clubCreation';
+import type { StartingSquad } from '../game/types';
+
+test('the club creator includes 120 unique English towns and a rival location for every AI club',()=>{
+  assert.equal(ENGLISH_TOWNS.length,120);
+  assert.equal(new Set(ENGLISH_TOWNS.map(town=>town.name)).size,120);
+  assert.equal(AI_CLUB_LOCATIONS.length,23);
+  assert.equal(CLUB_REGIONS.length,7);
+  assert.deepEqual(nicknameSuggestions('Ashbrook'),['The Castle','The Town','The Brook']);
+});
+
+test('every kit pattern and collar produces valid kit artwork',()=>{
+  for(const pattern of PATTERNS)for(const collar of COLLARS) {
+    const kit={...DEFAULT_HOME_KIT,pattern,collar};
+    for(const svg of [shirtSvg(kit),shortsSvg(kit),socksSvg(kit)]) {
+      assert.ok(svg.length>100,`${pattern}/${collar} produced empty artwork`);
+      assert.doesNotMatch(svg,/undefined|NaN/);
+    }
+  }
+});
+
+test('every badge shape, background, and symbol combination renders valid artwork',()=>{
+  for(const shape of BADGE_SHAPES)for(const background of BADGE_BACKGROUNDS)for(const symbol of SYMBOLS) {
+    const svg=badgeSvg({...DEFAULT_BADGE,shape,background,symbol:symbol.id});
+    assert.ok(svg.length>100,`${shape}/${background}/${symbol.id} produced empty artwork`);
+    assert.doesNotMatch(svg,/undefined|NaN/);
+  }
+});
+
+test('seeded club identities are repeatable',()=>{
+  assert.deepEqual(randomIdentity(seededRandom(8812),'Ashbrook Town','EST. 2026'),
+    randomIdentity(seededRandom(8812),'Ashbrook Town','EST. 2026'));
+  const roundel=badgeSvg({...DEFAULT_BADGE,shape:'roundel',est:badgeEstText('roundel')});
+  assert.match(roundel,/<textPath/);
+  assert.match(roundel,/EST\. 2026/);
+  assert.doesNotMatch(roundel,/EST\. EST\./);
+});
+
+const setupFor=(startingSquad:StartingSquad):ClubSetup=>({
+  ...defaultClubSetup(startingSquad),
+});
+
+test('all three starting squads contain 18 players, two keepers, and no wonderkids',()=>{
+  for(const startingSquad of STARTING_SQUADS) {
+    const game=createGame(20261202,setupFor(startingSquad));
+    const club=game.clubs.find(item=>item.id===game.ownClubId)!;
+    assert.equal(game.division,0);
+    assert.equal(club.division,0);
+    assert.equal(club.squad.length,18);
+    assert.equal(club.squad.filter(player=>player.position==='GK').length,2);
+    assert.ok(club.squad.every(player=>!player.wonderkidGem&&!player.wonderkidDiscovered));
+    assert.equal(game.cash,80_000);
+  }
+});
+
+test('legacy version-five careers receive identity and location without changing their club or RNG',()=>{
+  const old=createGame(332211) as any;
+  const clubName=old.clubs.find((club:any)=>club.id===old.ownClubId).name;
+  old.version=5;
+  delete old.derbyHistory;
+  for(const club of old.clubs) {
+    delete club.identity;delete club.town;delete club.region;delete club.nickname;
+    delete club.managerName;delete club.groundStyle;delete club.rivalId;
+    delete club.rivalDistanceMiles;delete club.derbyName;
+  }
+  const oldRng=old.rng;
+  const migrated=parseSave(JSON.stringify(old));
+  assert.equal(migrated.version,6);
+  assert.equal(migrated.rng,oldRng);
+  assert.equal(migrated.clubs.find(club=>club.id===migrated.ownClubId)?.name,clubName);
+  assert.ok(migrated.clubs.every(club=>club.identity&&club.town&&club.region));
+  assert.equal(migrated.clubs.find(club=>club.id===migrated.ownClubId)?.rivalId,null);
+  assert.deepEqual(parseSave(JSON.stringify(old)).clubs.map(club=>club.identity),
+    migrated.clubs.map(club=>club.identity));
+});
+
+test('starting squad presets keep wages near their requested baselines',()=>{
+  const baseline=createGame(662211,setupFor('Balanced'));
+  const baselineClub=baseline.clubs[0]!;
+  const baseWages=baselineClub.squad.reduce((sum,player)=>sum+player.contract.weeklyWage,0);
+  const measures:Record<StartingSquad,{age:number;wages:number}>={} as Record<StartingSquad,{age:number;wages:number}>;
+  for(const startingSquad of STARTING_SQUADS) {
+    const game=createGame(662211,setupFor(startingSquad));
+    const club=game.clubs[0]!;
+    measures[startingSquad]={
+      age:club.squad.reduce((sum,player)=>sum+player.age,0)/club.squad.length,
+      wages:club.squad.reduce((sum,player)=>sum+player.contract.weeklyWage,0),
+    };
+  }
+  assert.ok(measures['Young and hungry']!.age>=20&&measures['Young and hungry']!.age<=23);
+  assert.ok(measures.Balanced!.age>=24&&measures.Balanced!.age<=27);
+  assert.ok(measures.Experienced!.age>=27&&measures.Experienced!.age<=31);
+  assert.ok(Math.abs(measures['Young and hungry']!.wages/baseWages-.85)<.03);
+  assert.ok(Math.abs(measures.Experienced!.wages/baseWages-1.15)<.03);
+});
+
+test('10-season auto-manager careers keep each starting squad solvent and at sane ages',()=>{
+  for(const [index,startingSquad] of STARTING_SQUADS.entries()) {
+    const report=runAutoManagerDebug(10,20261202+index,defaultClubSetup(startingSquad));
+    assert.equal(report.rows.length,10);
+    assert.ok(report.rows.every(row=>row.cash>=0),`${startingSquad} ended a season below £0`);
+    assert.ok(report.rows.every(row=>row.averageAge>=18&&row.averageAge<=35),
+      `${startingSquad} age range left 18–35`);
+  }
+});

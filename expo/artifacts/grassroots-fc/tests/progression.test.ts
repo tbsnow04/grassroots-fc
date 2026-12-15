@@ -48,7 +48,7 @@ test('version-3 saves retain stadium progress and every facility already built',
   delete legacy.facilities;
   delete legacy.academy;
   const migrated=parseSave(JSON.stringify(legacy));
-  assert.equal(migrated.version,5);
+  assert.equal(migrated.version,6);
   assert.equal(migrated.progressIndex,16);
   assert.deepEqual(migrated.facilities,FACILITIES.map(item=>item.id));
   assert.equal(migrated.academy.level,1);

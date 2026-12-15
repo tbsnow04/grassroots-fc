@@ -11,6 +11,7 @@ import type { PlaybackSpeed } from '@/game/playback';
 import { Button, Line, Note, s } from './UI';
 import { HalfTimePanel } from './HalfTimePanel';
 import { MatchStatistics, MatchTimeline as TimelineView } from './MatchPlaybackTimeline';
+import { ClubBadge } from './ClubBadge';
 import {
   duplicateSurnamePlayerIds, formatPlayerName, formatPlayerNamesInText, playerBadgePrefix,
 } from './playerBadges';
@@ -94,6 +95,8 @@ export function MatchPlayback({
   const halftimeShown=React.useRef(startAtFullTime||initialHalfTime);
   const homeClub=game.clubs.find(club=>club.id===playbackMatch.homeId)!;
   const awayClub=game.clubs.find(club=>club.id===playbackMatch.awayId)!;
+  const playerClub=game.clubs.find(club=>club.id===game.ownClubId)!;
+  const isDerby=playerClub.rivalId===homeClub.id||playerClub.rivalId===awayClub.id;
   const homePlayers=homeClub.squad,awayPlayers=awayClub.squad;
   const homeDuplicateIds=useMemo(()=>duplicateSurnamePlayerIds(homePlayers),[homePlayers]);
   const awayDuplicateIds=useMemo(()=>duplicateSurnamePlayerIds(awayPlayers),[awayPlayers]);
@@ -215,7 +218,7 @@ export function MatchPlayback({
       ?<HalfTimePanel game={game} match={playbackMatch} pending={pendingRound} onContinue={continueAtHalfTime}/>
       :phase!=='fulltime'?<>
       <View style={styles.topRow}>
-        <View><Text style={styles.kicker}>MATCHDAY · {playbackMatch.homeId===game.ownClubId?'HOME':'AWAY'}</Text><Text style={styles.subtitle}>{homeClub.name} vs {awayClub.name}</Text></View>
+        <View><Text style={styles.kicker}>{isDerby?`${playerClub.derbyName??'LOCAL DERBY'} · DERBY`:'MATCHDAY'} · {playbackMatch.homeId===game.ownClubId?'HOME':'AWAY'}</Text><Text style={styles.subtitle}>{homeClub.name} vs {awayClub.name}</Text></View>
         <Text
           testID="playback-clock"
           accessibilityLabel={phase==='halftime'?'Half-time at 45 minutes':`Match clock ${clock} minutes`}
@@ -223,9 +226,9 @@ export function MatchPlayback({
         >{phase==='halftime'?'HT · 45′':`${clock}′`}</Text>
       </View>
       <View style={styles.scoreboard} accessibilityLabel={`${homeClub.name} ${score.homeGoals}, ${awayClub.name} ${score.awayGoals}`}>
-        <Text style={styles.teamName} numberOfLines={2}>{homeClub.name}</Text>
+        <View style={styles.scoreTeam}><ClubBadge club={homeClub} size={34}/><Text style={styles.teamName} numberOfLines={2}>{homeClub.name}</Text></View>
         <Text testID="live-score" style={styles.score}>{score.homeGoals} – {score.awayGoals}</Text>
-        <Text style={styles.teamName} numberOfLines={2}>{awayClub.name}</Text>
+        <View style={styles.scoreTeam}><ClubBadge club={awayClub} size={34}/><Text style={styles.teamName} numberOfLines={2}>{awayClub.name}</Text></View>
       </View>
       <View style={styles.progressTrack}><View style={[styles.progressFill,{width:`${Math.min(100,clock/90*100)}%`}]}/></View>
       <View style={styles.liveArea}>
@@ -295,6 +298,7 @@ const styles=StyleSheet.create({
   subtitle:{fontSize:colors.text.md,color:c.mutedForeground,marginTop:colors.space[1]},
   clock:{fontSize:colors.text.display,fontWeight:'700',color:c.primary,minWidth:64,textAlign:'right'},
   scoreboard:{backgroundColor:c.card,borderWidth:1,borderColor:c.border,padding:colors.space[3],alignItems:'center',gap:colors.space[1]},
+  scoreTeam:{flexDirection:'row',alignItems:'center',justifyContent:'center',gap:colors.space[1]},
   teamName:{fontSize:colors.text.lg,fontWeight:'600',color:c.foreground,textAlign:'center',maxWidth:'100%'},
   score:{fontSize:colors.text.score,fontWeight:'700',color:c.primary,fontVariant:['tabular-nums']},
   progressTrack:{height:5,backgroundColor:c.border},

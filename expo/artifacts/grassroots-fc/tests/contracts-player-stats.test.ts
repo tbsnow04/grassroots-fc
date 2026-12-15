@@ -204,7 +204,7 @@ test('expiring contracts leave the managed squad and old saves gain contract def
   for(const item of old.market)strip(item.player as unknown as Record<string,unknown>);
   for(const player of [...old.academy.players,...old.academy.candidates])strip(player as unknown as Record<string,unknown>);
   const migrated=parseSave(JSON.stringify(old));
-  assert.equal(migrated.version,5);
+  assert.equal(migrated.version,6);
   assert.ok(migrated.clubs.every(club=>club.squad.every(player=>
     player.contract.weeklyWage===weeklyWageForOverall(player.overall,club.division)&&player.seasonStats.length===0,
   )));

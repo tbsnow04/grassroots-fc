@@ -10,6 +10,9 @@ import { MAX_MATCH_SUBSTITUTIONS } from './constants';
 import { createPlayerContract } from './contracts';
 import { playerValue } from './players';
 import { rebuildTransferMarket } from './transferMarket';
+import { BADGE_BACKGROUNDS, BADGE_SHAPES, COLLARS, PATTERNS, SYMBOLS, randomIdentity } from './clubIdentity';
+import { AI_CLUB_LOCATIONS, badgeEstText } from './clubCreation';
+import { seededRandom } from './random';
 
 export const SAVE_KEY='grassroots-fc-expo-v2';
 export const BACKUP_KEY=`${SAVE_KEY}-backup`;
@@ -123,6 +126,23 @@ const currentClubV4=oldClub.omit({tempo:true}).extend({
   style:z.enum(['Possession','Counter-attack','High press']),division:z.number().int().min(0).max(2),
 });
 const currentClub=currentClubV4.extend({squad:player.array().min(1).max(30)});
+const identityKit=z.object({
+  pattern:z.enum(PATTERNS),main:z.string(),second:z.string(),trim:z.string(),
+  collar:z.enum(COLLARS),shorts:z.string(),socks:z.string(),sockBand:z.string(),
+});
+const identityBadge=z.object({
+  shape:z.enum(BADGE_SHAPES),symbol:z.string(),background:z.enum(BADGE_BACKGROUNDS),
+  field:z.string(),second:z.string(),metal:z.string(),name:z.string(),est:z.string().optional(),
+});
+const clubIdentity=z.object({home:identityKit,away:identityKit,badge:identityBadge});
+const currentClubV6=currentClub.extend({
+  identity:clubIdentity,town:z.string(),region:z.enum([
+    'North East','North West','Yorkshire','Midlands','East','South East','South West',
+  ]),
+  nickname:z.string().optional(),managerName:z.string().optional(),
+  groundStyle:z.enum(['Traditional','Industrial','Modern','Coastal','Parkland']).optional(),
+  rivalId:z.string().nullable().optional(),rivalDistanceMiles:nonnegative.optional(),derbyName:z.string().optional(),
+});
 const summaryBase=totals.extend({
   season:nonnegative,division:nonnegative,position:z.number(),cash:z.number(),averageAge:z.number(),
   retired:nonnegative,outcome:z.string(),clubOverall:z.number().min(1).max(99).optional(),
@@ -173,7 +193,7 @@ const worldV4Schema=worldV3Schema.extend({
   progressIndex:z.number().int().min(0).max(16),
   facilities:z.enum(['trainingPitch','medical','academy','scouting','megastore','clubOffices','indoorTraining']).array().max(7),
 });
-const worldSchema=worldV4Schema.extend({
+const worldV5Schema=worldV4Schema.extend({
   version:z.literal(5),
   clubs:currentClub.array().length(24),
   market:z.object({player,price:nonnegative,clubId:z.string().optional()}).array(),
@@ -201,6 +221,14 @@ const worldSchema=worldV4Schema.extend({
     playerId:nonnegative,fromClubId:z.string(),toClubId:z.string(),season:nonnegative,
     weeklyWage:nonnegative,length:z.number().int().min(1).max(5),role,
     source:z.enum(['player','ai']),
+  }).array().default([]),
+});
+const worldSchema=worldV5Schema.extend({
+  version:z.literal(6),
+  clubs:currentClubV6.array().length(24),
+  derbyHistory:z.object({
+    season:z.number().int().positive(),round:z.number().int().min(1).max(14),
+    homeId:z.string(),awayId:z.string(),homeGoals:nonnegative,awayGoals:nonnegative,
   }).array().default([]),
 });
 function upgradePlayer(playerData:LegacyPlayer,season:number,division:number):Player {
@@ -232,9 +260,36 @@ function upgradeV4Save(data:any):any {
   data.version=5;
   return data;
 }
+function stableClubSeed(seed:number,clubId:string):number {
+  let hash=2166136261;
+  for(const char of clubId)hash=Math.imul(hash^char.charCodeAt(0),16777619);
+  return (seed^hash)>>>0||1;
+}
+function upgradeV5World(data:any):any {
+  const parsed=worldV5Schema.safeParse(data);
+  if(!parsed.success)throw new Error('This save is damaged or belongs to an unsupported version. It has not been overwritten.');
+  let aiIndex=0;
+  const clubs=parsed.data.clubs.map(club=>{
+    const own=club.id===parsed.data.ownClubId;
+    const location=own?{town:'Grassroots',region:'North West' as const}:AI_CLUB_LOCATIONS[aiIndex++]!;
+    const clubIndex=Number(club.id.replace('club-',''));
+    const year=String(1900+(Math.max(0,clubIndex)*17)%120);
+    const identity=randomIdentity(seededRandom(stableClubSeed(parsed.data.rng,club.id)),club.name,year);
+    identity.badge.est=badgeEstText(identity.badge.shape,year);
+    return {
+      ...club,
+      identity,
+      town:location.town,region:location.region,
+      ...(own?{
+        nickname:'The Club',managerName:'Manager',groundStyle:'Traditional' as const,rivalId:null,
+      }:{}),
+    };
+  });
+  return {...parsed.data,version:6,clubs,derbyHistory:[]};
+}
 export function parseSave(raw:string):GameState {
   let data=JSON.parse(raw);
-  if(data.version===5) {
+  if(data.version===5||data.version===6) {
     data.transferBids??=[];data.incomingBids??=[];data.preContracts??=[];
     const canonical=new Set<number>([
       ...(data.clubs??[]).flatMap((club:any)=>club.squad.map((player:any)=>player.id)),
@@ -285,6 +340,7 @@ export function parseSave(raw:string):GameState {
     if(!versionFour.success)throw new Error('This save is damaged or belongs to an unsupported version. It has not been overwritten.');
     data=upgradeV4Save(versionFour.data);
   }
+  if(data.version===5)data=upgradeV5World(data);
   const parsed=worldSchema.safeParse(data);
   if(!parsed.success) {
     const fields=parsed.error.issues.slice(0,6).map(issue=>issue.path.join('.')||'root').join(', ');
@@ -296,6 +352,16 @@ export function parseSave(raw:string):GameState {
   if(game.objectives.season!==game.season)throw new Error('Save contains objectives for a different season. It has not been overwritten.');
   rebuildTransferMarket(game as GameState);
   const clubIds=new Set(game.clubs.map(c=>c.id));
+  const ownClub=game.clubs.find(club=>club.id===game.ownClubId)!;
+  const ownRival=ownClub.rivalId?game.clubs.find(club=>club.id===ownClub.rivalId):undefined;
+  const identityFieldsValid=game.clubs.every(club=>club.town.trim().length>0&&
+    SYMBOLS.some(symbol=>symbol.id===club.identity.badge.symbol));
+  const rivalryValid=!ownClub.rivalId||(Boolean(ownRival)&&ownRival!.id!==ownClub.id&&
+    ownRival!.region===ownClub.region&&Boolean(ownClub.derbyName)&&
+    ownClub.rivalDistanceMiles!==undefined&&ownClub.rivalDistanceMiles>=0);
+  const derbyHistoryValid=game.derbyHistory.every(result=>result.season<=game.season&&
+    ((result.homeId===game.ownClubId&&result.awayId===ownClub.rivalId)
+      ||(result.awayId===game.ownClubId&&result.homeId===ownClub.rivalId)));
   const nonLeagueIds=new Set<string>(NON_LEAGUE_CLUBS.map(club=>club.id));
   const loanDestinationIds=new Set([...clubIds,...nonLeagueIds]);
   const playerIds=game.clubs.flatMap(c=>c.squad.map(p=>p.id));
@@ -392,7 +458,8 @@ export function parseSave(raw:string):GameState {
   });
   if(clubIds.size!==24||!clubIds.has(game.ownClubId)||new Set(allIds).size!==allIds.length||
      allIds.some(id=>id>=game.nextId)||!squadSizesValid||!transferDealsValid||
-     !leaguesValid||!facilitiesValid||!rangesValid||!wonderkidFlagsValid||
+      !leaguesValid||!facilitiesValid||!rangesValid||!wonderkidFlagsValid||
+      !identityFieldsValid||!rivalryValid||!derbyHistoryValid||
     game.clubs.find(c=>c.id===game.ownClubId)?.division!==game.division||
     game.totals.games!==game.leagues.reduce((s,l)=>s+l.totals.games,0)||
      game.totals.totalIncome-game.totals.totalWages!==game.totals.operatingNet||

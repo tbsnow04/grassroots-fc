@@ -13,20 +13,34 @@ import { LineupScreen } from '@/components/game/LineupScreen';
 import { DebugPanel } from '@/components/game/DebugPanel';
 import { AcademyPanel } from '@/components/game/AcademyPanel';
 import { PlayerScreens } from '@/components/game/PlayerScreens';
+import { ClubCreationWizard } from '@/components/game/ClubCreationWizard';
 import { Button, money, Note, Panel, s } from '@/components/game/UI';
 const sections=['Club','Squad','Tactics','Transfers','Academy','League','Finances','Ground','Debug'] as const;
 type Section=typeof sections[number];
 export default function GameScreen() {
-  const {game,ready,error,saveStatus,act,retryLoad,retrySave,newGame,restoreBackup,clearError}=useGame();
+  const {game,ready,error,saveStatus,creationOpen,act,retryLoad,retrySave,beginNewGame,cancelNewGame,newGame,restoreBackup,clearError}=useGame();
   const [section,setSection]=useState<Section>('Club'),[lineupReturnSection,setLineupReturnSection]=useState<Section>('Club');
   const [squadView,setSquadView]=useState<'squad'|'injuries'>('squad');
   const [transferLanding,setTransferLanding]=useState<'market'|'ending'>('market');
   const [playerScreen,setPlayerScreen]=useState<{playerId:number;mode:'profile'|'renewal'|'market'}|null>(null);
   const [confirmReset,setConfirmReset]=useState(false),[showPlayback,setShowPlayback]=useState(false),[playbackAtFullTime,setPlaybackAtFullTime]=useState(false);
+  const [editIdentityOpen,setEditIdentityOpen]=useState(false);
   const insets=useSafeAreaInsets();
   const pageInsets=Platform.OS==='web'
     ?{paddingTop:'env(safe-area-inset-top, 0px)',paddingBottom:'env(safe-area-inset-bottom, 0px)'}
     :{paddingTop:insets.top,paddingBottom:insets.bottom};
+  const playerClub=game?.clubs.find(club=>club.id===game.ownClubId)??null;
+  if(ready&&creationOpen)return <ClubCreationWizard onCreate={newGame} onCancel={cancelNewGame} canCancel={Boolean(game)}/>;
+  if(ready&&game&&editIdentityOpen&&playerClub?.identity)return <ClubCreationWizard
+    mode="edit" canCancel initialIdentity={playerClub.identity} displayName={playerClub.name}
+    onCancel={()=>setEditIdentityOpen(false)}
+    onSaveIdentity={identity=>{
+      const saved=act(current=>{
+        const club=current.clubs.find(item=>item.id===current.ownClubId);
+        if(club)club.identity=identity;
+      });
+      if(saved)setEditIdentityOpen(false);
+    }}/>;
   const navigateSection=(name:Section)=>{
     if(name==='Tactics'&&section!=='Tactics')setLineupReturnSection(section);
     if(name==='Squad')setSquadView('squad');
@@ -70,7 +84,10 @@ export default function GameScreen() {
     <ScrollView key={section} testID="whole-screen-scroll" style={styles.screenScroll} contentContainerStyle={styles.screenScrollContent} keyboardShouldPersistTaps="handled">
       <View style={styles.container}>
         <View style={styles.header}>
-          <View><Text style={styles.title}>Grassroots FC</Text></View>
+          <View>
+            <Text style={styles.title}>{playerClub?.name??'Grassroots FC'}</Text>
+            {!!playerClub?.nickname&&<Text style={styles.clubNickname}>“{playerClub.nickname}”</Text>}
+          </View>
           {game&&<Text style={s.value}>{money(game.cash)}</Text>}
         </View>
         {ready&&<ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.navigation} contentContainerStyle={styles.navContent}>
@@ -93,7 +110,7 @@ export default function GameScreen() {
         </Panel>}
         {!ready&&!error&&<ActivityIndicator size="large" color={colors.light.primary}/>}
         {ready&&game&&<>
-            {section==='Club'&&<ClubPanel onPlayMatch={()=>{if(act(beginRoundToHalfTime)){setPlaybackAtFullTime(false);setSection('Club');setShowPlayback(true);}}} onViewLatestMatch={()=>{setPlaybackAtFullTime(true);setShowPlayback(true);}} onOpenAcademy={()=>setSection('Academy')} onOpenInjuries={openInjuries} onOpenEndingContracts={openEndingContracts}/>}
+            {section==='Club'&&<ClubPanel onPlayMatch={()=>{if(act(beginRoundToHalfTime)){setPlaybackAtFullTime(false);setSection('Club');setShowPlayback(true);}}} onViewLatestMatch={()=>{setPlaybackAtFullTime(true);setShowPlayback(true);}} onOpenAcademy={()=>setSection('Academy')} onOpenInjuries={openInjuries} onOpenEndingContracts={openEndingContracts} onEditIdentity={()=>setEditIdentityOpen(true)}/>}
           {section==='Squad'&&<SquadPanel view={squadView} onViewChange={setSquadView} onOpenPlayer={openPlayer}/>}
           {section==='Transfers'&&<TransfersPanel onOpenPlayer={openPlayer} onOpenMarketPlayer={openMarketPlayer}
             onOpenContract={openContract} initialTab={transferLanding==='ending'?'Squad Hub':'Market'}
@@ -106,11 +123,12 @@ export default function GameScreen() {
         </>}
         <View style={styles.footer}>
           <Note>{saveStatus}. Saves are local to this browser or phone, not synced between devices.</Note>
+          <Note>Badge symbols by Game-icons.net (CC BY 3.0)</Note>
           {saveStatus.startsWith('Not saved')&&<Button title="Retry save" secondary onPress={retrySave}/>}
           <Button title={confirmReset?'Cancel new game':'New game'} secondary onPress={()=>setConfirmReset(!confirmReset)} id="new-game"/>
           {confirmReset&&<Panel title="Replace this career?">
-            <Note>This replaces the active save with a fresh career. The previous valid save is retained as a recovery copy.</Note>
-            <Button title="Confirm: start new career" onPress={()=>{newGame();setConfirmReset(false);setSection('Club');}} id="confirm-new-game"/>
+            <Note>Your current career stays saved until you finish creating a new club. It then remains in recovery.</Note>
+            <Button title="Continue: create new club" onPress={()=>{beginNewGame();setConfirmReset(false);}} id="confirm-new-game"/>
           </Panel>}
         </View>
         </View>
@@ -127,6 +145,7 @@ const styles=StyleSheet.create({
   container:{flexGrow:1,width:'100%',maxWidth:900,alignSelf:'center'},
     header:{paddingHorizontal:colors.space[3],paddingVertical:colors.space[2],flexDirection:'row',justifyContent:'space-between',alignItems:'center',gap:colors.space[2]},
     title:{fontSize:colors.text.xl,fontWeight:'700',color:colors.light.foreground},
+    clubNickname:{fontSize:colors.text.sm,color:colors.light.mutedForeground},
     navigation:{flexGrow:0,maxHeight:60,borderBottomWidth:1,borderColor:colors.light.border},
     navContent:{paddingHorizontal:colors.space[3],paddingBottom:colors.space[2],gap:colors.space[1]},
     debtNotice:{marginHorizontal:colors.space[3],marginTop:colors.space[1],padding:colors.space[2],borderRadius:colors.radius,backgroundColor:colors.light.warning},

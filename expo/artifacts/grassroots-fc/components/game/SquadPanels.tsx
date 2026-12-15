@@ -20,6 +20,7 @@ import { PLAYER_ROLES, renewalDemand } from '@/game/contracts';
 import { respondToIncomingBid, submitTransferTerms, transferWindow, transferWindowStatus } from '@/game/transferMarket';
 import type { PlayerRole } from '@/game/types';
 import type { GameState, Player, TransferBid } from '@/game/types';
+import { ClubBadge } from './ClubBadge';
 type SquadAvailabilityView='squad'|'injuries';
 export function SquadPanel({view,onViewChange,onOpenPlayer}:{
   view:SquadAvailabilityView;onViewChange:(view:SquadAvailabilityView)=>void;onOpenPlayer:(id:number)=>void;
@@ -193,6 +194,13 @@ export function TransfersPanel({onOpenPlayer,onOpenMarketPlayer,onOpenContract,i
       {value:'Offers',label:`Offers (${offerCount})`},
       {value:'Squad Hub',label:'Squad Hub'},
     ]} value={tab} onChange={value=>setTab(value as typeof tab)}/>
+    {tab==='Squad Hub'&&<View style={styles.squadHubIdentity}>
+      <ClubBadge club={club} size={32}/>
+      <View style={{flex:1}}>
+        <Text style={styles.squadHubClubName}>{club.name}</Text>
+        <Text style={s.note}>Squad Hub</Text>
+      </View>
+    </View>}
     {tab==='Market'||tab==='Shortlist'?<>
       {tab==='Market'&&<>
         <KeyboardAvoidingView behavior={Platform.OS==='web'?undefined:'padding'} keyboardVerticalOffset={0}>
@@ -377,6 +385,8 @@ function HubMetric({label,value}:{label:string;value:string}) {
   return <View style={styles.hubMetric}><Text style={s.note}>{label}</Text><Text style={styles.metricValue}>{value}</Text></View>;
 }
 const styles=StyleSheet.create({
+  squadHubIdentity:{flexDirection:'row',alignItems:'center',gap:colors.space[2],paddingHorizontal:colors.space[1]},
+  squadHubClubName:{fontSize:colors.text.md,fontWeight:'700',color:colors.light.foreground},
   transfersHeader:{minHeight:36,flexDirection:'row',alignItems:'center',justifyContent:'space-between'},
   transfersTitle:{fontSize:colors.text.lg,fontWeight:'800',color:colors.light.foreground},
   cashLabel:{fontSize:colors.text.sm,color:colors.light.mutedForeground},

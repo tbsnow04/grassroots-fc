@@ -59,7 +59,7 @@ for(const viewport of viewportCases) {
     await page.goto('/',{waitUntil:'domcontentloaded'});
     await page.getByTestId('nav-tactics').waitFor();
     if(viewport.width===390&&viewport.height===664) {
-      const homeHeader=await page.getByText('Grassroots FC',{exact:true}).boundingBox();
+      const homeHeader=await page.getByText('Grassroots FC',{exact:true}).first().boundingBox();
       expect(homeHeader).not.toBeNull();
       expect(homeHeader!.y).toBeLessThan(24);
     }
