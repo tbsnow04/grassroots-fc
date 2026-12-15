@@ -5,6 +5,7 @@ import {
 import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { G, Path, Rect, Svg, SvgXml, Circle } from 'react-native-svg';
+import { Ionicons } from '@expo/vector-icons';
 import colors from '@/constants/colors';
 import { createGame } from '@/game/game';
 import { DIVISIONS } from '@/game/league';
@@ -64,8 +65,11 @@ function SectionChips<T extends string>({values,selected,onSelect,idPrefix,label
   return <View style={styles.chipWrap}>{values.map(value=><PillChip key={value} id={`${idPrefix}-${value.toLowerCase().replaceAll(' ','-')}`}
     title={label(value)} selected={selected===value} onPress={()=>onSelect(value)}/>)}</View>;
 }
-function ShirtPreview({kit,badge,small=false}:{kit:Kit;badge:Badge;small?:boolean}) {
-  return <SvgXml xml={shirtSvg(kit,{badge,sponsor:!small})} width={small?46:'100%'} height={small?42:236}/>;
+function ShirtPreview({kit,badge,small=false,review=false,testID}:{
+  kit:Kit;badge:Badge;small?:boolean;review?:boolean;testID?:string;
+}) {
+  return <SvgXml testID={testID} xml={shirtSvg(kit,{badge,sponsor:!small&&!review})}
+    width={small?46:review?140:'100%'} height={small?42:review?119:236}/>;
 }
 function GroundIllustration({style}:{style:GroundStyle}) {
   const grass=COLOURS.green,sky=COLOURS.sky,navy=COLOURS.navy,brick=COLOURS.claret,metal=COLOURS.black;
@@ -143,6 +147,15 @@ export function ClubCreationWizard({onCreate,onSaveIdentity,onCancel,canCancel=f
   const identity={...draft.identity,badge};
   const candidates=previewGame.clubs.filter(club=>club.id!==previewGame.ownClubId&&club.region===draft.region).slice(0,4);
   const selectedRival=candidates.find(club=>club.id===draft.rivalId)??candidates[0];
+  const openRivalStep=()=>{
+    if(selectedRival) {
+      const rivalIndex=candidates.findIndex(club=>club.id===selectedRival.id);
+      setDraft(current=>({...current,rivalId:selectedRival.id,
+        rivalDistanceMiles:rivalryDistance(current.town,selectedRival.id),
+        derbyName:derbyNameFor(Math.max(0,rivalIndex))}));
+    }
+    setStep(5);
+  };
   const currentKitKey=kitSide==='Home'?'home':'away';
   const currentKit=draft.identity[currentKitKey];
   const excludedTowns=new Set(previewGame.clubs.filter(club=>club.id!==previewGame.ownClubId)
@@ -374,12 +387,21 @@ export function ClubCreationWizard({onCreate,onSaveIdentity,onCancel,canCancel=f
               </View>
             </Pressable>;
           })}</View>
-          <Note>Not in the same division? The derby happens when you meet, in the league or a cup.</Note>
+          <Note>Not in the same division? The derby happens whenever you end up in the same league.</Note>
           <Label>What a derby changes</Label>
           <View style={styles.derbyInfo}>
-            <Text style={styles.derbyInfoLine}>▢  Derby fixtures are marked on matchday</Text>
-            <Text style={styles.derbyInfoLine}>↗  A permanent local rivalry against one club</Text>
-            <Text style={styles.derbyInfoLine}>▣  A head-to-head record in your club history</Text>
+            <View style={styles.derbyInfoLine}>
+              <Ionicons testID="derby-crowd-icon" name="headset-outline" size={20} color={c.primary}/>
+              <Text style={styles.derbyInfoText}>Derby fixtures are marked on matchday</Text>
+            </View>
+            <View style={styles.derbyInfoLine}>
+              <Ionicons testID="derby-rivalry-icon" name="trending-up-outline" size={20} color={c.primary}/>
+              <Text style={styles.derbyInfoText}>A permanent local rivalry against one club</Text>
+            </View>
+            <View style={styles.derbyInfoLine}>
+              <Ionicons testID="derby-record-icon" name="book-outline" size={20} color={c.primary}/>
+              <Text style={styles.derbyInfoText}>A head-to-head record in your club history</Text>
+            </View>
           </View>
         </View>}
 
@@ -427,16 +449,18 @@ export function ClubCreationWizard({onCreate,onSaveIdentity,onCancel,canCancel=f
               </View>
             </View>
             <View style={styles.kitReview}>
-              <View style={styles.kitReviewItem}><ShirtPreview kit={draft.identity.home} badge={badge} small/>
+              <View style={styles.kitReviewItem}><ShirtPreview testID="creation-review-home-shirt"
+                kit={draft.identity.home} badge={badge} review/>
                 <Text style={styles.kitReviewLabel}>Home</Text></View>
-              <View style={styles.kitReviewItem}><ShirtPreview kit={draft.identity.away} badge={badge} small/>
+              <View style={styles.kitReviewItem}><ShirtPreview testID="creation-review-away-shirt"
+                kit={draft.identity.away} badge={badge} review/>
                 <Text style={styles.kitReviewLabel}>Away</Text></View>
             </View>
           </IdentityStripeCard>
           <View style={styles.reviewRows}>
             <ReviewRow label="Ground" value={`The Rec · ${draft.groundStyle}`} onPress={()=>setStep(4)} testID="review-ground"/>
             <ReviewRow label="Local rival" value={`${selectedRival?.name??'Choose a rival'} · ${draft.rivalDistanceMiles} miles`}
-              onPress={()=>setStep(5)} testID="review-rival"/>
+              onPress={openRivalStep} testID="review-rival"/>
             <ReviewRow label="Manager" value={draft.managerName} onPress={()=>setStep(6)} testID="review-manager"/>
             <ReviewRow label="Squad" value={squadReview(draft.startingSquad)} onPress={()=>setStep(6)} testID="review-squad"/>
             <ReviewRow label="Starting cash" value={`${money(80_000)} · same for every new club`}
@@ -480,6 +504,10 @@ export function ClubCreationWizard({onCreate,onSaveIdentity,onCancel,canCancel=f
         ?<Button title={`Next: ${['','your kits','your badge','your ground','local rival','you and your squad','check your club'][step]}`}
           id={`creation-next-${step}`} disabled={step===6&&!draft.managerName.trim()}
           onPress={()=>{
+            if(step===4) {
+              openRivalStep();
+              return;
+            }
             if(step===2) {
               const nextBadge={...draft.identity.badge,field:draft.identity.home.main,
                 second:draft.identity.home.second,metal:draft.identity.home.trim,
@@ -617,7 +645,8 @@ const styles=StyleSheet.create({
   rivalDerby:{fontSize:colors.text.sm,fontWeight:'600',color:c.primary},
   derbyInfo:{padding:colors.space[2],gap:colors.space[2],backgroundColor:c.card,borderWidth:1,borderColor:c.border,
     borderRadius:colors.radiusLarge},
-  derbyInfoLine:{fontSize:colors.text.md,lineHeight:colors.lineHeight.body,color:c.foreground},
+  derbyInfoLine:{flexDirection:'row',alignItems:'flex-start',gap:colors.space[2]},
+  derbyInfoText:{flex:1,fontSize:colors.text.md,lineHeight:colors.lineHeight.body,color:c.foreground},
   squadChoices:{gap:colors.space[2]},
   squadCard:{minHeight:100,padding:colors.space[2],gap:colors.space[1],backgroundColor:c.card,borderWidth:1,
     borderColor:c.border,borderRadius:colors.radiusLarge},
@@ -632,9 +661,9 @@ const styles=StyleSheet.create({
   dotActive:{backgroundColor:c.primary},
   reviewHeroTop:{flexDirection:'row',alignItems:'center',gap:colors.space[3],minHeight:96},
   reviewHeroText:{flex:1,gap:3},
-  kitReview:{flexDirection:'row',justifyContent:'center',gap:colors.space[5],marginTop:colors.space[1],
-    paddingTop:colors.space[2],backgroundColor:c.muted,borderRadius:colors.radius},
-  kitReviewItem:{alignItems:'center',gap:2},
+  kitReview:{flexDirection:'row',justifyContent:'center',gap:colors.space[5],backgroundColor:c.muted,
+    borderRadius:colors.radius},
+  kitReviewItem:{alignItems:'center',gap:2,minWidth:140},
   kitReviewLabel:{fontSize:colors.text.sm,color:c.mutedForeground},
   reviewRows:{borderWidth:1,borderColor:c.border,borderRadius:colors.radiusLarge,overflow:'hidden',backgroundColor:c.card},
   symbolGridTitleRow:{flexDirection:'row',alignItems:'center',justifyContent:'space-between'},

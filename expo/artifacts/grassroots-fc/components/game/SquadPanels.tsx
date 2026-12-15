@@ -194,10 +194,10 @@ export function TransfersPanel({onOpenPlayer,onOpenMarketPlayer,onOpenContract,i
       {value:'Offers',label:`Offers (${offerCount})`},
       {value:'Squad Hub',label:'Squad Hub'},
     ]} value={tab} onChange={value=>setTab(value as typeof tab)}/>
-    {tab==='Squad Hub'&&<View style={styles.squadHubIdentity}>
-      <ClubBadge club={club} size={32}/>
+    {tab==='Squad Hub'&&<View testID="squad-hub-identity" style={styles.squadHubIdentity}>
+      <ClubBadge club={club} size={32} testID="squad-hub-club-badge"/>
       <View style={{flex:1}}>
-        <Text style={styles.squadHubClubName}>{club.name}</Text>
+        <Text testID="squad-hub-club-name" style={styles.squadHubClubName}>{club.name}</Text>
         <Text style={s.note}>Squad Hub</Text>
       </View>
     </View>}

@@ -65,12 +65,18 @@ export function ClubPanel({onPlayMatch,onViewLatestMatch,onOpenAcademy,onOpenInj
     </Panel>}
     <Panel title="Next match">
       <Note>{DIVISIONS[game.division]!.name} · Season {game.season} · Round {game.round+1} of 14</Note>
-      <View style={[s.row,{alignItems:'center'}]}>
-        <ClubBadge club={home?club:opponent} size={28}/>
-        <Text style={[s.heading,{fontSize:colors.text.lg,flexShrink:1}]}>{home?club.name:opponent.name}</Text>
-        <Text style={s.text}>vs</Text>
-        <Text style={[s.heading,{fontSize:colors.text.lg,flexShrink:1}]}>{home?opponent.name:club.name}</Text>
-        <ClubBadge club={home?opponent:club} size={28}/>
+      <View testID="next-match-teams" style={styles.nextMatchTeams}>
+        <View testID="next-match-home" style={styles.nextMatchTeam}>
+          <ClubBadge testID="next-match-home-badge" club={home?club:opponent} size={24}/>
+          <Text testID="next-match-home-name" numberOfLines={1} ellipsizeMode="tail"
+            style={styles.nextMatchTeamName}>{home?club.name:opponent.name}</Text>
+        </View>
+        <Text style={styles.nextMatchVs}>vs</Text>
+        <View testID="next-match-away" style={[styles.nextMatchTeam,styles.nextMatchTeamAway]}>
+          <ClubBadge testID="next-match-away-badge" club={home?opponent:club} size={24}/>
+          <Text testID="next-match-away-name" numberOfLines={1} ellipsizeMode="tail"
+            style={[styles.nextMatchTeamName,styles.nextMatchAwayName]}>{home?opponent.name:club.name}</Text>
+        </View>
       </View>
       {isDerby&&<Text style={styles.derbyLabel}>DERBY · {club.derbyName??'Local rivalry'}</Text>}
       <Line label="Venue" value={home?'Home · Snowfield Park':'Away'}/>
@@ -258,6 +264,13 @@ export function GroundPanel() {
   </>;
 }
 const styles=StyleSheet.create({
+  nextMatchTeams:{width:'100%',flexDirection:'row',flexWrap:'nowrap',alignItems:'center',gap:colors.space[1]},
+  nextMatchTeam:{flex:1,minWidth:0,flexDirection:'row',alignItems:'center',gap:colors.space[1]},
+  nextMatchTeamAway:{flexDirection:'row-reverse'},
+  nextMatchTeamName:{flex:1,minWidth:0,flexShrink:1,fontSize:colors.text.sm,fontWeight:'700',
+    color:colors.light.foreground},
+  nextMatchAwayName:{textAlign:'right'},
+  nextMatchVs:{flexShrink:0,fontSize:colors.text.xs,color:colors.light.mutedForeground},
   derbyLabel:{fontSize:colors.text.xs,fontWeight:'700',letterSpacing:.6,color:colors.light.primary},
   placeholder:{height:150,backgroundColor:colors.light.placeholder,alignItems:'center',justifyContent:'center'},
   availabilityLink:{minHeight:40,justifyContent:'center',paddingVertical:colors.space[1]},

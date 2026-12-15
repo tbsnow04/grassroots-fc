@@ -27,7 +27,26 @@ test('the seven-step club flow edits the review and starts a saved Division Two 
   await page.getByTestId('creation-next-4').click();
 
   await expect(page.getByText('Pick your local rival')).toBeVisible();
-  await expect(page.getByTestId('creation-rival-club-2')).toBeVisible();
+  const selectedRival=page.getByTestId('creation-rival-club-2');
+  await expect(selectedRival).toBeVisible();
+  const distanceMatch=(await selectedRival.innerText()).match(/(\d+) miles/);
+  expect(distanceMatch).not.toBeNull();
+  const derbyNote=page.getByText(
+    'Not in the same division? The derby happens whenever you end up in the same league.',
+  );
+  await expect(derbyNote).toBeVisible();
+  for(const testId of ['derby-crowd-icon','derby-rivalry-icon','derby-record-icon']) {
+    await expect(page.getByTestId(testId)).toBeVisible();
+  }
+  await derbyNote.scrollIntoViewIfNeeded();
+  const recordIcon=page.getByTestId('derby-record-icon');
+  await recordIcon.scrollIntoViewIfNeeded();
+  const recordBounds=await recordIcon.boundingBox();
+  const nextBounds=await page.getByTestId('creation-next-5').boundingBox();
+  expect(recordBounds).not.toBeNull();
+  expect(nextBounds).not.toBeNull();
+  expect(recordBounds!.y+recordBounds!.height).toBeLessThan(nextBounds!.y);
+  await page.screenshot({path:testInfo.outputPath('creation-rival-info-390x664.png')});
   await page.getByTestId('creation-next-5').click();
 
   await expect(page.getByText('You and your squad')).toBeVisible();
@@ -37,6 +56,11 @@ test('the seven-step club flow edits the review and starts a saved Division Two 
 
   await expect(page.getByText('Check your club')).toBeVisible();
   await expect(page.getByText('EST. 2026 · DIVISION TWO')).toBeVisible();
+  await expect(page.getByTestId('review-rival')).toContainText(`${distanceMatch![1]} miles`);
+  for(const testId of ['creation-review-home-shirt','creation-review-away-shirt']) {
+    const shirt=await page.getByTestId(testId).boundingBox();
+    expect(shirt?.width).toBeCloseTo(140,0);
+  }
   await page.screenshot({path:testInfo.outputPath('creation-review-390x664.png')});
   await page.getByTestId('review-ground').click();
   await expect(page.getByText(/Choose your ground/)).toBeVisible();
@@ -48,6 +72,20 @@ test('the seven-step club flow edits the review and starts a saved Division Two 
   await expect(page.getByTestId('nav-club')).toBeVisible();
   await expect(page.getByText('Ashbrook Town',{exact:false}).first()).toBeVisible();
   await expect(page.getByText('The Castle',{exact:false}).first()).toBeVisible();
+  for(const side of ['home','away']) {
+    const badge=await page.getByTestId(`next-match-${side}-badge`).boundingBox();
+    const name=await page.getByTestId(`next-match-${side}-name`).boundingBox();
+    expect(badge).not.toBeNull();
+    expect(name).not.toBeNull();
+    expect(Math.abs((badge!.y+badge!.height/2)-(name!.y+name!.height/2))).toBeLessThan(3);
+  }
+  await page.screenshot({path:testInfo.outputPath('club-next-match-390x664.png')});
+  await page.getByTestId('nav-transfers').click();
+  await page.getByTestId('transfers-tab-squad-hub').click();
+  await expect(page.getByTestId('squad-hub-club-badge')).toBeVisible();
+  await expect(page.getByTestId('squad-hub-club-name')).toHaveText('Ashbrook Town');
+  await page.screenshot({path:testInfo.outputPath('squad-hub-club-badge-390x664.png')});
+  await page.getByTestId('nav-club').click();
   await page.getByTestId('club-edit-identity').click();
   await expect(page.getByText('Design your kits')).toBeVisible();
   await page.getByTestId('creation-pattern-plain').click();

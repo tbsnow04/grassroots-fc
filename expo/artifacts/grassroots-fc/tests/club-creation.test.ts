@@ -6,7 +6,7 @@ import {
 } from '../game/clubIdentity';
 import {
   AI_CLUB_LOCATIONS, CLUB_REGIONS, DEFAULT_BADGE, DEFAULT_HOME_KIT, ENGLISH_TOWNS, STARTING_SQUADS,
-  badgeEstText, defaultClubSetup, nicknameSuggestions,
+  badgeEstText, defaultClubSetup, nicknameSuggestions, rivalryDistance,
 } from '../game/clubCreation';
 import { createGame } from '../game/game';
 import { seededRandom } from '../game/random';
@@ -48,6 +48,16 @@ test('seeded club identities are repeatable',()=>{
   assert.match(roundel,/<textPath/);
   assert.match(roundel,/EST\. 2026/);
   assert.doesNotMatch(roundel,/EST\. EST\./);
+});
+
+test('default and founded rival distances use the selected town and club',()=>{
+  const setup=defaultClubSetup();
+  const expected=rivalryDistance(setup.town,setup.rivalId);
+  assert.equal(setup.rivalDistanceMiles,expected);
+  assert.notEqual(expected,14);
+  const game=createGame(20261202,setup);
+  const club=game.clubs.find(item=>item.id===game.ownClubId)!;
+  assert.equal(club.rivalDistanceMiles,rivalryDistance(club.town!,club.rivalId!));
 });
 
 const setupFor=(startingSquad:StartingSquad):ClubSetup=>({

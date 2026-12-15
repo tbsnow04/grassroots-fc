@@ -74,7 +74,7 @@ export function defaultClubSetup(startingSquad:StartingSquad='Young and hungry')
   return {
     town:'Ashbrook',region:'North West',ending:'Town',nickname:'The Castle',
     managerName:'J. Hartley',groundStyle:'Traditional',startingSquad,
-    rivalId:'club-2',rivalDistanceMiles:14,derbyName:'The Brook Derby',
+    rivalId:'club-2',rivalDistanceMiles:rivalryDistance('Ashbrook','club-2'),derbyName:'The Brook Derby',
     identity:{
       home:{...DEFAULT_HOME_KIT},away:{...DEFAULT_AWAY_KIT},badge:{...DEFAULT_BADGE},
     },
