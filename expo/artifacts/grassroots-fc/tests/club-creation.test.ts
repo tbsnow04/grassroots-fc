@@ -38,6 +38,7 @@ test('every badge shape, background, and symbol combination renders valid artwor
     const svg=badgeSvg({...DEFAULT_BADGE,shape,background,symbol:symbol.id});
     assert.ok(svg.length>100,`${shape}/${background}/${symbol.id} produced empty artwork`);
     assert.doesNotMatch(svg,/undefined|NaN/);
+    assert.doesNotMatch(svg,/<textPath\b/i,`${shape}/${background}/${symbol.id} used textPath`);
   }
 });
 
@@ -45,9 +46,24 @@ test('seeded club identities are repeatable',()=>{
   assert.deepEqual(randomIdentity(seededRandom(8812),'Ashbrook Town','EST. 2026'),
     randomIdentity(seededRandom(8812),'Ashbrook Town','EST. 2026'));
   const roundel=badgeSvg({...DEFAULT_BADGE,shape:'roundel',est:badgeEstText('roundel')});
-  assert.match(roundel,/<textPath/);
-  assert.match(roundel,/EST\. 2026/);
+  assert.doesNotMatch(roundel,/<textPath\b/i);
+  assert.match(roundel,/font-family="Cinzel"/);
+  assert.doesNotMatch(roundel,/font-family="[^"]*,|font-weight=/);
+  const roundelLetters=[...roundel.matchAll(/<text\b[^>]*>([^<]*)<\/text>/g)].map(match=>match[1]).join('');
+  assert.ok(roundelLetters.endsWith('EST.2026'));
   assert.doesNotMatch(roundel,/EST\. EST\./);
+});
+
+test('25-character club names shrink ribbon lettering compared with Ely City',()=>{
+  const letteringSize=(name:string)=>{
+    const svg=badgeSvg({...DEFAULT_BADGE,shape:'crest',name});
+    const letter=svg.match(/<text\b(?=[^>]*transform="rotate\()[^>]*font-size="([\d.]+)"[^>]*>[^<]+<\/text>/);
+    assert.ok(letter,`no curved name lettering found for ${name}`);
+    return Number(letter[1]);
+  };
+  const shortNameSize=letteringSize('Ely City');
+  const longNameSize=letteringSize('A'.repeat(25));
+  assert.ok(longNameSize<shortNameSize,`${longNameSize} should be smaller than ${shortNameSize}`);
 });
 
 test('default and founded rival distances use the selected town and club',()=>{

@@ -55,6 +55,7 @@ test('the seven-step club flow edits the review and starts a saved Division Two 
   await page.getByTestId('creation-next-6').click();
 
   await expect(page.getByText('Check your club')).toBeVisible();
+  await page.getByText('Check your club').evaluate(element=>element.scrollIntoView({block:'start'}));
   await expect(page.getByText('EST. 2026 · DIVISION TWO')).toBeVisible();
   await expect(page.getByTestId('review-rival')).toContainText(`${distanceMatch![1]} miles`);
   for(const testId of ['creation-review-home-shirt','creation-review-away-shirt']) {
@@ -80,6 +81,12 @@ test('the seven-step club flow edits the review and starts a saved Division Two 
     expect(Math.abs((badge!.y+badge!.height/2)-(name!.y+name!.height/2))).toBeLessThan(3);
   }
   await page.screenshot({path:testInfo.outputPath('club-next-match-390x664.png')});
+  await page.getByTestId('nav-league').click();
+  await page.getByTestId('nav-league').evaluate(element=>element.scrollIntoView({block:'nearest',inline:'center'}));
+  const ownClubRow=page.locator('[data-testid^="league-club-row-"]').filter({hasText:'Ashbrook Town'});
+  await expect(ownClubRow).toBeVisible();
+  await expect(ownClubRow.locator('svg')).toHaveCount(1);
+  await page.screenshot({path:testInfo.outputPath('league-table-badge-390x664.png')});
   await page.getByTestId('nav-transfers').click();
   await page.getByTestId('transfers-tab-squad-hub').click();
   await expect(page.getByTestId('squad-hub-club-badge')).toBeVisible();

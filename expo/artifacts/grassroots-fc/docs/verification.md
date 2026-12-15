@@ -4,15 +4,17 @@ These are actual outputs from the current local implementation, not hand-entered
 
 ## Current task verification
 
-The current implementation passed app typecheck and the full local suite (**166 tests, 0 failed**). The Playwright suite passed **10/10** at mobile-sized viewports, including the seven-step club creator and post-creation kit/badge editing. iOS and Android JavaScript exports passed; these exports do not establish physical-device rendering.
+The current implementation passed app typecheck and the full local suite (**167 tests, 0 failed**). The Playwright suite passed **10/10** at mobile-sized viewports, including the seven-step club creator and post-creation kit/badge editing. The iOS JavaScript bundle export passed; this does not establish physical-device rendering.
 
 Starting contract assignment was checked across 50 new worlds: remaining-season buckets were **4,800 / 4,800 / 4,800 / 3,600 / 3,600** across the five lengths, with a maximum of **5/18 players (27.8%)** expiring together. Players aged 30+ averaged **1.31 years** remaining; high-rated players aged 23 or younger averaged **4.43 years**.
 
 ### Seven-step club creator
 
-The supplied `clubIdentity.ts` was copied byte-for-byte at **111,763 bytes**. All 120 town suggestions are unique; 23 AI clubs have saved region and identity data. The artwork tests cover all 33 kit pattern/collar pairs and all 1,710 badge shape/background/symbol combinations. Version-five careers migrate to version six with deterministic club identities and retain their existing club names and RNG.
+The supplied `clubIdentity.ts` was copied byte-for-byte at **114,716 bytes**. All 120 town suggestions are unique; 23 AI clubs have saved region and identity data. The artwork tests cover all 33 kit pattern/collar pairs and all 1,710 badge shape/background/symbol combinations. Version-five careers migrate to version six with deterministic club identities and retain their existing club names and RNG.
 
-The seven-step flow and the later “Refresh kits and badge” editor passed Playwright at **390×664**. The roundel’s curved `textPath` rendered in the web preview with one `EST. 2026` line. The native JavaScript exports succeeded, but no physical phone visual check was available.
+The supplied badge renderer places and rotates curved letters individually, uses the registered `Cinzel` face without fallback families or `font-weight`, and shrinks long names to fit. Tests reject `<textPath>` in every badge combination and verify that 25-character crest lettering is smaller than “Ely City”.
+
+The seven-step flow and the later “Refresh kits and badge” editor passed Playwright at **390×664**. Web-preview screenshots cover the badge designer, club review, and league table. The iOS JavaScript bundle export succeeded, but the Expo workflow had no iOS app connected, so a genuine native-preview screenshot could not be captured.
 
 Follow-up layout checks at **390×664** verify the selected rival distance stays consistent from the rival step through review and save, both review shirts render at 140×119, all three derby rows use outline icons, next-match badges stay beside their team names, and Squad Hub shows the small club badge beside the name.
 

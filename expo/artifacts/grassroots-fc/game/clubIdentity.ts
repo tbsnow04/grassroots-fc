@@ -38,7 +38,78 @@ const GAME_ICONS: Record<string,string> = {"lion":"<path fill=\"currentColor\" d
 let uid = 0;
 const nid = (p: string) => p + (++uid);
 const DARK = '#141414';
-const SERIF = "Cinzel, Georgia, 'Times New Roman', serif"; // load Cinzel 700 via @expo-google-fonts/cinzel
+// Badge lettering font. The app registers Cinzel_700Bold under the name "Cinzel" (app/_layout.tsx).
+// One family name only, and no font-weight: React Native can't use fallback lists, and the face is already bold.
+const SERIF = 'Cinzel';
+const FONT = `font-family="${SERIF}"`;
+
+// Curved lettering WITHOUT <textPath>: each letter is placed and rotated along the curve here,
+// so it looks the same in Chrome, Safari and native iOS/Android (textPath support differs between them).
+// Approximate Cinzel Bold advance widths in em.
+function glyphWidth(ch: string): number {
+  if (ch === ' ') return 0.3;
+  if ('.,'.includes(ch)) return 0.28;
+  if ('IJ1'.includes(ch)) return 0.4;
+  if ('MW'.includes(ch)) return 0.98;
+  if ('0123456789'.includes(ch)) return 0.62;
+  if ('ABCDGHKNOQRUVXY&'.includes(ch)) return 0.78;
+  return 0.66;
+}
+function measure(text: string, size: number, spacing: number): number {
+  let w = 0;
+  for (const ch of text) w += glyphWidth(ch) * size + spacing;
+  return w - spacing;
+}
+/** Largest font size (up to size) at which text fits in maxLen. */
+function fitSize(text: string, size: number, spacing: number, maxLen: number): number {
+  const len = measure(text, size, spacing);
+  return len > maxLen ? size * maxLen / len : size;
+}
+/** pointAt(s) gives x, y and the letter angle (degrees) at arc length s along a curve of total length L. */
+function curvedText(text: string, size: number, spacing: number, fill: string, L: number, maxLen: number,
+  pointAt: (s: number) => { x: number; y: number; a: number }): string {
+  let fs = size;
+  let len = measure(text, fs, spacing);
+  if (len > maxLen) { fs = fs * maxLen / len; len = measure(text, fs, spacing); }
+  let pos = (L - len) / 2, out = '';
+  for (const ch of text) {
+    const w = glyphWidth(ch) * fs;
+    if (ch !== ' ') {
+      const { x, y, a } = pointAt(pos + w / 2);
+      out += `<text x="${x.toFixed(2)}" y="${y.toFixed(2)}" transform="rotate(${a.toFixed(1)} ${x.toFixed(2)} ${y.toFixed(2)})" text-anchor="middle" ${FONT} font-size="${fs.toFixed(2)}" fill="${fill}">${esc(ch)}</text>`;
+    }
+    pos += w + spacing;
+  }
+  return out;
+}
+/** Text around a circle centred 60,70: over the top (letters face out) or along the bottom (letters face in). */
+function arcText(text: string, r: number, top: boolean, size: number, spacing: number, fill: string, maxLen: number): string {
+  const L = Math.PI * r;
+  return curvedText(text, size, spacing, fill, L, maxLen, (s) => {
+    const t = s / r;
+    const th = top ? Math.PI + t : Math.PI - t;
+    const x = 60 + r * Math.cos(th), y = 70 + r * Math.sin(th);
+    const a = (top ? th + Math.PI / 2 : th - Math.PI / 2) * 180 / Math.PI;
+    return { x, y, a };
+  });
+}
+/** Text along the crest ribbon: quadratic curve M12 113 Q60 127 108 113. */
+function ribbonText(text: string, size: number, spacing: number, fill: string): string {
+  const P0 = [12, 113], P1 = [60, 127], P2 = [108, 113];
+  const at = (t: number) => [(1 - t) * (1 - t) * P0[0] + 2 * (1 - t) * t * P1[0] + t * t * P2[0],
+    (1 - t) * (1 - t) * P0[1] + 2 * (1 - t) * t * P1[1] + t * t * P2[1]];
+  const N = 120, pts: number[][] = [], acc: number[] = [0];
+  for (let i = 0; i <= N; i++) pts.push(at(i / N));
+  for (let i = 1; i <= N; i++) acc.push(acc[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
+  const L = acc[N];
+  return curvedText(text, size, spacing, fill, L, 84, (s) => {
+    let i = 1; while (i < N && acc[i] < s) i++;
+    const f = (s - acc[i - 1]) / Math.max(1e-6, acc[i] - acc[i - 1]);
+    const x = pts[i - 1][0] + (pts[i][0] - pts[i - 1][0]) * f, y = pts[i - 1][1] + (pts[i][1] - pts[i - 1][1]) * f;
+    const a = Math.atan2(pts[i][1] - pts[i - 1][1], pts[i][0] - pts[i - 1][0]) * 180 / Math.PI;
+    return { x, y, a };
+  });
+}
 const esc = (s: string) => s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
 
 // ---------- KITS ----------
@@ -142,15 +213,16 @@ function fieldSvg(div: BadgeBackground, a: string, b: string, top: number): stri
 function badgeInner(o: Badge, small = false): string {
   const id = nid('b');
   const a = o.field, b = o.second, c = o.metal, sym = o.symbol, div = o.background;
-  const name = esc((o.name || '').toUpperCase());
+  const rawName = (o.name || '').toUpperCase();
+  const name = esc(rawName);
   let s = '';
   if (o.shape === 'roundel') {
-    s += `<defs><path id="${id}t" d="M60 70 m-43 0 a43 43 0 0 1 86 0"/><path id="${id}u" d="M60 70 m-50 0 a50 50 0 0 0 100 0"/><clipPath id="${id}c"><circle cx="60" cy="70" r="36"/></clipPath></defs>`;
+    s += `<defs><clipPath id="${id}c"><circle cx="60" cy="70" r="36"/></clipPath></defs>`;
     s += `<circle cx="60" cy="70" r="58" fill="${c}"/><circle cx="60" cy="70" r="55" fill="${a}"/><circle cx="60" cy="70" r="38" fill="${c}"/>`;
     s += `<g clip-path="url(#${id}c)">${fieldSvg(div, b, a, 46)}</g>`;
     if (!small) {
-      s += `<text font-family="${SERIF}" font-weight="700" font-size="10.5" letter-spacing="1.6" fill="${c}"><textPath href="#${id}t" startOffset="50%" text-anchor="middle">${name}</textPath></text>`;
-      s += `<text font-family="${SERIF}" font-weight="700" font-size="8.5" letter-spacing="1.6" fill="${c}"><textPath href="#${id}u" startOffset="50%" text-anchor="middle">${o.est ? 'EST. ' + esc(o.est) : 'FOOTBALL CLUB'}</textPath></text>`;
+      s += arcText(rawName, 43, true, 10.5, 1.4, c, 112);
+      s += arcText(o.est ? 'EST. ' + o.est : 'FOOTBALL CLUB', 50, false, 8.5, 1.4, c, 72);
     }
     s += `<circle cx="13" cy="70" r="2.2" fill="${c}"/><circle cx="107" cy="70" r="2.2" fill="${c}"/>`;
     return s + `<g transform="translate(60 72) scale(1.12)">${symbolSvg(sym, c, a)}</g>`;
@@ -165,20 +237,20 @@ function badgeInner(o: Badge, small = false): string {
     s += `<path d="M4 106 L22 100 L22 124 L4 129 L12 117 Z" fill="${c}" stroke="${DARK}" stroke-opacity=".35"/><path d="M116 106 L98 100 L98 124 L116 129 L108 117 Z" fill="${c}" stroke="${DARK}" stroke-opacity=".35"/>`;
     s += `<path d="M14 98 Q60 112 106 98 V122 Q60 136 14 122 Z" fill="${c}" stroke="${DARK}" stroke-opacity=".35"/>`;
     if (!small) {
-      s += `<defs><path id="${id}r" d="M12 113 Q60 127 108 113"/></defs><text font-family="${SERIF}" font-weight="700" font-size="${name.length > 11 ? 7.6 : 9}" letter-spacing=".6" fill="${DARK}"><textPath href="#${id}r" startOffset="50%" text-anchor="middle">${name}</textPath></text>`;
-      if (o.est && div !== 'chief') s += `<text x="60" y="90" text-anchor="middle" font-family="${SERIF}" font-weight="700" font-size="7" letter-spacing=".8" fill="${c}">EST. ${esc(o.est)}</text>`;
+      s += ribbonText(rawName, 9, 0.6, DARK);
+      if (o.est && div !== 'chief') s += `<text x="60" y="90" text-anchor="middle" ${FONT} font-size="7" letter-spacing=".8" fill="${c}">EST. ${esc(o.est)}</text>`;
     }
     s += `<g transform="translate(60 ${div === 'chief' ? 70 : 62})">${symbolSvg(sym, c, a)}</g>`;
     if (div === 'chief') s += `<g fill="${c}"><circle cx="45" cy="30" r="3"/><circle cx="60" cy="30" r="3"/><circle cx="75" cy="30" r="3"/></g>`;
     return s;
   }
   if (div === 'chief') {
-    if (!small) s += `<text x="60" y="${o.shape === 'heritage' ? 35 : 31}" text-anchor="middle" font-family="${SERIF}" font-weight="700" font-size="${name.length > 13 ? 8.2 : 9.5}" letter-spacing="1" fill="${a}">${name}</text>`;
+    if (!small) s += `<text x="60" y="${o.shape === 'heritage' ? 35 : 31}" text-anchor="middle" ${FONT} font-size="${fitSize(rawName, 9.5, 1, 84).toFixed(2)}" letter-spacing="1" fill="${a}">${name}</text>`;
     s += `<g transform="translate(60 80) scale(1.15)">${symbolSvg(sym, c, a)}</g>`;
   } else {
     s += `<g transform="translate(60 68) scale(1.3)">${symbolSvg(sym, c, a)}</g>`;
   }
-  if (!small && o.est && div !== 'chief') s += `<text x="60" y="114" text-anchor="middle" font-family="${SERIF}" font-weight="700" font-size="8" letter-spacing="1" fill="${c}">${esc(o.est)}</text>`;
+  if (!small && o.est && div !== 'chief') s += `<text x="60" y="114" text-anchor="middle" ${FONT} font-size="8" letter-spacing="1" fill="${c}">${esc(o.est)}</text>`;
   return s;
 }
 /** Badge, viewBox 120x140. Use small=true below ~40px wide (no lettering). */
