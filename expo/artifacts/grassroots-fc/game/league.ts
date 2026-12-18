@@ -12,11 +12,14 @@ export function countMatch(totals:MatchTotals,result:MatchResult):void {
   else totals.draws++;
 }
 export const DIVISIONS = [
+  {name:'National League', multiplier:.7, incomeMultiplier:.7},
   {name:'Division Two', multiplier:1, incomeMultiplier:1},
   {name:'Division One', multiplier:1.4, incomeMultiplier:1.4},
   {name:'Premier Division', multiplier:2, incomeMultiplier:2},
 ];
-export const POSITION_PRIZES=[15000,12000,9500,7000,1500,1300,900,500] as const;
+// Keep the middle of the table viable before objective rewards; the same
+// division multiplier still scales every prize tier.
+export const POSITION_PRIZES=[15000,13000,11500,10000,9000,7000,6000,2000] as const;
 export function prizeMoney(division:number,position:number):number {
   const base=POSITION_PRIZES[Math.max(0,Math.min(7,position-1))]!;
   return Math.round(base*(DIVISIONS[division]?.multiplier??1));
@@ -57,7 +60,7 @@ export function sortedTable(table: TableRow[]): TableRow[] {
   return [...table].sort((a,b)=>b.pts-a.pts || (b.gf-b.ga)-(a.gf-a.ga) || b.gf-a.gf || a.clubId.localeCompare(b.clubId));
 }
 export function nextDivision(division: number, position: number): number {
-  if(position<=2) return Math.min(2,division+1);
-  if(position>=7) return Math.max(0,division-1);
+  if(position<=2&&division<DIVISIONS.length-1) return division+1;
+  if(position>=7&&division>0) return division-1;
   return division;
 }

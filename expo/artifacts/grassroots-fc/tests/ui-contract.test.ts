@@ -12,6 +12,7 @@ const lineupControlsSource=readFileSync(new URL('../components/game/LineupContro
 const pitchSource=readFileSync(new URL('../components/game/PitchBoard.tsx',import.meta.url),'utf8');
 const colorsSource=readFileSync(new URL('../constants/colors.ts',import.meta.url),'utf8');
 const clubSource=readFileSync(new URL('../components/game/ClubPanels.tsx',import.meta.url),'utf8');
+const seasonReviewSource=readFileSync(new URL('../components/game/SeasonReviewScreen.tsx',import.meta.url),'utf8');
 const academySource=readFileSync(new URL('../components/game/AcademyPanel.tsx',import.meta.url),'utf8');
 const playerBadgesSource=readFileSync(new URL('../components/game/playerBadges.ts',import.meta.url),'utf8');
 
@@ -142,12 +143,12 @@ test('Academy gem note, player badges and badge explanations use the persisted f
   assert.match(playerBadgesSource,/⭐ Our scout thinks he could be something special\./);
 });
 
-test('Club screen shows live board-objective progress and season-end rewards',()=>{
+test('Club screen and season review show board-objective progress and rewards',()=>{
   assert.match(clubSource,/Panel title="Board objectives"/);
   assert.match(clubSource,/Current league position/);
   assert.match(clubSource,/game\.objectives\.side\.progress/);
-  assert.match(clubSource,/objectiveReview\.mainCashReward/);
-  assert.match(clubSource,/objectiveReview\.sideCashReward/);
+  assert.match(seasonReviewSource,/objective\.mainCashReward/);
+  assert.match(seasonReviewSource,/objective\.sideCashReward/);
 });
 
 test('Academy screen exposes candidate decisions, development, promotion and loans',()=>{

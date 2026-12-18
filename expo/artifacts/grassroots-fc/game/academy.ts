@@ -8,6 +8,7 @@ import {
   potentialRangeWidth, POSITIONS,
 } from './players';
 import { DIVISIONS } from './league';
+import { NATIONAL_LEAGUE_CLUBS } from './clubCreation';
 import { hasFacility } from './progression';
 import { MAX_SQUAD_SIZE } from './constants';
 import { startingXI } from './lineup';
@@ -23,12 +24,7 @@ export const ACADEMY_LEVELS = [
 ] as const;
 export const ACADEMY_UPGRADE_COST:Record<number,number>={2:30000,3:60000,4:100000};
 export const ACADEMY_SCOUT_BASE_COST=1500;
-export const NON_LEAGUE_CLUBS=[
-  {id:'non-league-briar-moors',name:'Briar Moors'},
-  {id:'non-league-eastvale-athletic',name:'Eastvale Athletic'},
-  {id:'non-league-fenwick-town',name:'Fenwick Town'},
-  {id:'non-league-westmere-rovers',name:'Westmere Rovers'},
-] as const;
+export const NON_LEAGUE_CLUBS=NATIONAL_LEAGUE_CLUBS.slice(0,4);
 export { potentialRangeWidth } from './players';
 
 export const createAcademyState=(level=0):YouthAcademy=>({
@@ -77,7 +73,9 @@ function createCandidate(game:GameState,rng:Random,existingPlayers:readonly Play
     scouted:false,
   };
 }
-export function generateAcademyIntake(game:GameState,rng:Random=gameRandom(game)):number {
+export function generateAcademyIntake(
+  game:GameState,rng:Random=gameRandom(game),intakeSeason=game.season,
+):number {
   const count=academyCandidateCount(game.academy.level);
   const own=game.clubs.find(club=>club.id===game.ownClubId)!;
   const occupiedNames:Player[]=[
@@ -90,7 +88,7 @@ export function generateAcademyIntake(game:GameState,rng:Random=gameRandom(game)
     occupiedNames.push(candidate);
   }
   game.academy.candidates=candidates;
-  game.academy.intakeSeason=count?game.season:null;
+  game.academy.intakeSeason=count?intakeSeason:null;
   game.academy.signedThisIntake=0;
   game.academy.offers=game.academy.offers.filter(set=>game.academy.loans.some(loan=>loan.playerId===set.playerId));
   return count;
@@ -147,10 +145,13 @@ export function signAcademyCandidate(game:GameState,id:number):AcademyPlayer {
   if(game.academy.players.length>=academyCapacity(game.academy.level))throw new Error('The academy is full. Promote, loan or release a player first.');
   if(game.academy.signedThisIntake>=academySigningSlots(game.academy.level))throw new Error('You have used all signing places for this intake.');
   const player:AcademyPlayer={...candidate,academyGraduate:false};
+  const intakeSeason=game.academy.intakeSeason??game.season;
+  player.joinedSeason=intakeSeason;
   game.academy.players.push(player);
   game.academy.candidates=game.academy.candidates.filter(item=>item.id!==id);
   game.academy.signedThisIntake++;
-  game.ledger.push({season:game.season,round:game.round+1,description:`Academy signing: ${player.name}`,amount:0});
+  game.ledger.push({season:intakeSeason,round:game.seasonReviewPending?0:game.round+1,
+    description:`Academy signing: ${player.name}`,amount:0});
   return player;
 }
 export function rejectAcademyCandidate(game:GameState,id:number):void {
@@ -187,8 +188,9 @@ export function promoteAcademyPlayer(game:GameState,id:number):Player {
     potentialRange:_potentialRange,scouted:_scouted,keptThroughSeason:_keptThroughSeason,
     ...playerData
   }=player;
+  const signingSeason=game.season+(game.seasonReviewPending?1:0);
   const promoted:Player={...playerData,academyGraduate:true,onLoan:false,
-    joinedSeason:game.season,contract:createPlayerContract(player,game.season,own.division,{length:3})};
+    joinedSeason:signingSeason,contract:createPlayerContract(player,signingSeason,own.division,{length:3})};
   own.squad.push(promoted);
   game.academy.players.splice(index,1);
   game.academy.offers=game.academy.offers.filter(set=>set.playerId!==id);
@@ -223,15 +225,29 @@ export function createLoanOffers(game:GameState,id:number,source:LoanSource):str
   const leagueOfferCount=source==='academy'?2:3;
   if(eligible.length<leagueOfferCount)throw new Error('There are not enough eligible loan clubs.');
   const player=findLoanedPlayer(game,id)!;
-  const rng=gameRandom(game),pool=[...eligible],offers=[];
-  for(let index=0;index<leagueOfferCount;index++) {
-    const club=choose(rng,pool);pool.splice(pool.indexOf(club),1);
-    offers.push({clubId:club.id,playingTime:loanPlayingTimeFor(player.overall,club)});
-  }
+  const rng=gameRandom(game),offers=[];
   if(source==='academy') {
-    const destination=choose(rng,NON_LEAGUE_CLUBS);
-    const index=integer(rng,0,offers.length);
-    offers.splice(index,0,{clubId:destination.id,playingTime:'Regular'});
+    const nationalDestinations=eligible.filter(club=>NON_LEAGUE_CLUBS.some(item=>item.id===club.id));
+    if(!nationalDestinations.length)throw new Error('No National League loan destinations are available.');
+    const nationalDestination=choose(rng,nationalDestinations);
+    const outsideNationalDestinations=eligible.filter(club=>
+      !NON_LEAGUE_CLUBS.some(item=>item.id===club.id),
+    );
+    const pool=outsideNationalDestinations.length>=2
+      ?outsideNationalDestinations
+      :eligible.filter(club=>club.id!==nationalDestination.id);
+    for(let index=0;index<2;index++) {
+      const club=choose(rng,pool);pool.splice(pool.indexOf(club),1);
+      offers.push({clubId:club.id,playingTime:loanPlayingTimeFor(player.overall,club)});
+    }
+    offers.push({clubId:nationalDestination.id,
+      playingTime:loanPlayingTimeFor(player.overall,nationalDestination)});
+  } else {
+    const pool=[...eligible];
+    for(let index=0;index<3;index++) {
+      const club=choose(rng,pool);pool.splice(pool.indexOf(club),1);
+      offers.push({clubId:club.id,playingTime:loanPlayingTimeFor(player.overall,club)});
+    }
   }
   game.academy.offers=game.academy.offers.filter(set=>set.playerId!==id);
   game.academy.offers.push({playerId:id,source,offers});

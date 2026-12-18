@@ -17,7 +17,7 @@ export function DebugPanel() {
   };
   return <>
     <Panel title="10-season simulation">
-      <Note>Runs 1,680 matches across all three divisions using the career engine, without transfers or upgrades. A separate seeded career protects your current save.</Note>
+      <Note>Runs 2,240 matches across all four divisions using the career engine, without transfers or upgrades. A separate seeded career protects your current save.</Note>
       <Note>Seed 20261202 · £80,000 starting cash · automatic lineups · basic youth replacements after retirement.</Note>
       <Button title={running?'Simulating…':'Simulate 10 seasons'} disabled={running} onPress={run} id="run-debug"/>
       {error&&<Text style={s.text}>{error}</Text>}

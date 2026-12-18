@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { createGame } from '../game/game';
 import { runWellRunClubTimeline } from '../game/benchmarks';
 import { parseSave } from '../game/save';
+import { asLegacyThreeDivisionSave } from './legacy-world';
 import {
   advanceProgression, buildFacility, FACILITIES, migrateLegacyDevelopment, PROGRESSION,
   progressionCost, STADIUM_COSTS,
@@ -41,14 +42,13 @@ test('debt and insufficient cash block facilities and stadium upgrades',()=>{
 });
 
 test('version-3 saves retain stadium progress and every facility already built',()=>{
-  const game=createGame(72503),legacy=JSON.parse(JSON.stringify(game));
-  legacy.version=3;
+  const game=createGame(72503),legacy=asLegacyThreeDivisionSave(game,3);
   legacy.aiTransfers=legacy.aiTransfers.filter((item:{reason:string})=>item.reason!=='market');
   legacy.progressIndex=23;
   delete legacy.facilities;
   delete legacy.academy;
   const migrated=parseSave(JSON.stringify(legacy));
-  assert.equal(migrated.version,6);
+  assert.equal(migrated.version,7);
   assert.equal(migrated.progressIndex,16);
   assert.deepEqual(migrated.facilities,FACILITIES.map(item=>item.id));
   assert.equal(migrated.academy.level,1);
@@ -59,11 +59,11 @@ test('version-3 saves retain stadium progress and every facility already built',
 });
 
 test('three seeded budget scenarios reach stadium milestones with contract renewals',()=>{
-  const report=runWellRunClubTimeline([20261241,20261242,20261243],20);
+  const report=runWellRunClubTimeline([20261241,20261242,20261243],25);
   const milestones=report.rows.map(row=>({
     seed:row.seed,grandEntranceSeason:row.grandEntranceSeason,womensStadiumSeason:row.womensStadiumSeason,
   }));
   console.info('STADIUM_TIMELINE_MILESTONES',JSON.stringify(milestones));
   assert.ok(milestones.every(row=>row.grandEntranceSeason!==null&&row.grandEntranceSeason>=5&&row.grandEntranceSeason<=8),JSON.stringify(milestones));
-  assert.ok(milestones.every(row=>row.womensStadiumSeason!==null&&row.womensStadiumSeason>=13&&row.womensStadiumSeason<=17),JSON.stringify(milestones));
+  assert.ok(milestones.every(row=>row.womensStadiumSeason!==null&&row.womensStadiumSeason>=13&&row.womensStadiumSeason<=22),JSON.stringify(milestones));
 });

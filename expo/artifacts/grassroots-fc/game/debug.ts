@@ -63,7 +63,7 @@ export function runAutoManagerDebug(seasons=10,seed=20261202,setup?:ClubSetup):D
     for(const player of ownClub(game).squad) {
       if(player.contract.endSeason>game.season||player.overall<divisionAverage)continue;
       const demand=renewalDemand(player,game.division);
-      player.contract=createPlayerContract(player,game.season,game.division,demand);
+      player.contract=createPlayerContract(player,game.season+1,game.division,demand);
       renewals++;renewedThisSeason++;
     }
     renewalsBySeason.push(renewedThisSeason);

@@ -1,12 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createGame, ownClub } from '../game/game';
+import { createGame, finalizeSeasonReview, ownClub, playRound } from '../game/game';
 import { canSell, refreshMarket } from '../game/transfers';
 import { academyScoutCost, scoutTransferPlayer } from '../game/academy';
 import {
   advanceTransferMarket, canSubmitTransferOffer, marketAskingPrice, rebuildTransferMarket,
   resolvePreContractsAtRollover, respondToIncomingBid, signFreeAgent, submitPreContract,
   simulateAiTransferWindow, submitTransferOffer, submitTransferTerms, transferWindow,
+  transferActivitySeason, transferActivityRound,
 } from '../game/transferMarket';
 import { renewalDemand } from '../game/contracts';
 import { gameRandom, seededRandom } from '../game/random';
@@ -57,6 +58,26 @@ test('windows open at summer and after round six, while free agents can sign out
   signFreeAgent(game,player.id);
   assert.equal(ownClub(game).squad.length,before+1);
   assert.equal(game.market.some(item=>item.player.id===player.id),false);
+});
+test('the season-review transfer window signs players onto next season contracts',()=>{
+  const game=createGame(71012);
+  for(let round=0;round<14;round++)playRound(game,true);
+  finalizeSeasonReview(game);
+  assert.equal(game.seasonReviewPending,true);
+  assert.equal(transferWindow(game),'summer');
+  assert.equal(transferActivitySeason(game),game.season+1);
+  assert.equal(transferActivityRound(game),0);
+
+  const source=game.clubs.find(club=>club.id!==game.ownClubId)!;
+  const player=source.squad.pop()!;
+  game.freeAgents.push(player);
+  refreshMarket(game,gameRandom(game));
+  signFreeAgent(game,player.id);
+  assert.equal(player.joinedSeason,game.season+1);
+  assert.equal(player.contract.attemptsSeason,game.season+1);
+  assert.ok(player.contract.endSeason>=game.season+1);
+  assert.ok(game.ledger.some(entry=>entry.description===`Signed free agent ${player.name}`
+    &&entry.season===game.season+1&&entry.round===0));
 });
 
 test('market scouting charges the club and stores a range containing true potential',()=>{

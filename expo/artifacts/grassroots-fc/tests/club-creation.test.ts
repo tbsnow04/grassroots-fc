@@ -12,13 +12,14 @@ import { createGame } from '../game/game';
 import { seededRandom } from '../game/random';
 import { parseSave } from '../game/save';
 import { runAutoManagerDebug } from '../game/debug';
+import { asLegacyThreeDivisionSave } from './legacy-world';
 import type { ClubSetup } from '../game/clubCreation';
 import type { StartingSquad } from '../game/types';
 
 test('the club creator includes 120 unique English towns and a rival location for every AI club',()=>{
   assert.equal(ENGLISH_TOWNS.length,120);
   assert.equal(new Set(ENGLISH_TOWNS.map(town=>town.name)).size,120);
-  assert.equal(AI_CLUB_LOCATIONS.length,23);
+  assert.equal(AI_CLUB_LOCATIONS.length,31);
   assert.equal(CLUB_REGIONS.length,7);
   assert.deepEqual(nicknameSuggestions('Ashbrook'),['The Castle','The Town','The Brook']);
 });
@@ -84,8 +85,8 @@ test('all three starting squads contain 18 players, two keepers, and no wonderki
   for(const startingSquad of STARTING_SQUADS) {
     const game=createGame(20261202,setupFor(startingSquad));
     const club=game.clubs.find(item=>item.id===game.ownClubId)!;
-    assert.equal(game.division,0);
-    assert.equal(club.division,0);
+    assert.equal(game.division,1);
+    assert.equal(club.division,1);
     assert.equal(club.squad.length,18);
     assert.equal(club.squad.filter(player=>player.position==='GK').length,2);
     assert.ok(club.squad.every(player=>!player.wonderkidGem&&!player.wonderkidDiscovered));
@@ -94,9 +95,8 @@ test('all three starting squads contain 18 players, two keepers, and no wonderki
 });
 
 test('legacy version-five careers receive identity and location without changing their club or RNG',()=>{
-  const old=createGame(332211) as any;
+  const old=asLegacyThreeDivisionSave(createGame(332211),5) as any;
   const clubName=old.clubs.find((club:any)=>club.id===old.ownClubId).name;
-  old.version=5;
   delete old.derbyHistory;
   for(const club of old.clubs) {
     delete club.identity;delete club.town;delete club.region;delete club.nickname;
@@ -105,7 +105,8 @@ test('legacy version-five careers receive identity and location without changing
   }
   const oldRng=old.rng;
   const migrated=parseSave(JSON.stringify(old));
-  assert.equal(migrated.version,6);
+  assert.equal(migrated.version,7);
+  assert.equal(migrated.clubs.length,32);
   assert.equal(migrated.rng,oldRng);
   assert.equal(migrated.clubs.find(club=>club.id===migrated.ownClubId)?.name,clubName);
   assert.ok(migrated.clubs.every(club=>club.identity&&club.town&&club.region));

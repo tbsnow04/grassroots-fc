@@ -1,10 +1,79 @@
 # Current verification
 
-These are actual outputs from the current local implementation, not hand-entered targets.
+The latest four-division results are actual seeded outputs, not hand-entered targets. Older snapshots later in this file are labeled historical.
 
-## Current task verification
+## Current four-division verification
 
-The current implementation passed app typecheck and the full local suite (**167 tests, 0 failed**). The Playwright suite passed **10/10** at mobile-sized viewports, including the seven-step club creator and post-creation kit/badge editing. The iOS JavaScript bundle export passed; this does not establish physical-device rendering.
+The app typecheck passed. The full unit suite passed **171/171**, and all **11/11 Playwright tests** passed; the season-review screens were checked at **390×664** and saved as screenshots under ignored `generated-artifacts/playwright-results/`.
+
+The four-step review pauses after round 14, processes contract exits and recruitment only when the player starts the next season, and can be reopened from the Club tab. Its steps cover final tables, objectives and ledger, awards and development, ending contracts, Academy and transfer window. The four Season Review mockup images were not present in the uploaded files, so the layout follows the written brief and existing app style rather than a pixel comparison.
+
+The 50-world starting-contract check assigned remaining lengths across the five seasons as **6,400 / 6,400 / 6,400 / 4,800 / 4,800**. No club had more than **5/18 players (27.8%)** ending together. Players aged 30+ averaged **1.31 years** remaining; good players aged 23 or younger averaged **4.35 years**.
+
+### Ten-season unmanaged career
+
+Seed `20261202`, starting cash **£80,000**. Final cash was **£125,070** (**+£45,070**); season-end cash stayed between **£39,468 and £125,070**. Average squad age stayed **25.61–27.17**.
+
+| Season | Division | Pos | Avg age | Cash | Income | Wages | Net |
+| ---: | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1 | Division Two | 8 | 25.61 | 74,927 | 301,703 | 314,776 | -13,073 |
+| 2 | National League | 4 | 25.89 | 61,716 | 212,357 | 232,568 | -20,211 |
+| 3 | National League | 7 | 26.11 | 46,954 | 210,316 | 229,278 | -18,962 |
+| 4 | National League | 7 | 26.56 | 39,468 | 209,126 | 224,812 | -15,686 |
+| 5 | National League | 2 | 27.00 | 51,870 | 211,782 | 221,480 | -9,698 |
+| 6 | Division Two | 7 | 27.17 | 45,906 | 301,090 | 313,054 | -11,964 |
+| 7 | National League | 2 | 26.94 | 51,140 | 213,700 | 230,566 | -16,866 |
+| 8 | Division Two | 2 | 26.78 | 89,553 | 305,585 | 324,772 | -19,187 |
+| 9 | Division One | 7 | 27.06 | 96,964 | 434,819 | 444,808 | -9,989 |
+| 10 | Division Two | 1 | 27.17 | 125,070 | 309,900 | 331,394 | -21,494 |
+
+### Ten-season auto-manager career
+
+The manager renewed **31** players at or above the division average, at their requested terms. Final cash was **£30,891** (**−£49,109**); the lowest season-end balance was **£12,759**.
+
+| Season | Division | Pos | Renewals | Avg age | Cash | Income | Wages | Net |
+| ---: | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1 | Division Two | 8 | 0 | 25.61 | 74,927 | 301,703 | 314,776 | -13,073 |
+| 2 | National League | 4 | 2 | 26.28 | 61,716 | 212,357 | 232,568 | -20,211 |
+| 3 | National League | 5 | 2 | 26.89 | 49,974 | 211,586 | 229,628 | -18,042 |
+| 4 | National League | 7 | 5 | 27.67 | 32,790 | 207,054 | 228,438 | -21,384 |
+| 5 | National League | 1 | 7 | 27.28 | 46,079 | 212,095 | 229,306 | -17,211 |
+| 6 | Division Two | 7 | 0 | 28.06 | 34,662 | 307,691 | 325,108 | -17,417 |
+| 7 | National League | 5 | 5 | 27.06 | 12,759 | 210,837 | 243,040 | -32,203 |
+| 8 | National League | 2 | 8 | 27.44 | 14,675 | 216,818 | 233,002 | -16,184 |
+| 9 | Division Two | 6 | 2 | 28.11 | 21,990 | 306,979 | 321,664 | -14,685 |
+| 10 | Division Two | 6 | 0 | 28.06 | 30,891 | 306,773 | 319,872 | -13,099 |
+
+### Four-division finance checks
+
+Income and wage multipliers match at **0.7 / 1.0 / 1.4 / 2.0**. Across **100 seeds** per division, the position-five operating balance before objective rewards stayed within ±£10,000 in every sample.
+
+| Division | Mean before objectives | Range before objectives | Mean including objectives |
+| --- | ---: | ---: | ---: |
+| National League | £232 | -£3,150 to £2,436 | £4,232 |
+| Division Two | £328 | -£4,538 to £3,498 | £13,828 |
+| Division One | £458 | -£6,370 to £4,914 | £31,458 |
+| Premier Division | £658 | -£9,076 to £6,982 | £43,658 |
+
+First-season promotion samples remained positive in all 100 seeds at each boundary. The smallest pre-objective balance was **£4,462** for National League → Division Two, **£6,230** for Division Two → Division One, and **£8,924** for Division One → Premier.
+
+An auto-managed club relegated from Division Two and kept in the National League for nine seasons ended at **£120,150** from £80,000 (**+£40,150**); its lowest season-end balance was **£54,779**. The ten balances were **£67,249, £57,386, £54,779, £61,884, £68,567, £74,300, £78,772, £94,575, £114,350, £120,150**.
+
+### Twenty-season division strength
+
+All three seeds kept the four divisions in strength order every season. “Minimum gap” is the smallest average-OVR separation between adjacent tiers over the 20 seasons.
+
+| Seed | Max AI-only drift | Max all-club drift | Min AI-only gap | Min all-club gap | AI signings | Vacancies |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 20261202 | 1.974 OVR | 2.363 OVR | 5.415 OVR | 5.200 OVR | 1,368 | 1,026 |
+| 42 | 1.595 OVR | 1.735 OVR | 4.534 OVR | 4.396 OVR | 1,358 | 1,002 |
+| 9182 | 1.581 OVR | 1.830 OVR | 5.250 OVR | 4.731 OVR | 1,318 | 1,014 |
+
+## Historical contract and club-creation baseline (before the four-division build)
+
+### Previous three-division verification snapshot
+
+Before the National League and season review were added, the three-division build passed app typecheck and its then-current local suite (**167 tests, 0 failed**). The Playwright suite passed **10/10** at mobile-sized viewports, including the seven-step club creator and post-creation kit/badge editing. The iOS JavaScript bundle export passed; this does not establish physical-device rendering.
 
 Starting contract assignment was checked across 50 new worlds: remaining-season buckets were **4,800 / 4,800 / 4,800 / 3,600 / 3,600** across the five lengths, with a maximum of **5/18 players (27.8%)** expiring together. Players aged 30+ averaged **1.31 years** remaining; high-rated players aged 23 or younger averaged **4.43 years**.
 

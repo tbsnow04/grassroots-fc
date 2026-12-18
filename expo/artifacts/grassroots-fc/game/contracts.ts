@@ -83,9 +83,9 @@ export interface RenewalDemand {weeklyWage:number;length:number;role:PlayerRole}
 
 export function renewalDemand(player:Player,division:number):RenewalDemand {
   const contract=player.contract;
-  const rolePremium=contract.role==='Key player'?.08:contract.role==='Starter'?.05:contract.role==='Rotation'?.02:0;
-  const youthPremium=player.age<=23?.04:0;
-  const potentialPremium=Math.min(.03,Math.max(0,player.potential-player.overall)*.0015);
+  const rolePremium=contract.role==='Key player'?.06:contract.role==='Starter'?.03:contract.role==='Rotation'?.01:0;
+  const youthPremium=player.age<=23?.02:0;
+  const potentialPremium=Math.min(.07,Math.max(0,player.potential-player.overall)*.0035);
   const premium=Math.min(.15,rolePremium+youthPremium+potentialPremium);
   const fairWage=weeklyWageForOverall(player.overall,division);
   const wage=Math.round(fairWage*(1+premium)/50)*50;
@@ -126,8 +126,11 @@ export function submitRenewalOffer(
   const accepted=!talksClosed&&gameRandom(game)()*100<chance;
   if(talksClosed)contract.talksClosedUntilSeason=game.season+1;
   if(accepted) {
-    const next=createPlayerContract(player,game.season,club.division,offer);
+    const contractSeason=game.seasonReviewPending||game.round===14||contract.endSeason<=game.season
+      ?game.season+1:game.season;
+    const next=createPlayerContract(player,contractSeason,club.division,offer);
     player.contract={...next,attemptsSeason:game.season,attempts:contract.attempts};
+    game.preContracts=game.preContracts.filter(entry=>entry.playerId!==playerId);
   }
   return {accepted,chance,talksClosed};
 }

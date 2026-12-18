@@ -13,7 +13,7 @@ test('rollover preserves clubs and surviving players, ages once and resets fixtu
   const game=createGame(64),clubs=game.clubs.map(c=>c.id),ages=new Map(game.clubs.flatMap(c=>c.squad.map(p=>[p.id,p.age] as const)));
   for(let i=0;i<14;i++) playRound(game);
   assert.equal(game.season,2);assert.equal(game.round,0);assert.equal(game.summaries.length,1);
-  assert.equal(game.summaries[0]!.games,168);
+  assert.equal(game.summaries[0]!.games,224);
   assert.deepEqual(game.clubs.map(c=>c.id),clubs);
   assert.ok(game.leagues.every(l=>l.table.every(t=>t.p===0&&t.pts===0)));
   for(const club of game.clubs) {
@@ -30,7 +30,7 @@ test('rollover preserves clubs and surviving players, ages once and resets fixtu
 });
 test('10-season diagnostic uses all fixtures, preserves live save and remains reproducible',()=>{
   const live=createGame(1),before=JSON.stringify(live),report=runDebug();
-  assert.equal(JSON.stringify(live),before);assert.equal(report.games,1680);assert.equal(report.rows.length,10);
+  assert.equal(JSON.stringify(live),before);assert.equal(report.games,2240);assert.equal(report.rows.length,10);
   assert.deepEqual(report,runDebug());
   // Mixed-strength league fixtures are not an equal-team calibration sample.
   // The dedicated 20,000-game equal-team tests enforce the scoring target.

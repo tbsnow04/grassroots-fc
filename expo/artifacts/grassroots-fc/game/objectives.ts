@@ -1,6 +1,7 @@
 import type { GameState, MatchResult, ObjectiveReview, SeasonObjective, SeasonObjectives, SideObjectiveKind } from './types';
 import { choose, seededRandom } from './random';
 import { sortedTable, divisionState } from './league';
+import { DIVISIONS } from './league';
 import { matchdayBudget } from './finances';
 import { accessCapacity, desiredAttendance, hasFacility, stadiumCapacity } from './progression';
 
@@ -27,7 +28,7 @@ function mainObjective(game:GameState):SeasonObjective {
   const expectedRank=ranked.findIndex(club=>club.id===own.id)+1;
   if(expectedRank===1) return {id:'league-title',kind:'position',title:'Win the league title',target:1,progress:currentClubPosition(game),completed:false};
   if(expectedRank===2) {
-    const title=game.division<2?'Earn promotion':'Finish in the top two';
+    const title=game.division<DIVISIONS.length-1?'Earn promotion':'Finish in the top two';
     return {id:'promotion-or-top-two',kind:'position',title,target:2,progress:currentClubPosition(game),completed:false};
   }
   if(expectedRank<=5) return {id:'top-half',kind:'position',title:'Finish in the top half',target:4,progress:currentClubPosition(game),completed:false};
@@ -71,7 +72,8 @@ function syncCompletion(objective:SeasonObjective):void {
 
 export function recordYoungSigning(game:GameState,age:number):void {
   const objectives=game.objectives;
-  if(objectives.season!==game.season||objectives.side.kind!=='young_signings'||age>21)return;
+  if(game.seasonReviewPending||objectives.season!==game.season||
+    objectives.side.kind!=='young_signings'||age>21)return;
   objectives.side.progress++;
   syncCompletion(objectives.side);
 }

@@ -5,7 +5,10 @@ import { applyBestFitTactics } from './tactics';
 import { recordYoungSigning } from './objectives';
 import { MAX_SQUAD_SIZE, MIN_SQUAD_SIZE } from './constants';
 import { createPlayerContract } from './contracts';
-import { cancelTransferBidsForPlayer, rebuildTransferMarket, transferWindow } from './transferMarket';
+import {
+  cancelTransferBidsForPlayer, rebuildTransferMarket, transferActivityRound,
+  transferActivitySeason, transferWindow,
+} from './transferMarket';
 export { MAX_SQUAD_SIZE } from './constants';
 export function canSell(game:GameState,player:Player):boolean {
   const club=game.clubs.find(c=>c.id===game.ownClubId)!;
@@ -21,13 +24,14 @@ export function buyPlayer(game:GameState,id:number):void {
   if(game.cash<0) throw new Error('The board has frozen player purchases while the club is in debt.');
   if(item.clubId)throw new Error('Players at other clubs require an accepted offer and personal terms.');
   if(item.price!==0)throw new Error('This free agent is no longer available.');
-  item.player.joinedSeason=game.season;
-  item.player.contract=createPlayerContract(item.player,game.season,game.division);
+  item.player.joinedSeason=transferActivitySeason(game);
+  item.player.contract=createPlayerContract(item.player,transferActivitySeason(game),game.division);
   club.squad.push(item.player);game.freeAgents=game.freeAgents.filter(player=>player.id!==id);
   club.lineup=[];
   game.shortlist=game.shortlist.filter(playerId=>playerId!==id);
   recordYoungSigning(game,item.player.age);
-  game.ledger.push({season:game.season,round:game.round+1,description:`Signed free agent ${item.player.name}`,amount:0});
+  game.ledger.push({season:transferActivitySeason(game),round:transferActivityRound(game),
+    description:`Signed free agent ${item.player.name}`,amount:0});
   refreshMarket(game,()=>0);
 }
 export function transferPlayerToAi(game:GameState,playerId:number,cause:'quick'|'board'): {buyerName:string;amount:number;playerName:string} {
@@ -49,7 +53,8 @@ export function transferPlayerToAi(game:GameState,playerId:number,cause:'quick'|
    game.preContracts=game.preContracts.filter(item=>item.playerId!==player.id);
   game.freeAgents.push(replaced);
   game.cash+=amount;
-  game.ledger.push({season:game.season,round:game.round+1,description:`${cause==='board'?'Board forced sale':'Quick sale'}: ${player.name} to ${buyer.name} (60% value)`,amount});
+    game.ledger.push({season:transferActivitySeason(game),round:transferActivityRound(game),
+      description:`${cause==='board'?'Board forced sale':'Quick sale'}: ${player.name} to ${buyer.name} (60% value)`,amount});
   refreshMarket(game,()=>0);
   return {buyerName:buyer.name,amount,playerName};
 }
@@ -101,13 +106,14 @@ export function acceptOffer(game:GameState,playerId:number,offerId:number):void 
   // player in the same position. Club identity and all other players persist.
   const replaced=buyer.squad.filter(p=>p.position===player.position).sort((a,b)=>a.overall-b.overall)[0]!;
   buyer.squad=buyer.squad.filter(p=>p.id!==replaced.id);
-   player.joinedSeason=game.season;buyer.squad.push(player); buyer.lineup=[];
+    player.joinedSeason=transferActivitySeason(game);buyer.squad.push(player); buyer.lineup=[];
   applyBestFitTactics(buyer);
    game.freeAgents.push(replaced);
   own.squad=own.squad.filter(p=>p.id!==playerId); own.lineup=own.lineup.map(id=>id===playerId?null:id);
    cancelTransferBidsForPlayer(game,player.id);
    game.preContracts=game.preContracts.filter(item=>item.playerId!==playerId);
   game.cash+=offer.amount; withdrawListing(game,playerId);
-   game.ledger.push({season:game.season,round:game.round+1,description:`Sold ${player.name} to ${buyer.name}`,amount:offer.amount});
+    game.ledger.push({season:transferActivitySeason(game),round:transferActivityRound(game),
+      description:`Sold ${player.name} to ${buyer.name}`,amount:offer.amount});
    refreshMarket(game,()=>0);
 }

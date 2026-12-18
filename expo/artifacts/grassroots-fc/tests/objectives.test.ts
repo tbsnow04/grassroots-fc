@@ -30,7 +30,7 @@ function objective(kind:SeasonObjective['kind'],title='Test objective',target=1)
   return {id:`test-${kind}`,kind,title,target,progress:0,completed:false};
 }
 
-test('main objective reflects squad-rating rank and Division Two uses the requested bottom-band wording',()=>{
+test('main objective reflects rank and the National League uses its bottom-band wording',()=>{
   const game=createGame(61101);
   setExpectedRank(game,1);
   assert.equal(assignSeasonObjectives(game).main.title,'Win the league title');
@@ -40,7 +40,7 @@ test('main objective reflects squad-rating rank and Division Two uses the reques
   assert.equal(assignSeasonObjectives(game).main.title,'Finish in the top half');
   setExpectedRank(game,7);
   assert.equal(assignSeasonObjectives(game).main.title,'Finish 6th or higher');
-  setExpectedRank(game,2,2);
+  setExpectedRank(game,2,3);
   assert.equal(assignSeasonObjectives(game).main.title,'Finish in the top two');
 });
 

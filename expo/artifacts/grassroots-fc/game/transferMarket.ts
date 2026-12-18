@@ -1,3 +1,4 @@
+import { DIVISIONS } from './league';
 import type {
   GameState, Player, PreContract, TransferBid, TransferWindow,
 } from './types';
@@ -13,11 +14,20 @@ import { MIN_SQUAD_SIZE, MAX_SQUAD_SIZE } from './constants';
 import { recordYoungSigning } from './objectives';
 import { surnameKeyForName } from './playerNames';
 
-export function transferWindow(game:Pick<GameState,'round'>):TransferWindow|null {
+type TransferState=Pick<GameState,'round'> & Partial<Pick<GameState,'season'|'seasonReviewPending'>>;
+export function transferActivitySeason(game:TransferState):number {
+  return (game.season??0)+(game.seasonReviewPending?1:0);
+}
+export function transferActivityRound(game:TransferState):number {
+  return game.seasonReviewPending?0:game.round+1;
+}
+export function transferWindow(game:TransferState):TransferWindow|null {
+  if(game.seasonReviewPending)return 'summer';
   return game.round===0?'summer':game.round===6?'january':null;
 }
 
-export function transferWindowStatus(game:Pick<GameState,'round'>):string {
+export function transferWindowStatus(game:TransferState):string {
+  if(game.seasonReviewPending)return `Summer window open · closes when you start season ${(game.season??0)+1}`;
   if(game.round===0)return 'Summer window open · closes at kick-off of round 1';
   if(game.round===6)return 'January window open · closes at kick-off of round 8';
   return game.round<6
@@ -97,7 +107,7 @@ export function submitTransferOffer(game:GameState,playerId:number,amount:number
     throw new Error('This player is no longer at that club.');
   }
   const bid:TransferBid={
-    id:game.nextId++,playerId,clubId:target.clubId,amount,season:game.season,window,
+    id:game.nextId++,playerId,clubId:target.clubId,amount,season:transferActivitySeason(game),window,
     submittedRound:game.round,attempt:attempts+1,status:'waiting',
   };
   game.transferBids.push(bid);
@@ -109,14 +119,15 @@ export function signFreeAgent(game:GameState,playerId:number):void {
   if(!player)throw new Error('This free agent is no longer available.');
   if(own.squad.length>=MAX_SQUAD_SIZE)throw new Error(`The squad is full (${MAX_SQUAD_SIZE} players).`);
   if(game.cash<0)throw new Error('The board has frozen player purchases while the club is in debt.');
-  player.joinedSeason=game.season;
-  player.contract=createPlayerContract(player,game.season,game.division);
+  player.joinedSeason=transferActivitySeason(game);
+  player.contract=createPlayerContract(player,transferActivitySeason(game),game.division);
   own.squad.push(player);
   own.lineup=autoLineup(own);
   game.freeAgents=game.freeAgents.filter(item=>item.id!==playerId);
   recordYoungSigning(game,player.age);
   rebuildTransferMarket(game);
-  game.ledger.push({season:game.season,round:game.round+1,description:`Signed free agent ${player.name}`,amount:0});
+  game.ledger.push({season:transferActivitySeason(game),round:transferActivityRound(game),
+    description:`Signed free agent ${player.name}`,amount:0});
 }
 
 export function submitTransferTerms(
@@ -151,13 +162,14 @@ function completePurchase(game:GameState,bid:TransferBid,player:Player,terms:Ren
   seller.squad=seller.squad.filter(item=>item.id!==player.id);
   game.preContracts=game.preContracts.filter(item=>item.playerId!==player.id);
   seller.lineup=seller.lineup.map(id=>id===player.id?null:id);
-  player.joinedSeason=game.season;
-  player.contract=createPlayerContract(player,game.season,game.division,terms);
+  player.joinedSeason=transferActivitySeason(game);
+  player.contract=createPlayerContract(player,transferActivitySeason(game),game.division,terms);
   own.squad.push(player);
   own.lineup=autoLineup(own);
   applyBestFitTactics(seller);
   game.cash-=amount;
-  game.ledger.push({season:game.season,round:game.round+1,description:`Signed ${player.name} from ${seller.name}`,amount:-amount});
+  game.ledger.push({season:transferActivitySeason(game),round:transferActivityRound(game),
+    description:`Signed ${player.name} from ${seller.name}`,amount:-amount});
   bid.status='completed';
   cancelTransferBidsForPlayer(game,player.id,bid.id);
   rebuildTransferMarket(game);
@@ -190,16 +202,17 @@ function completeSaleToClub(game:GameState,player:Player,buyerId:string,amount:n
     .sort((a,b)=>a.overall-b.overall||a.id-b.id)[0];
   if(!replacement||buyer.squad.length>=MAX_SQUAD_SIZE)throw new Error('The buying club cannot complete this transfer.');
   buyer.squad=buyer.squad.filter(item=>item.id!==replacement.id);
-  replacement.joinedSeason=game.season;
+  replacement.joinedSeason=transferActivitySeason(game);
   game.freeAgents.push(replacement);
-  player.joinedSeason=game.season;
+  player.joinedSeason=transferActivitySeason(game);
   buyer.squad.push(player);buyer.lineup=[];
   applyBestFitTactics(buyer);
   own.squad=own.squad.filter(item=>item.id!==player.id);
   game.preContracts=game.preContracts.filter(item=>item.playerId!==player.id);
   own.lineup=own.lineup.map(id=>id===player.id?null:id);
   game.cash+=amount;
-  game.ledger.push({season:game.season,round:game.round+1,description:`Sold ${player.name} to ${buyer.name}`,amount});
+  game.ledger.push({season:transferActivitySeason(game),round:transferActivityRound(game),
+    description:`Sold ${player.name} to ${buyer.name}`,amount});
   cancelTransferBidsForPlayer(game,player.id);
   rebuildTransferMarket(game);
 }
@@ -274,14 +287,15 @@ export function submitPreContract(
   }
   if(player.age>=40||player.onLoan||seller.id===buyer.id)throw new Error('This player is not eligible for a pre-contract.');
   if(game.preContracts.some(item=>item.playerId===playerId))throw new Error('This player already has a pre-contract.');
-  if(buyer.squad.length+game.preContracts.filter(item=>item.toClubId===buyer.id&&item.season===game.season).length>=MAX_SQUAD_SIZE) {
+  const contractSeason=transferActivitySeason(game);
+  if(buyer.squad.length+game.preContracts.filter(item=>item.toClubId===buyer.id&&item.season===contractSeason).length>=MAX_SQUAD_SIZE) {
     throw new Error(`The squad would exceed ${MAX_SQUAD_SIZE} players next season.`);
   }
   const demand=renewalDemand(player,buyer.division);
   if(terms.weeklyWage<demand.weeklyWage*.62)throw new Error('The offer is below the player’s minimum wage demand.');
   const chance=renewalOfferChance(player,terms,buyer.division),accepted=gameRandom(game)()*100<chance;
   if(accepted)game.preContracts.push({
-    playerId,fromClubId:seller.id,toClubId:buyer.id,season:game.season,
+    playerId,fromClubId:seller.id,toClubId:buyer.id,season:contractSeason,
     weeklyWage:terms.weeklyWage,length:terms.length,role:terms.role,source:'player',
   });
   return {accepted,chance};
@@ -312,7 +326,8 @@ export function preContractForPlayer(game:GameState,playerId:number):PreContract
 }
 
 export function resolvePreContractsAtRollover(game:GameState,moves:Map<string,number>):void {
-  const entries=game.preContracts.filter(item=>item.season===game.season);
+  const nextSeason=game.season+1;
+  const entries=game.preContracts.filter(item=>item.season<=nextSeason);
   for(const entry of entries) {
     const from=game.clubs.find(club=>club.id===entry.fromClubId);
     const to=game.clubs.find(club=>club.id===entry.toClubId);
@@ -330,13 +345,13 @@ export function resolvePreContractsAtRollover(game:GameState,moves:Map<string,nu
     applyBestFitTactics(from);
     cancelTransferBidsForPlayer(game,player.id);
   }
-  game.preContracts=game.preContracts.filter(item=>item.season>game.season);
+  game.preContracts=game.preContracts.filter(item=>item.season>nextSeason);
 }
 
 export function simulateAiTransferWindow(game:GameState,rng:()=>number):void {
   // Small, quality-neutral deals keep squads evolving without moving a
   // division's average OVR or changing the player's club finances.
-  for(const division of [0,1,2]) {
+  for(const division of DIVISIONS.map((_,index)=>index)) {
     const negotiating=new Set(game.transferBids.filter(bid=>
       bid.status==='waiting'||bid.status==='countered'||bid.status==='contract talks').map(bid=>bid.playerId));
     const clubs=game.clubs.filter(club=>club.id!==game.ownClubId&&club.division===division);

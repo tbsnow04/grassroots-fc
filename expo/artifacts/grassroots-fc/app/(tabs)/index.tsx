@@ -3,7 +3,7 @@ import { ActivityIndicator, Platform, ScrollView, StyleSheet, Text, View } from 
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import colors from '@/constants/colors';
 import { useGame } from '@/context/GameContext';
-import { beginRoundToHalfTime, finishHalfTimeRound, markHalfTimeReached } from '@/game/game';
+import { beginRoundToHalfTime, finishHalfTimeRound, markHalfTimeReached, startNextSeason } from '@/game/game';
 import { getPartialMatchResult } from '@/game/sim';
 import type { HalfTimeChoices, MatchResult } from '@/game/types';
 import { ClubPanel, FinancesPanel, GroundPanel, LeaguePanel } from '@/components/game/ClubPanels';
@@ -14,6 +14,7 @@ import { DebugPanel } from '@/components/game/DebugPanel';
 import { AcademyPanel } from '@/components/game/AcademyPanel';
 import { PlayerScreens } from '@/components/game/PlayerScreens';
 import { ClubCreationWizard } from '@/components/game/ClubCreationWizard';
+import { SeasonReviewScreen } from '@/components/game/SeasonReviewScreen';
 import { Button, money, Note, Panel, s } from '@/components/game/UI';
 const sections=['Club','Squad','Tactics','Transfers','Academy','League','Finances','Ground','Debug'] as const;
 type Section=typeof sections[number];
@@ -22,6 +23,8 @@ export default function GameScreen() {
   const [section,setSection]=useState<Section>('Club'),[lineupReturnSection,setLineupReturnSection]=useState<Section>('Club');
   const [squadView,setSquadView]=useState<'squad'|'injuries'>('squad');
   const [transferLanding,setTransferLanding]=useState<'market'|'ending'>('market');
+  const [dismissedReviewSeason,setDismissedReviewSeason]=useState<number|null>(null);
+  const [showSavedReview,setShowSavedReview]=useState(false);
   const [playerScreen,setPlayerScreen]=useState<{playerId:number;mode:'profile'|'renewal'|'market'}|null>(null);
   const [confirmReset,setConfirmReset]=useState(false),[showPlayback,setShowPlayback]=useState(false),[playbackAtFullTime,setPlaybackAtFullTime]=useState(false);
   const [editIdentityOpen,setEditIdentityOpen]=useState(false);
@@ -71,10 +74,28 @@ export default function GameScreen() {
        onContinueHalfTime={(choices:HalfTimeChoices)=>{
          setShowPlayback(true);
         let result:MatchResult|null=null;
-        const ok=act(next=>{finishHalfTimeRound(next,choices);result=next.lastMatch;});
+          const ok=act(next=>{finishHalfTimeRound(next,choices,true);result=next.lastMatch;});
         return ok?result:null;
       }}
      /></View>{playerOverlay}
+  </View>;
+  const reviewVisible=Boolean(game?.lastSeasonReview&&(
+    showSavedReview||(game.seasonReviewPending&&dismissedReviewSeason!==game.season)
+  ));
+  if(ready&&game&&reviewVisible&&game.lastSeasonReview) return <View style={[styles.page,pageInsets]}>
+    <SeasonReviewScreen game={game} review={game.lastSeasonReview} pending={game.seasonReviewPending}
+      error={error} onClose={()=>{
+        setShowSavedReview(false);
+        if(game.seasonReviewPending)setDismissedReviewSeason(game.season);
+      }}
+      onStartSeason={()=>{
+        if(act(startNextSeason)){setShowSavedReview(false);setDismissedReviewSeason(null);setSection('Club');}
+      }}
+      onOpenPlayer={openContract}
+      onViewAcademy={()=>{setShowSavedReview(false);setDismissedReviewSeason(game.season);setSection('Academy');}}
+      onViewTransfers={()=>{setShowSavedReview(false);setDismissedReviewSeason(game.season);setSection('Transfers');}}
+    />
+    {playerOverlay}
   </View>;
   if(ready&&game&&section==='Tactics')return <View style={[styles.page,pageInsets]}>
     <LineupScreen onBack={()=>setSection(lineupReturnSection)} onOpenPlayer={openPlayer}/>
@@ -110,7 +131,12 @@ export default function GameScreen() {
         </Panel>}
         {!ready&&!error&&<ActivityIndicator size="large" color={colors.light.primary}/>}
         {ready&&game&&<>
-            {section==='Club'&&<ClubPanel onPlayMatch={()=>{if(act(beginRoundToHalfTime)){setPlaybackAtFullTime(false);setSection('Club');setShowPlayback(true);}}} onViewLatestMatch={()=>{setPlaybackAtFullTime(true);setShowPlayback(true);}} onOpenAcademy={()=>setSection('Academy')} onOpenInjuries={openInjuries} onOpenEndingContracts={openEndingContracts} onEditIdentity={()=>setEditIdentityOpen(true)}/>}
+            {section==='Club'&&<ClubPanel onPlayMatch={()=>{if(act(beginRoundToHalfTime)){setPlaybackAtFullTime(false);setSection('Club');setShowPlayback(true);}}} onViewLatestMatch={()=>{setPlaybackAtFullTime(true);setShowPlayback(true);}} onOpenAcademy={()=>setSection('Academy')} onOpenInjuries={openInjuries} onOpenEndingContracts={openEndingContracts} onOpenSeasonReview={()=>{
+              if(game.lastSeasonReview) {
+                if(game.seasonReviewPending)setDismissedReviewSeason(null);
+                else setShowSavedReview(true);
+              }
+            }} onEditIdentity={()=>setEditIdentityOpen(true)}/>}
           {section==='Squad'&&<SquadPanel view={squadView} onViewChange={setSquadView} onOpenPlayer={openPlayer}/>}
           {section==='Transfers'&&<TransfersPanel onOpenPlayer={openPlayer} onOpenMarketPlayer={openMarketPlayer}
             onOpenContract={openContract} initialTab={transferLanding==='ending'?'Squad Hub':'Market'}

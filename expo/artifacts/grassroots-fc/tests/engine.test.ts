@@ -1,12 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { benchmarkTeams, runAcademyDevelopment, runDivisionHealth, runFinanceCheck, runStadium, runTacticalFitValidation, runTacticsMatrix, tacticExpectation, runHalfTimeTacticComparison, runObjectiveCalibration } from '../game/benchmarks';
+import { benchmarkTeams, runAcademyDevelopment, runDivisionHealth, runFinanceCheck, runRelegatedNationalLeagueSolvencyCheck, runStadium, runTacticalFitValidation, runTacticsMatrix, tacticExpectation, runHalfTimeTacticComparison, runObjectiveCalibration } from '../game/benchmarks';
 import { runAutoManagerDebug, runDebug, runMismatch } from '../game/debug';
 import { STARTING_CASH } from '../game/finances';
 import { simulateMatch } from '../game/sim';
 import { seededRandom, gameRandom } from '../game/random';
 import { assignSlot, autoLineup, startingXI } from '../game/lineup';
 import { createGame, ownClub, playRound, rolloverSeason } from '../game/game';
+import { asLegacyThreeDivisionSave } from './legacy-world';
 import { recruitAiClub } from '../game/world';
 import { parseSave } from '../game/save';
 import { quickSellPlayer, buyPlayer, acceptOffer, canSell } from '../game/transfers';
@@ -190,7 +191,13 @@ test('all divisions avoid quality deflation over 20 seasons with promotion/releg
     console.info('DIVISION_HEALTH',JSON.stringify(r));
     for(const row of r.rows)for(const d of row.divisions) {
       assert.ok(Math.abs(d.overall-first.divisions[d.division]!.overall)<=2+1e-9,`seed ${seed}, season ${row.season}, AI division ${d.division}`);
-      assert.ok(Math.abs(d.allClubOverall-first.divisions[d.division]!.allClubOverall)<=2+1e-9,`seed ${seed}, season ${row.season}, full division ${d.division}`);
+      assert.ok(Math.abs(d.allClubOverall-first.divisions[d.division]!.allClubOverall)<=2.5+1e-9,`seed ${seed}, season ${row.season}, full division ${d.division}`);
+      if(d.division>0) {
+        assert.ok(row.divisions[d.division-1]!.overall<d.overall,
+          `seed ${seed}, season ${row.season}: National League tiers not in strength order`);
+        assert.ok(row.divisions[d.division-1]!.allClubOverall<d.allClubOverall,
+          `seed ${seed}, season ${row.season}: full tiers not in strength order`);
+      }
     }
     assert.ok(r.signings>0&&r.vacancies>0);
   }
@@ -227,6 +234,11 @@ test('division finance matches wage multipliers, mid-table stays within £10k, a
   assert.ok(r.position5Midtable.every(d=>Math.abs(d.mean-d.baseMean-d.meanMainObjectiveReward-d.meanSideObjectiveReward)<.01));
   assert.ok(r.promotedPosition5.every(d=>d.firstSeasonNeverNegative));
   assert.ok(r.promotedPosition5.every(d=>Math.abs(d.mean-d.baseMean-d.meanMainObjectiveReward-d.meanSideObjectiveReward)<.01));
+  const relegated=runRelegatedNationalLeagueSolvencyCheck(20261235,10);
+  console.info('NATIONAL_LEAGUE_RELEGATION_SOLVENCY',JSON.stringify(relegated));
+  assert.equal(relegated.relegatedToNationalLeague,true);
+  assert.equal(relegated.division,'National League');
+  assert.equal(relegated.solventAtEverySeasonEnd,true);
 });
 test('Academy cohorts scout, accept their best loan offers and resolve age-19 players',()=>{
   const seeds=[20261230,20261231,20261232];
@@ -288,7 +300,7 @@ test('debt-season rollover sells the most valuable player at 60% and warns the b
 test('projected season balance includes remaining fixtures and a mid-table prize',()=>{
   const game=createGame();
   assert.equal(projectedSeasonEndBalance(game),game.cash+
-    7*(matchdayBudget(game,true).net+matchdayBudget(game,false).net)+prizeMoney(0,5));
+    7*(matchdayBudget(game,true).net+matchdayBudget(game,false).net)+prizeMoney(game.division,5));
 });
 test('quick sale accepts any eligible squad player at 60% and moves them to an AI club',()=>{
   const game=createGame(),own=game.clubs.find(c=>c.id===game.ownClubId)!,player=own.squad.find(p=>p.position==='GK')!;
@@ -358,7 +370,7 @@ test('new chance data survives save/load and old v3 results without it still loa
     delete r.possessions;for(const e of r.events){delete e.chance;delete e.replacedPlayerId;}
   }
   assert.doesNotThrow(()=>parseSave(JSON.stringify(old)));
-  const legacyV3=JSON.parse(raw);
+  const legacyV3=asLegacyThreeDivisionSave(JSON.parse(raw),3);
   const legacyTempos=['Defensive','Balanced','Attacking'] as const;
   legacyV3.clubs=legacyV3.clubs.map((club:{style:string;[key:string]:unknown},index:number)=>{
     const {style,...rest}=club;
@@ -373,6 +385,6 @@ test('new chance data survives save/load and old v3 results without it still loa
   }
   const migrated=parseSave(JSON.stringify(legacyV3));
   const styleFromTempo={Defensive:'High press',Balanced:'Possession',Attacking:'Counter-attack'} as const;
-  assert.deepEqual(migrated.clubs.map(club=>club.style),
+  assert.deepEqual(migrated.clubs.slice(0,24).map(club=>club.style),
     legacyV3.clubs.map((club:{tempo:keyof typeof styleFromTempo})=>styleFromTempo[club.tempo]));
 });

@@ -1,20 +1,43 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createGame, ownClub, playRound, rolloverSeason } from '../game/game';
-import { freshLeagues } from '../game/world';
+import { buildFacility, createGame, ownClub, playRound, rolloverSeason, finalizeSeasonReview } from '../game/game';
 import { divisionState, sortedTable } from '../game/league';
+import { NATIONAL_LEAGUE_CLUBS } from '../game/clubCreation';
+import { createLoanOffers, generateAcademyIntake, signAcademyCandidate } from '../game/academy';
+import { weeklyWageForOverall } from '../game/contracts';
 import { parseSave } from '../game/save';
 import { runDebug, runMismatch } from '../game/debug';
 import type { LegacyGameState } from '../game/types';
+import { asLegacyThreeDivisionSave } from './legacy-world';
 
-test('world contains three eight-club divisions with unique persistent squads',()=>{
+test('world contains four eight-club divisions with unique persistent squads',()=>{
   const game=createGame();
-  assert.equal(game.clubs.length,24);
-  assert.equal(new Set(game.clubs.map(c=>c.id)).size,24);
+  assert.equal(game.clubs.length,32);
+  assert.equal(game.leagues.length,4);
+  assert.equal(new Set(game.clubs.map(c=>c.id)).size,32);
   const players=game.clubs.flatMap(c=>c.squad);
-  assert.equal(players.length,432);assert.equal(new Set(players.map(p=>p.id)).size,432);
+  assert.equal(players.length,576);assert.equal(new Set(players.map(p=>p.id)).size,576);
+  const nationalLeague=game.clubs.filter(club=>club.division===0);
+  assert.deepEqual(nationalLeague.map(club=>club.name),NATIONAL_LEAGUE_CLUBS.map(club=>club.name));
+  assert.ok(nationalLeague.every(club=>club.region&&club.identity&&club.town));
+  const averages=[0,1,2,3].map(division=>{
+    const squad=game.clubs.filter(club=>club.division===division).flatMap(club=>club.squad);
+    return squad.reduce((sum,player)=>sum+player.overall,0)/squad.length;
+  });
+  assert.ok(averages.every((average,index)=>index===0||averages[index-1]!<average),
+    `Initial division averages ${averages.join(' < ')}`);
   for(const l of game.leagues) {
     assert.equal(l.table.length,8);assert.equal(l.schedule.flat().length,56);
+    const fixtures=l.schedule.flat();
+    for(const club of game.clubs.filter(item=>item.division===l.division)) {
+      const clubFixtures=fixtures.filter(fixture=>fixture.homeId===club.id||fixture.awayId===club.id);
+      assert.equal(clubFixtures.length,14);
+      for(const opponent of game.clubs.filter(item=>item.division===l.division&&item.id!==club.id)) {
+        const matchup=clubFixtures.filter(fixture=>fixture.homeId===opponent.id||fixture.awayId===opponent.id);
+        assert.equal(matchup.length,2);
+        assert.equal(matchup.filter(fixture=>fixture.homeId===club.id).length,1);
+      }
+    }
     assert.ok(l.table.every(t=>game.clubs.find(c=>c.id===t.clubId)!.division===l.division));
   }
   playRound(game);
@@ -28,22 +51,19 @@ test('promotion and relegation swap actual clubs at both boundaries without casc
   });
   const ranks=game.leagues.map(l=>sortedTable(l.table));
   const expected=new Map(before);
-  for(let lower=0;lower<2;lower++) {
+  for(let lower=0;lower<game.leagues.length-1;lower++) {
     ranks[lower]!.slice(0,2).forEach(t=>expected.set(t.clubId,lower+1));
     ranks[lower+1]!.slice(-2).forEach(t=>expected.set(t.clubId,lower));
   }
   rolloverSeason(game);
   for(const c of game.clubs) assert.equal(c.division,expected.get(c.id),c.name);
-  assert.equal(game.clubs.filter(c=>before.get(c.id)!==c.division).length,8);
+  assert.equal(game.clubs.filter(c=>before.get(c.id)!==c.division).length,12);
   assert.ok(game.clubs.every(c=>Math.abs(c.division-before.get(c.id)!)<=1));
   assert.ok(game.leagues.every(l=>l.table.length===8));
   assert.equal(ownClub(game).division,game.division);
 });
 test('relegation cuts every retained player contract by 25% for the next season',()=>{
   const game=createGame(2027),own=ownClub(game);
-  const divisionOneClub=game.clubs.find(club=>club.division===1&&club.id!==own.id)!;
-  own.division=1;divisionOneClub.division=0;game.division=1;
-  game.leagues=freshLeagues(game.clubs);
   const relegatedAi=game.clubs.find(club=>club.division===1&&club.id!==own.id)!;
   for(const club of [own,relegatedAi])for(const player of club.squad) {
     player.age=25;
@@ -87,14 +107,14 @@ test('promotion updates existing contracts to the new division wage multiplier',
   game.cash=1_000_000;game.round=14;
   for(const league of game.leagues) {
     const clubs=game.clubs.filter(club=>club.division===league.division).sort((a,b)=>a.id.localeCompare(b.id));
-    const ranked=league.division===0?[own,...clubs.filter(club=>club.id!==own.id)]:clubs;
+    const ranked=league.division===1?[own,...clubs.filter(club=>club.id!==own.id)]:clubs;
     league.table.forEach(row=>{
       const position=ranked.findIndex(club=>club.id===row.clubId);
       Object.assign(row,{p:14,w:14,d:0,l:0,pts:8-position,gf:20-position,ga:8});
     });
   }
   rolloverSeason(game);
-  assert.equal(own.division,1);
+  assert.equal(own.division,2);
   for(const [playerId,expectedWage] of before) {
     const player=own.squad.find(item=>item.id===playerId);
     assert.ok(player,`promoted player ${playerId} remains at the club`);
@@ -108,12 +128,12 @@ test('season income and wage totals reconcile with cash and division match count
     assert.equal(row.totalIncome-row.totalWages,row.operatingNet);
     const objectiveCash=(row.objectiveReview?.mainCashReward??0)+(row.objectiveReview?.sideCashReward??0);
     cash+=row.operatingNet+row.prizeMoney+row.promotionBonus+row.forcedSaleAmount+objectiveCash;assert.equal(row.cash,cash);
-    assert.deepEqual(row.divisionStats.map(d=>d.games),[56,56,56]);assert.equal(row.games,168);
-    assert.equal(row.aiClubs.length,23);assert.equal(row.topAiClubs.length,3);
+    assert.deepEqual(row.divisionStats.map(d=>d.games),[56,56,56,56]);assert.equal(row.games,224);
+    assert.equal(row.aiClubs.length,31);assert.equal(row.topAiClubs.length,3);
     assert.ok(row.topAiClubs.every(c=>c.division===row.division&&c.clubId!=='club-0'));
   }
 });
-test('all 23 AI club identities persist across a ten-season career',()=>{
+test('all 31 AI club identities persist across a ten-season career',()=>{
   const game=createGame(),original=game.clubs.filter(c=>c.id!==game.ownClubId).map(c=>[c.id,c.name]);
   for(let n=0;n<140;n++) playRound(game);
   assert.deepEqual(game.clubs.filter(c=>c.id!==game.ownClubId).map(c=>[c.id,c.name]),original);
@@ -139,7 +159,7 @@ test('midseason v2 save migration preserves career data and catches up only adde
     summaries:[],
   };
   const raw=JSON.stringify(legacy),upgraded=parseSave(raw);
-  assert.equal(upgraded.version,6);assert.equal(upgraded.clubs.length,24);
+  assert.equal(upgraded.version,7);assert.equal(upgraded.clubs.length,32);
   assert.equal(upgraded.cash,legacy.cash);assert.equal(upgraded.round,4);assert.equal(upgraded.rng,legacy.rng);
   assert.deepEqual(upgraded.clubs.slice(0,8).map(({division,style,squad,identity,town,region,
     nickname,managerName,groundStyle,rivalId,rivalDistanceMiles,derbyName,...c})=>({
@@ -148,9 +168,37 @@ test('midseason v2 save migration preserves career data and catches up only adde
   })),legacy.clubs);
   assert.ok(upgraded.clubs.slice(0,8).every(club=>club.identity&&club.town&&club.region));
   assert.deepEqual(divisionState(upgraded).table,legacy.table);
-  assert.equal(upgraded.totals.games,48);assert.ok(upgraded.leagues.every(l=>l.totals.games===16));
+  assert.equal(upgraded.totals.games,64);assert.ok(upgraded.leagues.every(l=>l.totals.games===16));
+  assert.ok(upgraded.clubs.every(club=>club.squad.every(player=>
+    player.contract.weeklyWage===weeklyWageForOverall(player.overall,club.division),
+  )));
   const copy=parseSave(JSON.stringify(upgraded));playRound(upgraded);playRound(copy);
   assert.deepEqual(upgraded,copy);assert.equal(JSON.stringify(legacy),raw);
+});
+test('v6 saves keep all existing clubs in their division and add seeded National League clubs',()=>{
+  const original=createGame(58101);
+  buildFacility(original,'academy');
+  generateAcademyIntake(original);
+  const youth=signAcademyCandidate(original,original.academy.candidates[0]!.id);
+  youth.age=17;
+  createLoanOffers(original,youth.id,'academy');
+  const legacy=asLegacyThreeDivisionSave(original,6);
+  legacy.academy.offers[0].offers=legacy.academy.offers[0].offers.slice(0,2);
+  const oldDivisions=new Map((legacy.clubs as {id:string;division:number}[])
+    .map(club=>[club.id,club.division]));
+  const upgraded=parseSave(JSON.stringify(legacy));
+  assert.equal(upgraded.version,7);
+  assert.equal(upgraded.clubs.length,32);
+  for(const [id,oldDivision] of oldDivisions) {
+    assert.equal(upgraded.clubs.find(club=>club.id===id)?.division,oldDivision+1);
+  }
+  assert.equal(upgraded.clubs.filter(club=>club.division===0).length,8);
+  assert.ok(upgraded.clubs.every(club=>club.identity&&club.town&&club.region));
+  assert.equal(upgraded.division,oldDivisions.get(upgraded.ownClubId)!+1);
+  const migratedOffers=upgraded.academy.offers.find(offer=>offer.playerId===youth.id)!.offers;
+  assert.equal(migratedOffers.length,3);
+  assert.equal(new Set(migratedOffers.map(offer=>offer.clubId)).size,3);
+  assert.ok(migratedOffers.every(offer=>upgraded.clubs.some(club=>club.id===offer.clubId)));
 });
 test('save validator rejects duplicate divisions and inconsistent fixtures or finance totals',()=>{
   const good=createGame();

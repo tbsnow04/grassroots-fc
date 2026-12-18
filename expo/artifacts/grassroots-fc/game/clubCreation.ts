@@ -25,6 +25,17 @@ export const ENGLISH_TOWNS=CLUB_REGIONS.flatMap(region=>
   TOWNS_BY_REGION[region].map(name=>({name,region})),
 );
 
+export const NATIONAL_LEAGUE_CLUBS=[
+  {id:'non-league-briar-moors',name:'Briar Moors',town:'Briar Moors',region:'North East'},
+  {id:'non-league-eastvale-athletic',name:'Eastvale Athletic',town:'Eastvale',region:'South East'},
+  {id:'non-league-fenwick-town',name:'Fenwick Town',town:'Fenwick',region:'North West'},
+  {id:'non-league-westmere-rovers',name:'Westmere Rovers',town:'Westmere',region:'South West'},
+  {id:'club-28',name:'Mereford Town',town:'Mereford',region:'Yorkshire'},
+  {id:'club-29',name:'Barrowden Athletic',town:'Barrowden',region:'East'},
+  {id:'club-30',name:'Kingsmarsh Rovers',town:'Kingsmarsh',region:'Midlands'},
+  {id:'club-31',name:'Woldmere FC',town:'Woldmere',region:'South East'},
+] as const satisfies ReadonlyArray<{id:string;name:string;town:string;region:ClubRegion}>;
+
 /** The AI clubs use fictional home towns; the suggested English towns stay available to the player. */
 export const AI_CLUB_LOCATIONS:Array<{town:string;region:ClubRegion}>= [
   {town:'Frostgate',region:'North East'},{town:'Ironbridge',region:'North West'},
@@ -39,6 +50,7 @@ export const AI_CLUB_LOCATIONS:Array<{town:string;region:ClubRegion}>= [
   {town:'Dunwick',region:'East'},{town:'Elmstead',region:'South East'},
   {town:'Highmoor',region:'South West'},{town:'Ridgeway',region:'North West'},
   {town:'Silverlake',region:'South West'},
+  ...NATIONAL_LEAGUE_CLUBS.map(({town,region})=>({town,region})),
 ];
 
 export const DEFAULT_HOME_KIT:Kit={

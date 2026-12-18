@@ -26,7 +26,8 @@ test('table sorting uses goal difference then goals scored without mutating sour
   assert.deepEqual(sortedTable(table).map(t=>t.clubId),['c','b','a']);assert.equal(table[0]!.clubId,'a');
 });
 test('promotion and relegation respect division boundaries',()=>{
-  assert.equal(nextDivision(0,1),1);assert.equal(nextDivision(1,2),2);assert.equal(nextDivision(2,1),2);
+  assert.equal(nextDivision(0,1),1);assert.equal(nextDivision(1,2),2);assert.equal(nextDivision(2,1),3);
   assert.equal(nextDivision(2,7),1);assert.equal(nextDivision(1,8),0);assert.equal(nextDivision(0,8),0);
+  assert.equal(nextDivision(3,1),3);assert.equal(nextDivision(3,7),2);
   assert.equal(nextDivision(1,4),1);
 });

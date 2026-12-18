@@ -27,8 +27,8 @@ AI clubs receive the formation and style recommended for their roster. The recom
 - Quality mismatch: 75 versus 60 OVR, 5,000 matches, 2,500 at each venue.
 - Tactics: five squad archetypes × three formations × three styles, 4,000 matches per cell (2,000 at each venue). Each cell reuses paired per-game seeds. The nine balanced-roster PPGs are checked within 0.05; a roster-matched tactic must lead its next-best choice by at least 0.10 PPG.
 - Stadium: paired 20,000-match samples compare no bonus to full occupancy plus tier 7 (bonus 2). The target is a 4–6 percentage-point home-win increase.
-- Career scoring: 1,680 matches over ten seasons and all three divisions; target 2.6–2.8 goals per match.
-- Division health: all three divisions run 20 seasons with promotion/relegation; AI-only and full-division averages stay within two OVR points of season one.
+- Career scoring: 2,240 matches over ten seasons and all four divisions; target 2.6–2.8 goals per match.
+- Division health: all four divisions run 20 seasons with promotion/relegation; AI-only and full-division averages stay within two OVR points of season one and retain their strength order.
 - Finances: 100 generated squads per division check mid-table annual net within ±£10,000; promoted squads check a mid-table first season including the promotion bonus.
 
 ## Debt and sales

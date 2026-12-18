@@ -11,6 +11,8 @@ function marketCareer():string {
       max:Math.min(99,Math.floor(item.player.potential)+3),
     };
   }
+  game.incomingBids=[];
+  game.transferBids=[];
   const own=ownClub(game),buyer=game.clubs.find(club=>club.id!==own.id)!;
   game.incomingBids.push({
     id:game.nextId++,playerId:own.squad.find(player=>!player.onLoan)!.id,clubId:buyer.id,

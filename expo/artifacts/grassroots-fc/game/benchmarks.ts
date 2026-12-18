@@ -1,4 +1,5 @@
 import { createGame, ownClub, playRound, rolloverSeason } from './game';
+import { freshLeagues } from './world';
 import { ATTRIBUTES, agePlayer, createPlayer, narrowPotentialRange, overallRating, potentialRangeFor, potentialRangeWidth } from './players';
 import { autoLineup } from './lineup';
 import { gameRandom, integer, seededRandom } from './random';
@@ -180,7 +181,7 @@ export function runDivisionHealth(seasons=20,seed=20261202) {
   const game=createGame(seed);
   for(let i=0;i<seasons*14;i++)playRound(game);
   const rows=game.summaries.map(s=>({
-    season:s.season,divisions:[0,1,2].map(division=>{
+    season:s.season,divisions:DIVISIONS.map((_,division)=>{
       const clubs=s.aiClubs.filter(c=>c.division===division);
       const total=clubs.reduce((sum,c)=>sum+c.overall,0);
       return {division,clubs:clubs.length,overall:total/clubs.length,
@@ -325,6 +326,7 @@ export function runFinanceCheck(seeds=100) {
     const wageScale=DIVISIONS[division]!.multiplier/DIVISIONS[previousDivision]!.multiplier;
     for(const player of own.squad)player.contract.weeklyWage=Math.round(player.contract.weeklyWage*wageScale);
     game.division=division;
+    game.leagues=freshLeagues(game.clubs);
     game.facilities=['academy'];
     game.academy=createAcademyState(2);
     const rng=gameRandom(game);
@@ -359,7 +361,7 @@ export function runFinanceCheck(seeds=100) {
       meanSideObjectiveReward:sideRewards.reduce((s,n)=>s+n,0)/seeds,
       baseWithinTenThousand:baseValues.every(n=>Math.abs(n)<=10_000)};
   });
-  const promoted=[0,1].map(fromDivision=>{
+  const promoted=Array.from({length:DIVISIONS.length-1},(_,fromDivision)=>{
     const toDivision=fromDivision+1,values:number[]=[],baseValues:number[]=[],mainRewards:number[]=[],sideRewards:number[]=[];
     for(let seed=1;seed<=seeds;seed++) {
       const game=createGame(seed);prepareDivision(game,toDivision);
@@ -378,6 +380,31 @@ export function runFinanceCheck(seeds=100) {
   });
   return {incomeMatchesWageMultiplier:DIVISIONS.every(item=>item.incomeMultiplier===item.multiplier),
     position5Midtable:divisions,promotedPosition5:promoted};
+}
+
+export function runRelegatedNationalLeagueSolvencyCheck(seed=20261235,seasons=10) {
+  const game=createGame(seed);
+  const seasonEndCash:number[]=[];
+  for(let season=1;season<=seasons;season++) {
+    for(let round=0;round<14;round++)playRound(game,round===13);
+    setScenarioPosition(game,season===1?8:4);
+    const divisionPlayers=game.clubs.filter(club=>club.division===game.division).flatMap(club=>club.squad);
+    const divisionAverage=divisionPlayers.reduce((sum,player)=>sum+player.overall,0)/divisionPlayers.length;
+    for(const player of ownClub(game).squad) {
+      if(player.contract.endSeason>game.season||player.overall<divisionAverage)continue;
+      player.contract=createPlayerContract(player,game.season+1,game.division,
+        renewalDemand(player,game.division));
+    }
+    rolloverSeason(game);
+    seasonEndCash.push(game.cash);
+  }
+  return {
+    seed,seasons,definition:'First season finishes last in Division Two; subsequent seasons finish mid-table in the National League; renew expiring players at asked terms when their OVR is at or above the division average.',
+    relegatedToNationalLeague:game.summaries[0]?.division===1&&game.summaries[0]?.outcome==='Relegated',
+    division:DIVISIONS[game.division]!.name,startingCash:80000,endingCash:game.cash,
+    cashChange:game.cash-80000,minSeasonEndCash:Math.min(...seasonEndCash),seasonEndCash,
+    solventAtEverySeasonEnd:seasonEndCash.every(cash=>cash>=0),
+  };
 }
 
 export function runAcademyDevelopment(

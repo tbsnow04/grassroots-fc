@@ -12,6 +12,7 @@ import { parseSave } from '../game/save';
 import type { MatchResult, PlayerMatchStats } from '../game/types';
 import { fillClubFromFreeAgents } from '../game/world';
 import { MIN_SQUAD_SIZE } from '../game/constants';
+import { asLegacyThreeDivisionSave } from './legacy-world';
 
 function resultFor(game:ReturnType<typeof createGame>,home:PlayerMatchStats[],away:PlayerMatchStats[]):MatchResult {
   const homeId=game.ownClubId,awayId=game.clubs.find(club=>club.id!==homeId)!.id;
@@ -31,7 +32,7 @@ test('starting club contracts preserve the former division-scaled wage formula',
   for(const club of game.clubs) {
     const wageTotal=club.squad.reduce((sum,player)=>sum+player.contract.weeklyWage,0);
     const previousFormula=club.squad.reduce((sum,player)=>
-      sum+Math.round(Math.max(0,1218+(player.overall-60)*4)*[1,1.4,2][club.division]!),0);
+      sum+Math.round(Math.max(0,1218+(player.overall-60)*4)*[.7,1,1.4,2][club.division]!),0);
     assert.equal(wageTotal,previousFormula,club.name);
     assert.equal(club.squad.length,18);
     assert.ok(club.squad.every(player=>player.contract.endSeason>=game.season));
@@ -87,7 +88,7 @@ test('rollover fills first-team vacancies from free agents on normal division wa
   assert.ok(game.clubs.every(club=>club.squad.length>=MIN_SQUAD_SIZE&&club.squad.length<=22));
   const vacancyIds=new Set((game.aiTransfers??[]).slice(logStart)
     .filter(item=>item.reason==='vacancy').map(item=>item.playerId));
-  const finalDivisionAverages=[0,1,2].map(division=>{
+  const finalDivisionAverages=[0,1,2,3].map(division=>{
     const players=game.clubs.filter(item=>item.division===division).flatMap(item=>item.squad);
     return players.reduce((sum,player)=>sum+player.overall,0)/players.length;
   });
@@ -194,8 +195,7 @@ test('expiring contracts leave the managed squad and old saves gain contract def
   assert.ok(saved.freeAgents.some(player=>player.id===leaving.id)||
     saved.clubs.some(club=>club.id!==saved.ownClubId&&club.squad.some(player=>player.id===leaving.id)));
 
-  const old=JSON.parse(JSON.stringify(createGame(12004))) as any;
-  old.version=4;
+  const old=asLegacyThreeDivisionSave(createGame(12004),4) as any;
   old.aiTransfers=old.aiTransfers.filter((item:any)=>item.reason!=='market');
   delete (old as Partial<typeof old>).freeAgents;
   delete (old as Partial<typeof old>).shortlist;
@@ -204,7 +204,7 @@ test('expiring contracts leave the managed squad and old saves gain contract def
   for(const item of old.market)strip(item.player as unknown as Record<string,unknown>);
   for(const player of [...old.academy.players,...old.academy.candidates])strip(player as unknown as Record<string,unknown>);
   const migrated=parseSave(JSON.stringify(old));
-  assert.equal(migrated.version,6);
+  assert.equal(migrated.version,7);
   assert.ok(migrated.clubs.every(club=>club.squad.every(player=>
     player.contract.weeklyWage===weeklyWageForOverall(player.overall,club.division)&&player.seasonStats.length===0,
   )));

@@ -5,14 +5,16 @@ import { DIVISIONS } from '../game/league';
 import {
   runTacticsMatrix, runStadium, runDivisionHealth, runFinanceCheck, runObjectiveCalibration,
   runAcademyDevelopment, runPotentialRangeValidation, runWellRunClubTimeline,
+  runRelegatedNationalLeagueSolvencyCheck,
 } from '../game/benchmarks';
 const report=runDebug(10,20261202),autoManager=runAutoManagerDebug(10,20261202),mismatch=runMismatch(5000,500015);
+const nationalLeagueSolvency=runRelegatedNationalLeagueSolvencyCheck(20261235,10);
 const potentialRange=runPotentialRangeValidation(5000,20261240);
 const stadiumTimeline=runWellRunClubTimeline([20261241,20261242,20261243],20);
 console.info('UNMANAGED_NO_ACTION_10_SEASONS');
-console.info(`seed=${report.seed} seasons=${report.seasons} clubs=24 divisions=3 matches=${report.games} goals=${report.goals}`);
+console.info(`seed=${report.seed} seasons=${report.seasons} clubs=32 divisions=4 matches=${report.games} goals=${report.goals}`);
 console.info(`goals_per_match=${report.goalsPerMatch.toFixed(6)} home=${report.homeWinPct.toFixed(4)}% draw=${report.drawPct.toFixed(4)}% away=${report.awayWinPct.toFixed(4)}%`);
-console.info('Season | Division | Pos | Age | Cash | Income | Wages | Debt warning | Forced sale | Games D2/D1/Premier | Top 3 AI by final position (squad OVR)');
+console.info('Season | Division | Pos | Age | Cash | Income | Wages | Debt warning | Forced sale | Games NL/D2/D1/Premier | Top 3 AI by final position (squad OVR)');
 for(const r of report.rows) console.info([
   r.season,DIVISIONS[r.division]!.name,r.position,r.averageAge.toFixed(2),r.cash,r.totalIncome,r.totalWages,
   r.debtWarning?'YES':'no',r.forcedSale??'none',
@@ -65,11 +67,13 @@ for(const formation of ['4-4-2','4-3-3','5-3-2'] as const)for(const style of ['P
 console.info('STADIUM_20000_EACH');
 console.info(JSON.stringify(stadium,null,2));
 console.info(`DIVISION_HEALTH_20 seed=${health.seed} signings=${health.signings} retiree_vacancies=${health.vacancies}`);
-console.info('Season | D2 AI | D1 AI | Premier AI | D2 all 8 | D1 all 8 | Premier all 8');
+console.info('Season | NL AI | D2 AI | D1 AI | Premier AI | NL all 8 | D2 all 8 | D1 all 8 | Premier all 8');
 for(const r of health.rows)console.info([r.season,...r.divisions.map(d=>d.overall.toFixed(4)),...r.divisions.map(d=>d.allClubOverall.toFixed(4))].join(' | '));
 console.info('FINANCE_CHECK_100_SEEDS');
 console.info('Mid-table position 5 annual net and newly promoted position 5 first-season net including bonus.');
 console.info(JSON.stringify(finance,null,2));
+console.info('RELEGATED_NATIONAL_LEAGUE_SOLVENCY_10_SEASONS');
+console.info(JSON.stringify(nationalLeagueSolvency,null,2));
 const objectiveCalibration=runObjectiveCalibration([20261221,20261222,20261223],20);
 console.info('OBJECTIVE_CALIBRATION_3_SEEDS_20_SEASONS');
 console.info(JSON.stringify(objectiveCalibration,null,2));
@@ -83,7 +87,8 @@ if(process.argv.includes('--save')) {
   const dir=resolve('../../generated-artifacts/verification');mkdirSync(dir,{recursive:true});
   writeFileSync(resolve(dir,'ten-seasons-and-mismatch.json'),JSON.stringify({report,autoManager,mismatch},null,2));
   writeFileSync(resolve(dir,'engine-checks.json'),JSON.stringify({
-    report,autoManager,mismatch,potentialRange,stadiumTimeline,tactics,stadium,health,finance,objectiveCalibration,
+    report,autoManager,mismatch,potentialRange,stadiumTimeline,tactics,stadium,health,finance,
+    nationalLeagueSolvency,objectiveCalibration,
     academyTypical,academyCommitted,
   },null,2));
 }

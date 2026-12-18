@@ -2,7 +2,7 @@
 
 Source: `github.com/tbsnow04/Ultimate-basketball-gm-team`, branch `claude/continue-from-chat-6qaj7g`, commit `34a9ccb30b93ca650476d04fd8399d806b0f644e`, `www/index.html` (10,267,452 bytes). The exact file was retrieved through GitHub, not inferred from the earlier extracted reference.
 
-Statuses describe the current rebuild, including the three-division changes.
+Statuses describe the current rebuild, including the four-division National League and season-review changes.
 
 | System | Status | Comparison |
 | --- | --- | --- |

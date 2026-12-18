@@ -11,13 +11,16 @@ import {
 import { MAX_SQUAD_SIZE } from './constants';
 import { surnameKeyForName } from './playerNames';
 import { randomIdentity } from './clubIdentity';
-import { AI_CLUB_LOCATIONS, applyStartingSquad, badgeEstText, clubNameFor } from './clubCreation';
+import {
+  AI_CLUB_LOCATIONS, applyStartingSquad, badgeEstText, clubNameFor, NATIONAL_LEAGUE_CLUBS,
+} from './clubCreation';
 import type { ClubSetup } from './clubCreation';
 import { seededRandom } from './random';
 export const CLUB_NAMES=[
   'Grassroots FC','Frostgate Athletic','Ironbridge United','Redwood Town','Cobalt Rovers','Ashford Dynamo','Marlowe City','Thistledown FC',
   'Brambleford United','Eastmere Town','Kingswell Rovers','Northwick Athletic','Stonehaven FC','Westbrook City','Oakridge Albion','Harbour Vale',
   'Aldercrest City','Blackwater Athletic','Crownfield United','Dunwick Rovers','Elmstead FC','Highmoor Town','Ridgeway Albion','Silverlake City',
+  ...NATIONAL_LEAGUE_CLUBS.map(club=>club.name),
 ];
 export function assignInitialClubIdentities(
   clubs:Club[],ownClubId:string,seed:number,setup?:ClubSetup,
@@ -25,23 +28,22 @@ export function assignInitialClubIdentities(
   let aiIndex=0;
   for(const club of clubs) {
     const isOwn=club.id===ownClubId;
-    const clubIndex=Number(club.id.replace('club-',''));
+    const locationIndex=aiIndex;
     const location=isOwn
       ?{town:setup?.town??'Grassroots',region:setup?.region??'North West' as const}
       :AI_CLUB_LOCATIONS[aiIndex++]!;
     const name=isOwn&&setup?clubNameFor(setup.town,setup.ending):club.name;
-    const identitySeed=stableIdentitySeed(seed,club.id);
-    const year=String(1900+(Math.max(0,clubIndex)*17)%120);
-    const generated=randomIdentity(seededRandom(identitySeed),name,year);
-    generated.badge.est=badgeEstText(generated.badge.shape,year);
     club.name=name;
     club.town=location.town;
     club.region=location.region;
+    const match=club.id.match(/^club-(\d+)$/);
+    const clubIndex=match?Number(match[1]):locationIndex+1;
+    club.identity=makeClubIdentity(club,seed,name,clubIndex);
     if(isOwn&&setup) {
       const badge={...setup.identity.badge,name:name.toLocaleUpperCase('en-GB')};
       if(badge.est)badge.est=badgeEstText(badge.shape,badge.est.replace(/^EST\.\s*/,''));
       club.identity={...setup.identity,badge};
-    } else club.identity=generated;
+    }
     if(isOwn) {
       club.nickname=setup?.nickname??'The Club';
       club.managerName=setup?.managerName??'Manager';
@@ -54,6 +56,18 @@ export function assignInitialClubIdentities(
       }
     }
   }
+}
+export function assignClubIdentity(club:Club,seed:number,location:{town:string;region:Club['region']},identityIndex:number):void {
+  club.town=location.town;
+  club.region=location.region;
+  const match=club.id.match(/^club-(\d+)$/);
+  club.identity=makeClubIdentity(club,seed,club.name,match?Number(match[1]):identityIndex);
+}
+function makeClubIdentity(club:Club,seed:number,name:string,clubIndex:number) {
+  const year=String(1900+(Math.max(0,clubIndex)*17)%120);
+  const generated=randomIdentity(seededRandom(stableIdentitySeed(seed,club.id)),name,year);
+  generated.badge.est=badgeEstText(generated.badge.shape,year);
+  return generated;
 }
 function stableIdentitySeed(seed:number,clubId:string):number {
   let hash=2166136261;
@@ -73,7 +87,7 @@ export function generateClub(game:Pick<GameState,'nextId'>,rng:Random,index:numb
   applyBestFitTactics(club);return club;
 }
 export function freshLeagues(clubs:Club[]) {
-  return [0,1,2].map(division=>{
+  return Array.from({length:4},(_,division)=>{
     const ids=clubs.filter(c=>c.division===division).map(c=>c.id);
     if(ids.length!==8) throw new Error('Each division must contain exactly eight clubs.');
     return {division,table:createTable(ids),schedule:createSchedule(ids),totals:emptyMatchTotals()};
@@ -82,24 +96,42 @@ export function freshLeagues(clubs:Club[]) {
 export function clubSnapshot(club:Club) {
   return {clubId:club.id,name:club.name,division:club.division,overall:Math.round(club.squad.reduce((sum,p)=>sum+p.overall,0)/club.squad.length*100)/100};
 }
-export const DEFAULT_AI_TARGETS=[62,69,76];
+export const DEFAULT_AI_TARGETS=[55,62,69,76];
 export function fillClubFromFreeAgents(
   game:GameState,club:Club,division:number,season:number,targetOverall?:number,
+  excludedPlayerIds:ReadonlySet<number>=new Set(),
 ):number {
   const divisionPlayers=game.clubs.filter(item=>item.division===division).flatMap(item=>item.squad);
   const divisionAverage=targetOverall??(divisionPlayers.length
     ?divisionPlayers.reduce((sum,player)=>sum+player.overall,0)/divisionPlayers.length
     :(game.aiQualityTargets??DEFAULT_AI_TARGETS)[division]!);
   const targetRosterSize=Object.values(SQUAD_COUNTS).reduce((sum,count)=>sum+count,0);
+  const blockedPlayerIds=new Set(excludedPlayerIds);
   let signed=0;
   while(true) {
-    const missingPosition=POSITIONS.find(position=>
-      club.squad.filter(player=>player.position===position).length<SQUAD_COUNTS[position],
-    );
-    if(club.squad.length>=targetRosterSize)break;
-    if(club.squad.length>=MAX_SQUAD_SIZE)throw new Error(`${club.name} cannot fit the required replacement players.`);
+    const missingPosition=club.squad.length<targetRosterSize
+      ?POSITIONS.find(position=>
+        club.squad.filter(player=>player.position===position).length<SQUAD_COUNTS[position],
+      )
+      :club.squad.filter(player=>player.position==='GK').length<SQUAD_COUNTS.GK?'GK':undefined;
+    if(!missingPosition)break;
+    if(club.squad.length>=MAX_SQUAD_SIZE) {
+      const surplusPosition=POSITIONS.find(position=>
+        position!=='GK'&&club.squad.filter(player=>player.position===position).length>SQUAD_COUNTS[position],
+      );
+      const surplusPlayers=surplusPosition
+        ?club.squad.filter(player=>player.position===surplusPosition)
+        :[];
+      if(!surplusPlayers.length)break;
+      if(club.id===game.ownClubId)break;
+      surplusPlayers.sort((a,b)=>a.overall-b.overall||a.id-b.id);
+      const released=surplusPlayers[0]!;
+      club.squad.splice(club.squad.findIndex(player=>player.id===released.id),1);
+      game.freeAgents.push(released);
+      blockedPlayerIds.add(released.id);
+    }
     const suitableFreeAgent=game.freeAgents.some(player=>
-      (!missingPosition||player.position===missingPosition)&&player.age>=21&&player.age<=28
+      !blockedPlayerIds.has(player.id)&&(!missingPosition||player.position===missingPosition)&&player.age>=21&&player.age<=28
         &&Math.abs(player.overall-divisionAverage)<=5,
     );
     if(!suitableFreeAgent) {
@@ -114,7 +146,9 @@ export function fillClubFromFreeAgents(
       generated.potential=clamp(generated.overall+integer(rng,5,13),generated.overall,96);
       game.freeAgents.push(generated);
     }
-    const namePool=game.freeAgents.filter(player=>!club.squad.some(current=>current.id===player.id));
+    const namePool=game.freeAgents.filter(player=>
+      !blockedPlayerIds.has(player.id)&&!club.squad.some(current=>current.id===player.id),
+    );
     if(!namePool.length)throw new Error(`No free agents remain to rebuild ${club.name}'s squad.`);
     const existingNames=[...club.squad,...(club.id===game.ownClubId
       ?[...game.academy.players,...game.academy.candidates]:[])];

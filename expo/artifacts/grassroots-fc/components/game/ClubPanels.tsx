@@ -17,17 +17,19 @@ import { Button, Line, money, Note, Panel, s } from './UI';
 import { duplicateSurnamePlayerIds, formatPlayerName, formatPlayerNamesInText } from './playerBadges';
 import colors from '@/constants/colors';
 import { ClubBadge } from './ClubBadge';
-export function ClubPanel({onPlayMatch,onViewLatestMatch,onOpenAcademy,onOpenInjuries,onOpenEndingContracts,onEditIdentity}:{
+export function ClubPanel({onPlayMatch,onViewLatestMatch,onOpenAcademy,onOpenInjuries,onOpenEndingContracts,onOpenSeasonReview,onEditIdentity}:{
   onPlayMatch:()=>void;onViewLatestMatch:()=>void;onOpenAcademy:()=>void;onOpenInjuries:()=>void;
-  onOpenEndingContracts:()=>void;onEditIdentity?:()=>void;
+  onOpenEndingContracts:()=>void;onOpenSeasonReview:()=>void;onEditIdentity?:()=>void;
 }) {
   const {game}=useGame();
   if(!game) return null;
   const league=divisionState(game);
-  const club=ownClub(game),fixture=league.schedule[game.round]!.find(f=>f.homeId===club.id||f.awayId===club.id)!;
+  const club=ownClub(game),fixture=game.round<14
+    ?league.schedule[game.round]?.find(f=>f.homeId===club.id||f.awayId===club.id):undefined;
   const duplicateIds=duplicateSurnamePlayerIds([...club.squad,...game.academy.players,...game.academy.candidates]);
-  const home=fixture.homeId===club.id,opponent=game.clubs.find(c=>c.id===(home?fixture.awayId:fixture.homeId))!;
-  const isDerby=opponent.id===club.rivalId;
+  const home=fixture?.homeId===club.id,opponent=fixture
+    ?game.clubs.find(c=>c.id===(home?fixture.awayId:fixture.homeId)):undefined;
+  const isDerby=Boolean(opponent&&opponent.id===club.rivalId);
   const derbyHistory=(game.derbyHistory??[]).filter(result=>
     (result.homeId===club.id&&result.awayId===club.rivalId)
       ||(result.awayId===club.id&&result.homeId===club.rivalId),
@@ -53,17 +55,17 @@ export function ClubPanel({onPlayMatch,onViewLatestMatch,onOpenAcademy,onOpenInj
       {overdue.length>0&&<Text style={[s.text,{fontWeight:'700'}]}>Season start is blocked until {overdue.map(p=>formatPlayerName(p,duplicateIds)).join(', ')} {overdue.length===1?'is':'are'} promoted or released.</Text>}
       <Button title="Open Youth Academy" secondary id="club-open-academy" onPress={onOpenAcademy}/>
     </Panel>}
-    {summary&&game.round===0&&<Panel title={`Season ${summary.season} review`}>
-      <Text style={s.text}>{summary.outcome} · Finished {summary.position} in {DIVISIONS[summary.division]!.name}.</Text>
-      <Note>End-of-season cash {money(summary.cash)}. Ages advanced; retirements and youth replacements were processed for every club.</Note>
-      {summary.objectiveReview&&<>
-        <Line label="Main objective" value={`${summary.objectiveReview.main.completed?'Completed':'Not completed'} · ${summary.objectiveReview.main.title}`}/>
-        <Note>Final position {summary.position} · main reward {money(summary.objectiveReview.mainCashReward)} · fans {summary.objectiveReview.mainFanChange>0?'+':''}{summary.objectiveReview.mainFanChange}</Note>
-        <Line label="Side objective" value={`${summary.objectiveReview.side.completed?'Completed':'Not completed'} · ${summary.objectiveReview.side.title}`}/>
-        <Note>Progress {summary.objectiveReview.side.progress}/{summary.objectiveReview.side.target} · side reward {money(summary.objectiveReview.sideCashReward)} · fans {summary.objectiveReview.sideFanChange>0?'+':''}{summary.objectiveReview.sideFanChange}</Note>
-      </>}
+    {game.seasonReviewPending&&<Panel title={`Season ${game.season} review in progress`}>
+      <Note>Contracts, free agents and club recruitment wait until you start the next season.</Note>
+      <Button title="Continue season review" id="club-resume-season-review" onPress={onOpenSeasonReview}/>
     </Panel>}
-    <Panel title="Next match">
+    {!game.seasonReviewPending&&game.lastSeasonReview&&<Panel title={`Season ${game.lastSeasonReview.season} complete`}>
+      <Text style={s.text}>{summary?.outcome??'Season complete'} · finished {game.lastSeasonReview.position} in {DIVISIONS[game.lastSeasonReview.division]!.name}.</Text>
+      <Button title="Last season review" secondary id="club-last-season-review" onPress={onOpenSeasonReview}/>
+    </Panel>}
+    <Panel title={fixture&&opponent?'Next match':'Season review'}>
+      {fixture&&opponent
+        ?<>
       <Note>{DIVISIONS[game.division]!.name} · Season {game.season} · Round {game.round+1} of 14</Note>
       <View testID="next-match-teams" style={styles.nextMatchTeams}>
         <View testID="next-match-home" style={styles.nextMatchTeam}>
@@ -85,6 +87,8 @@ export function ClubPanel({onPlayMatch,onViewLatestMatch,onOpenAcademy,onOpenInj
       {startingXI(club).length<11&&<Note>Your side is short because of injuries or suspensions. Change formation or recruit cover; unavailable players will not play.</Note>}
       <Button title="Play next match" id="play-match" onPress={onPlayMatch}/>
       <Note>Saves the first half before playback. Other fixtures finish after your half-time decision.</Note>
+        </>
+        :<Note>All 14 rounds are complete. Open the season review to see the final tables and start the next season.</Note>}
       <Text style={s.heading}>Club overview</Text>
       <Line label="League position" value={`${position} / 8`}/>
       <Line label="Cash" value={money(game.cash)}/>
@@ -164,14 +168,14 @@ export function LeaguePanel() {
           <Text style={s.note}>{row.p} P · W {row.w} · D {row.d} · L {row.l} · Goals {row.gf}–{row.ga}</Text>
         </Pressable>;
       })}
-      <Note>All three divisions are simulated. Top two and bottom two exchange divisions at each boundary; clubs keep their identities and squads.</Note>
+      <Note>All four divisions are simulated. Top two and bottom two exchange places at each boundary; clubs keep their identities and squads.</Note>
     </Panel>
     {selected&&<View testID={`league-selected-${selected.id}`}><Panel title={`${selected.name} · squad`}>
       <Note>{selected.squad.length} players · average age {averageAge(selected.squad).toFixed(1)}</Note>
       {selected.squad.map(p=><Line key={p.id} label={`${formatPlayerName(p,selectedDuplicateIds)} · ${p.subPosition} · ${p.age}`} value={`${p.overall} OVR${p.injury?' · Injured':''}${p.ban?' · Banned':''}`}/>)}
     </Panel></View>}
     <Panel title="Next round">
-      {league.schedule[game.round]!.map(f=>{
+      {game.round<14?league.schedule[game.round]!.map(f=>{
         const home=game.clubs.find(c=>c.id===f.homeId)!,away=game.clubs.find(c=>c.id===f.awayId)!;
         const derby=(home.id===game.ownClubId&&away.id===ownClub(game).rivalId)
           ||(away.id===game.ownClubId&&home.id===ownClub(game).rivalId);
@@ -180,7 +184,7 @@ export function LeaguePanel() {
           <Text style={s.note}>vs</Text><ClubBadge club={away} size={22}/><Text style={s.text}>{away.name}</Text>
           {derby&&<Text style={styles.derbyLabel}>Derby</Text>}
         </View>;
-      })}
+      }):<Note>The season is complete. Review the final table before starting the next season.</Note>}
     </Panel>
     {!!game.lastRound.length&&<Panel title="Latest results">
       {game.lastRound.map(r=>{

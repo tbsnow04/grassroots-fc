@@ -127,8 +127,8 @@ test('paid scouting narrows one candidate to ±3 and charges division-scaled cas
   const before=game.cash;
   generateAcademyIntake(game,seededRandom(88));
   const candidate=game.academy.candidates[0]!;
-  assert.equal(scoutAcademyCandidate(game,candidate.id),2100);
-  assert.equal(game.cash,before-2100);
+  assert.equal(scoutAcademyCandidate(game,candidate.id),1500);
+  assert.equal(game.cash,before-1500);
   assert.equal(candidate.potentialRange.max-candidate.potentialRange.min,6);
   assert.ok(candidate.potential>=candidate.potentialRange.min&&candidate.potential<=candidate.potentialRange.max);
   assert.deepEqual([potentialRangeWidth(15,false),potentialRangeWidth(17,false),potentialRangeWidth(18,false)],[12,8,3]);
@@ -208,7 +208,7 @@ test('loans offer three clubs with graded playing time, remove players from matc
   assert.equal(set.offers.filter(offer=>NON_LEAGUE_CLUBS.some(club=>club.id===offer.clubId)).length,1);
   assert.ok(set.offers.every(offer=>{
     const destination=game.clubs.find(club=>club.id===offer.clubId);
-    if(!destination)return NON_LEAGUE_CLUBS.some(club=>club.id===offer.clubId)&&offer.playingTime==='Regular';
+    assert.ok(destination,`National League destination ${offer.clubId} is in the simulated world`);
     return destination.division<=game.division&&offer.playingTime===loanPlayingTimeFor(youth.overall,destination);
   }));
   const rank={High:4,Regular:3,Medium:2,Low:1} as const;
@@ -232,7 +232,7 @@ test('loans offer three clubs with graded playing time, remove players from matc
   assert.ok(youth.overall>=before);
 });
 
-test('non-league destinations have names, persist in saves and pay Academy wages',()=>{
+test('National League destinations have names, persist in saves and pay Academy wages',()=>{
   const game=buildAcademy(611);game.academy.level=2;
   generateAcademyIntake(game,seededRandom(612));
   const youth=signAcademyCandidate(game,game.academy.candidates[0]!.id);
@@ -241,17 +241,18 @@ test('non-league destinations have names, persist in saves and pay Academy wages
   const set=game.academy.offers.find(item=>item.playerId===youth.id)!;
   const offer=set.offers.find(item=>NON_LEAGUE_CLUBS.some(club=>club.id===item.clubId))!;
   assert.ok(offer);
-  assert.equal(offer.playingTime,'Regular');
+  assert.ok(['High','Medium','Low'].includes(offer.playingTime));
+  assert.equal(game.clubs.find(club=>club.id===offer.clubId)?.division,0);
   assert.notEqual(loanDestinationName(game,offer.clubId),'Loan club');
-  assert.equal(game.clubs.length,24); // Destinations do not join the simulated league world.
+  assert.equal(game.clubs.length,32);
   assert.deepEqual(parseSave(JSON.stringify(game)).academy.offers,game.academy.offers);
   acceptLoanOffer(game,youth.id,offer.clubId);
   assert.equal(academyWages(game),0);
-  recordLoanRound(game,()=>.999);
+  recordLoanRound(game,()=>0);
   assert.equal(game.academy.loans[0]!.appearances,1);
   const restored=parseSave(JSON.stringify(game));
   assert.deepEqual(restored.academy.loans,game.academy.loans);
-  assert.equal(restored.academy.loans[0]!.playingTime,'Regular');
+  assert.equal(restored.academy.loans[0]!.playingTime,offer.playingTime);
   assert.equal(loanDestinationName(restored,restored.academy.loans[0]!.clubId),loanDestinationName(game,offer.clubId));
 });
 

@@ -1,9 +1,9 @@
 import { z } from 'zod';
-import type { GameState, Player, LegacyPlayer } from './types';
+import type { GameState, Player, LegacyPlayer, SeasonReview } from './types';
 import { migrateLegacyGame } from './game';
 import { assignSeasonObjectives } from './objectives';
 import {
-  academyCapacity, academySigningSlots, createAcademyState, generateAcademyIntake, NON_LEAGUE_CLUBS,
+  academyCapacity, academySigningSlots, createAcademyState, generateAcademyIntake,
 } from './academy';
 import { hasFacility, migrateLegacyDevelopment } from './progression';
 import { MAX_MATCH_SUBSTITUTIONS } from './constants';
@@ -11,8 +11,12 @@ import { createPlayerContract } from './contracts';
 import { playerValue } from './players';
 import { rebuildTransferMarket } from './transferMarket';
 import { BADGE_BACKGROUNDS, BADGE_SHAPES, COLLARS, PATTERNS, SYMBOLS, randomIdentity } from './clubIdentity';
-import { AI_CLUB_LOCATIONS, badgeEstText } from './clubCreation';
+import { AI_CLUB_LOCATIONS, badgeEstText, NATIONAL_LEAGUE_CLUBS } from './clubCreation';
 import { seededRandom } from './random';
+import { assignClubIdentity, generateClub } from './world';
+import { applyTableResult, countMatch, createSchedule, createTable, emptyMatchTotals } from './league';
+import { simulateMatch } from './sim';
+import { recordPlayerSeasonStats } from './playerStats';
 
 export const SAVE_KEY='grassroots-fc-expo-v2';
 export const BACKUP_KEY=`${SAVE_KEY}-backup`;
@@ -143,6 +147,7 @@ const currentClubV6=currentClub.extend({
   groundStyle:z.enum(['Traditional','Industrial','Modern','Coastal','Parkland']).optional(),
   rivalId:z.string().nullable().optional(),rivalDistanceMiles:nonnegative.optional(),derbyName:z.string().optional(),
 });
+const currentClubV7=currentClubV6.extend({division:z.number().int().min(0).max(3)});
 const summaryBase=totals.extend({
   season:nonnegative,division:nonnegative,position:z.number(),cash:z.number(),averageAge:z.number(),
   retired:nonnegative,outcome:z.string(),clubOverall:z.number().min(1).max(99).optional(),
@@ -223,13 +228,69 @@ const worldV5Schema=worldV4Schema.extend({
     source:z.enum(['player','ai']),
   }).array().default([]),
 });
-const worldSchema=worldV5Schema.extend({
+const worldV6Schema=worldV5Schema.extend({
   version:z.literal(6),
   clubs:currentClubV6.array().length(24),
   derbyHistory:z.object({
     season:z.number().int().positive(),round:z.number().int().min(1).max(14),
     homeId:z.string(),awayId:z.string(),homeGoals:nonnegative,awayGoals:nonnegative,
   }).array().default([]),
+});
+const seasonReviewTableRow=z.object({
+  clubId:z.string(),name:z.string(),division:z.number().int().min(0).max(3),
+  p:nonnegative,w:nonnegative,d:nonnegative,l:nonnegative,gf:nonnegative,ga:nonnegative,pts:nonnegative,
+  movement:z.enum(['promoted','relegated','none']),
+});
+const seasonAward=z.object({
+  playerId:nonnegative,playerName:z.string(),clubName:z.string(),age:nonnegative,overall:z.number().min(1).max(99),
+  appearances:nonnegative,goals:nonnegative,averageRating:z.number().min(0).max(10),
+});
+const seasonReview=z.object({
+  season:nonnegative,division:z.number().int().min(0).max(3),newDivision:z.number().int().min(0).max(3),
+  position:z.number().int().min(1).max(8),
+  finalTables:z.object({division:z.number().int().min(0).max(3),rows:seasonReviewTableRow.array().max(8)}).array().max(4),
+  champions:z.object({division:z.number().int().min(0).max(3),clubId:z.string(),clubName:z.string()}).array().max(4),
+  nationalLeaguePromotions:z.object({clubId:z.string(),clubName:z.string()}).array().max(2),
+  objectiveReview,
+  boardQuote:z.string(),nextObjectiveTitle:z.string(),
+  ledger:z.object({season:nonnegative,round:nonnegative,description:z.string(),amount:z.number()}).array(),
+  startingCash:z.number(),cashChange:z.number(),endingCash:z.number(),
+  awards:z.object({
+    playerOfSeason:seasonAward.nullable(),topScorer:seasonAward.nullable(),youngPlayer:seasonAward.nullable(),
+  }),
+  development:z.object({playerId:nonnegative,playerName:z.string(),before:z.number().min(1).max(99),after:z.number().min(1).max(99)})
+    .array().max(6),
+  retirements:z.string().array(),
+  expiringContracts:z.object({
+    playerId:nonnegative,playerName:z.string(),weeklyWage:nonnegative,status:z.enum(['pending','renewed','leaving']),
+  }).array(),
+  academyCandidates:nonnegative,academySpaces:nonnegative,incomingBids:nonnegative,transferWindowLabel:z.string(),
+  migrated:z.boolean().optional(),
+});
+const aiSnapshotV7=aiSnapshot.extend({division:z.number().int().min(0).max(3)});
+const summaryV7=summaryBase.extend({
+  division:z.number().int().min(0).max(3),
+  totalIncome:nonnegative,totalWages:nonnegative,topAiClubs:aiSnapshotV7.array().max(3),
+  aiClubs:aiSnapshotV7.array(),
+  divisionStats:z.object({division:z.number().int().min(0).max(3),games:nonnegative,goals:nonnegative}).array(),
+  prizeMoney:nonnegative,promotionBonus:nonnegative,debtWarning:z.boolean(),
+  forcedSale:z.string().nullable(),forcedSaleAmount:nonnegative,
+  objectiveReview:objectiveReview.optional(),
+});
+const worldSchema=worldV6Schema.extend({
+  version:z.literal(7),
+  round:z.number().int().min(0).max(14),
+  division:z.number().int().min(0).max(3),
+  clubs:currentClubV7.array().length(32),
+  leagues:z.object({
+    division:z.number().int().min(0).max(3),table:legacySchema.shape.table,
+    schedule:legacySchema.shape.schedule,totals:matchTotals,
+  }).array().length(4),
+  aiQualityTargets:z.array(z.number().min(1).max(99)).length(4).optional(),
+  summaries:summaryV7.array(),
+  seasonStartingCash:z.number().default(80000),
+  lastSeasonReview:seasonReview.nullable().default(null),
+  seasonReviewPending:z.boolean().default(false),
 });
 function upgradePlayer(playerData:LegacyPlayer,season:number,division:number):Player {
   return {
@@ -241,10 +302,10 @@ function upgradePlayer(playerData:LegacyPlayer,season:number,division:number):Pl
 function upgradeV4Save(data:any):any {
   const season=data.season as number;
   data.clubs=data.clubs.map((club:any)=>({
-    ...club,squad:club.squad.map((player:LegacyPlayer)=>upgradePlayer(player,season,club.division)),
+    ...club,squad:club.squad.map((player:LegacyPlayer)=>upgradePlayer(player,season,club.division+1)),
   }));
   data.market=data.market.map((item:any)=>({
-    ...item,player:upgradePlayer(item.player,season,data.division),
+    ...item,player:upgradePlayer(item.player,season,data.division+1),
   }));
   data.listings=data.listings.map((listing:any)=>{
     const listed=data.clubs.find((club:any)=>club.id===data.ownClubId)?.squad.find(
@@ -253,9 +314,9 @@ function upgradeV4Save(data:any):any {
     return {...listing,askingPrice:listing.askingPrice??(listed?playerValue(listed):0)};
   });
   data.academy??=createAcademyState();
-  data.academy.players=data.academy.players.map((player:LegacyPlayer)=>upgradePlayer(player,season,data.division));
-  data.academy.candidates=data.academy.candidates.map((player:LegacyPlayer)=>upgradePlayer(player,season,data.division));
-  data.freeAgents=(data.freeAgents??[]).map((player:LegacyPlayer)=>upgradePlayer(player,season,data.division));
+  data.academy.players=data.academy.players.map((player:LegacyPlayer)=>upgradePlayer(player,season,data.division+1));
+  data.academy.candidates=data.academy.candidates.map((player:LegacyPlayer)=>upgradePlayer(player,season,data.division+1));
+  data.freeAgents=(data.freeAgents??[]).map((player:LegacyPlayer)=>upgradePlayer(player,season,data.division+1));
   data.shortlist??=[];
   data.version=5;
   return data;
@@ -287,8 +348,112 @@ function upgradeV5World(data:any):any {
   });
   return {...parsed.data,version:6,clubs,derbyHistory:[]};
 }
+function upgradeV6World(data:any):any {
+  const parsed=worldV6Schema.safeParse(data);
+  if(!parsed.success)throw new Error('This save is damaged or belongs to an unsupported version. It has not been overwritten.');
+  const old=parsed.data;
+  const upgraded:any={...old,version:7,clubs:[],leagues:[],seasonReviewPending:false,lastSeasonReview:null};
+  const oldTargets=old.aiQualityTargets??[62,69,76];
+  upgraded.aiQualityTargets=[55,...oldTargets];
+  const rng=seededRandom((old.rng^0x51ed270b)>>>0||1);
+  upgraded.clubs=old.clubs.map(club=>({...club,division:club.division+1}));
+  upgraded.division=old.division+1;
+  for(let index=0;index<NATIONAL_LEAGUE_CLUBS.length;index++) {
+    const club=generateClub(upgraded,rng,index+24,0);
+    club.id=NATIONAL_LEAGUE_CLUBS[index]!.id;
+    for(const player of club.squad) {
+      const originalLength=Math.max(1,player.contract.endSeason);
+      player.contract.endSeason=old.season+originalLength-1;
+      player.contract.attemptsSeason=old.season;
+    }
+    assignClubIdentity(club,old.rng,AI_CLUB_LOCATIONS[index+23]!,index+24);
+    upgraded.clubs.push(club);
+  }
+  upgraded.leagues=old.leagues.map(league=>({...league,division:league.division+1}));
+  const nationalLeague={
+    division:0,table:createTable(upgraded.clubs.filter((club:any)=>club.division===0).map((club:any)=>club.id)),
+    schedule:createSchedule(upgraded.clubs.filter((club:any)=>club.division===0).map((club:any)=>club.id)),
+    totals:emptyMatchTotals(),
+  };
+  const completedNationalResults:any[]=[];
+  for(let round=0;round<old.round;round++) {
+    for(const fixture of nationalLeague.schedule[round]!) {
+      const home=upgraded.clubs.find((club:any)=>club.id===fixture.homeId)!;
+      const away=upgraded.clubs.find((club:any)=>club.id===fixture.awayId)!;
+      const result=simulateMatch(home,away,rng);
+      applyTableResult(nationalLeague.table,result);
+      countMatch(nationalLeague.totals,result);
+      countMatch(upgraded.totals,result);
+      recordPlayerSeasonStats(upgraded,home,result);
+      recordPlayerSeasonStats(upgraded,away,result);
+      if(round===old.round-1)completedNationalResults.push(result);
+    }
+  }
+  if(old.pendingRound) {
+    const currentNationalResults=[];
+    for(const fixture of nationalLeague.schedule[old.round]!) {
+      const home=upgraded.clubs.find((club:any)=>club.id===fixture.homeId)!;
+      const away=upgraded.clubs.find((club:any)=>club.id===fixture.awayId)!;
+      const result=simulateMatch(home,away,rng);
+      recordPlayerSeasonStats(upgraded,home,result);
+      recordPlayerSeasonStats(upgraded,away,result);
+      currentNationalResults.push(result);
+    }
+    upgraded.pendingRound={...old.pendingRound,before:[...currentNationalResults,...old.pendingRound.before]};
+  }
+  upgraded.leagues=[nationalLeague,...upgraded.leagues].sort((a:any,b:any)=>a.division-b.division);
+  if(old.round>0)upgraded.lastRound=[...completedNationalResults,...old.lastRound];
+  const nationalPlayers=upgraded.clubs.filter((club:any)=>club.division===0).flatMap((club:any)=>club.squad);
+  upgraded.aiQualityTargets=[
+    nationalPlayers.reduce((sum:number,player:any)=>sum+player.overall,0)/Math.max(1,nationalPlayers.length),
+    ...oldTargets,
+  ];
+  upgraded.summaries=old.summaries.map(summary=>({
+    ...summary,division:summary.division+1,
+    topAiClubs:summary.topAiClubs.map(club=>({...club,division:club.division+1})),
+    aiClubs:summary.aiClubs.map(club=>({...club,division:club.division+1})),
+    divisionStats:summary.divisionStats.map(item=>({...item,division:item.division+1})),
+  }));
+  const currentLedger=old.ledger.filter(entry=>entry.season===old.season);
+  upgraded.seasonStartingCash=old.cash-currentLedger.reduce((sum,entry)=>sum+entry.amount,0);
+  const lastSummary=upgraded.summaries.at(-1);
+  if(lastSummary) {
+    const objectiveReview=lastSummary.objectiveReview??{
+      main:{id:'legacy-main',kind:'position',title:'Previous season objective',target:1,progress:0,completed:false},
+      side:{id:'legacy-side',kind:'clean_sheets',title:'Previous season objective',target:1,progress:0,completed:false},
+      mainCashReward:0,mainFanChange:0,sideCashReward:0,sideFanChange:0,
+    };
+    const currentDivision=upgraded.clubs.find((club:any)=>club.id===upgraded.ownClubId)?.division??upgraded.division;
+    const lastReview:SeasonReview={
+      season:lastSummary.season,division:lastSummary.division,newDivision:currentDivision,position:lastSummary.position,
+      finalTables:[],champions:[],nationalLeaguePromotions:[],objectiveReview,
+      boardQuote:'The full season review will be available after the next completed season.',
+      nextObjectiveTitle:'',ledger:upgraded.ledger.filter((entry:any)=>entry.season===lastSummary.season),
+      startingCash:lastSummary.cash,cashChange:0,endingCash:lastSummary.cash,
+      awards:{playerOfSeason:null,topScorer:null,youngPlayer:null},development:[],retirements:[],
+      expiringContracts:[],academyCandidates:0,academySpaces:0,incomingBids:0,
+      transferWindowLabel:'Previous season summary',migrated:true,
+    };
+    upgraded.lastSeasonReview=lastReview;
+  }
+  return upgraded;
+}
 export function parseSave(raw:string):GameState {
   let data=JSON.parse(raw);
+  if(data?.version<7&&Array.isArray(data?.clubs)&&Array.isArray(data?.academy?.offers)) {
+    const own=data.clubs.find((club:any)=>club.id===data.ownClubId);
+    if(own)for(const set of data.academy.offers) {
+      if(!Array.isArray(set.offers))continue;
+      const offered=new Set(set.offers.map((offer:any)=>offer.clubId));
+      const eligible=data.clubs.filter((club:any)=>club.id!==own.id&&club.division<=own.division);
+      while(set.offers.length<3) {
+        const destination=eligible.find((club:any)=>!offered.has(club.id));
+        if(!destination)break;
+        set.offers.push({clubId:destination.id,playingTime:'Low'});
+        offered.add(destination.id);
+      }
+    }
+  }
   if(data.version===5||data.version===6) {
     data.transferBids??=[];data.incomingBids??=[];data.preContracts??=[];
     const canonical=new Set<number>([
@@ -341,6 +506,7 @@ export function parseSave(raw:string):GameState {
     data=upgradeV4Save(versionFour.data);
   }
   if(data.version===5)data=upgradeV5World(data);
+  if(data.version===6)data=upgradeV6World(data);
   const parsed=worldSchema.safeParse(data);
   if(!parsed.success) {
     const fields=parsed.error.issues.slice(0,6).map(issue=>issue.path.join('.')||'root').join(', ');
@@ -362,8 +528,6 @@ export function parseSave(raw:string):GameState {
   const derbyHistoryValid=game.derbyHistory.every(result=>result.season<=game.season&&
     ((result.homeId===game.ownClubId&&result.awayId===ownClub.rivalId)
       ||(result.awayId===game.ownClubId&&result.homeId===ownClub.rivalId)));
-  const nonLeagueIds=new Set<string>(NON_LEAGUE_CLUBS.map(club=>club.id));
-  const loanDestinationIds=new Set([...clubIds,...nonLeagueIds]);
   const playerIds=game.clubs.flatMap(c=>c.squad.map(p=>p.id));
   const academyIds=[...game.academy.candidates,...game.academy.players].map(player=>player.id);
   const allIds=[...playerIds,...academyIds,...game.freeAgents.map(player=>player.id)];
@@ -378,7 +542,9 @@ export function parseSave(raw:string):GameState {
     game.facilities.every(id=>['trainingPitch','medical','academy','scouting','megastore','clubOffices','indoorTraining'].includes(id));
   const shortlistValid=new Set(game.shortlist).size===game.shortlist.length&&
     game.shortlist.every(id=>game.market.some(item=>item.player.id===id));
-  const squadSizesValid=game.clubs.every(club=>club.squad.length>=16&&club.squad.length<=22);
+  const squadSizesValid=game.clubs.every(club=>
+    club.squad.length>=(game.seasonReviewPending?1:16)&&club.squad.length<=22,
+  );
   const transferDealIds=[...game.transferBids.map(item=>item.id),...game.incomingBids.map(item=>item.id)];
   const transferDealsValid=new Set(transferDealIds).size===transferDealIds.length&&
     transferDealIds.every(id=>id<game.nextId)&&
@@ -395,7 +561,8 @@ export function parseSave(raw:string):GameState {
   const loanedIds=new Set(game.academy.loans.map(loan=>loan.playerId));
   const academyReferencesValid=game.academy.players.length<=academyCapacity(game.academy.level)&&
     game.academy.signedThisIntake<=academySigningSlots(game.academy.level)&&
-    (!game.academy.candidates.length||game.academy.intakeSeason===game.season)&&
+    (!game.academy.candidates.length||
+      game.academy.intakeSeason===game.season+(game.seasonReviewPending?1:0))&&
     managedPlayers.every(player=>Boolean(player.onLoan)===loanedIds.has(player.id))&&
     game.academy.candidates.every(player=>player.potential>=player.potentialRange.min&&player.potential<=player.potentialRange.max)&&
     game.academy.players.every(player=>player.potential>=player.potentialRange.min&&player.potential<=player.potentialRange.max)&&
@@ -404,19 +571,13 @@ export function parseSave(raw:string):GameState {
       const player=loan.source==='academy'
         ?game.academy!.players.find(item=>item.id===loan.playerId)
         :game.clubs.find(club=>club.id===game.ownClubId)?.squad.find(item=>item.id===loan.playerId);
-      return Boolean(player?.onLoan)&&loanDestinationIds.has(loan.clubId)&&
-        (nonLeagueIds.has(loan.clubId)
-          ?loan.source==='academy'&&loan.playingTime==='Regular'
-          :loan.playingTime!=='Regular');
+      return Boolean(player?.onLoan)&&clubIds.has(loan.clubId);
     })&&game.academy.offers.every(set=>{
       const player=set.source==='academy'
         ?game.academy!.players.find(item=>item.id===set.playerId)
         :game.clubs.find(club=>club.id===game.ownClubId)?.squad.find(item=>item.id===set.playerId);
       return Boolean(player)&&new Set(set.offers.map(offer=>offer.clubId)).size===3&&set.offers.every(offer=>
-        loanDestinationIds.has(offer.clubId)&&(
-          nonLeagueIds.has(offer.clubId)
-            ?set.source==='academy'&&offer.playingTime==='Regular'
-            :offer.playingTime!=='Regular'));
+        clubIds.has(offer.clubId));
     });
   let pendingIsValid=true;
   if(game.pendingRound) {
@@ -445,7 +606,7 @@ export function parseSave(raw:string):GameState {
       pending.match.events.every(event=>event.minute>=1&&event.minute<=45&&
         (event.clubId===pending.match.homeId||event.clubId===pending.match.awayId));
   }
-  const leaguesValid=new Set(game.leagues.map(l=>l.division)).size===3&&game.leagues.every(l=>{
+  const leaguesValid=new Set(game.leagues.map(l=>l.division)).size===4&&game.leagues.every(l=>{
     const members=game.clubs.filter(c=>c.division===l.division).map(c=>c.id),ids=new Set(members);
     const fixtures=l.schedule.flat();
     return ids.size===8&&new Set(l.table.map(t=>t.clubId)).size===8&&
@@ -456,10 +617,13 @@ export function parseSave(raw:string):GameState {
         members.filter(other=>other!==id).every(other=>fixtures.filter(f=>f.homeId===id&&f.awayId===other).length===1))&&
       l.totals.games===game.round*4;
   });
-  if(clubIds.size!==24||!clubIds.has(game.ownClubId)||new Set(allIds).size!==allIds.length||
+  if(clubIds.size!==32||!clubIds.has(game.ownClubId)||new Set(allIds).size!==allIds.length||
      allIds.some(id=>id>=game.nextId)||!squadSizesValid||!transferDealsValid||
       !leaguesValid||!facilitiesValid||!rangesValid||!wonderkidFlagsValid||
       !identityFieldsValid||!rivalryValid||!derbyHistoryValid||
+    game.seasonReviewPending!==Boolean(game.lastSeasonReview&&game.lastSeasonReview.season===game.season)||
+    (game.round===14)!==game.seasonReviewPending||
+    (game.pendingRound!==undefined&&game.round>=14)||
     game.clubs.find(c=>c.id===game.ownClubId)?.division!==game.division||
     game.totals.games!==game.leagues.reduce((s,l)=>s+l.totals.games,0)||
      game.totals.totalIncome-game.totals.totalWages!==game.totals.operatingNet||

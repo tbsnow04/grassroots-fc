@@ -53,10 +53,10 @@ test('injured and suspended players never appear, including as substitutes',()=>
   assert.ok(!r.events.some(e=>e.playerId===banned.id||e.playerId===injured.id));
 });
 
-test('one round plays twelve fixtures with real squads and processes availability',()=>{
+test('one round plays sixteen fixtures with real squads and processes availability',()=>{
   const game=createGame();ownClub(game).squad[0]!.ban=1;ownClub(game).squad[1]!.injury=2;
   playRound(game);
-  assert.equal(game.lastRound.length,12);assert.equal(game.totals.games,12);
+  assert.equal(game.lastRound.length,16);assert.equal(game.totals.games,16);
   assert.ok(game.leagues.every(l=>l.table.every(t=>t.p===1)));
   assert.equal(ownClub(game).squad[0]!.ban,0);
   assert.equal(ownClub(game).squad[1]!.injury,1);
@@ -108,8 +108,8 @@ test('half-time saves and reloads one pending match, then applies choices once',
 
   assert.equal(restored.pendingRound,undefined);
   assert.equal(restored.round,1);
-  assert.equal(restored.totals.games,12);
-  assert.equal(restored.lastRound.length,12);
+  assert.equal(restored.totals.games,16);
+  assert.equal(restored.lastRound.length,16);
   assert.ok(restored.leagues.every(league=>league.totals.games===4&&league.table.every(row=>row.p===1)));
   assert.equal(club.formation,preMatch.formation);
   assert.equal(club.style,preMatch.style);
@@ -125,7 +125,7 @@ test('half-time saves and reloads one pending match, then applies choices once',
   assert.deepEqual(restored.lastMatch!.events.slice(0,partial.events.length),partial.events);
   assert.notEqual(restored.rng,halftimeRng);
   assert.throws(()=>finishHalfTimeRound(restored),/no match waiting/i);
-  assert.equal(parseSave(JSON.stringify(restored)).totals.games,12);
+  assert.equal(parseSave(JSON.stringify(restored)).totals.games,16);
 });
 
 test('half-time Continue completes the second half without making tactical changes',()=>{
@@ -465,7 +465,7 @@ test('1× playback examples cover 0–0, 2–1 and high-scoring matches',()=>{
 });
 
 test('post-match injury reports are retained in the saved match result',()=>{
-  const game=createGame(1);game.rng=1;playRound(game);
+  const game=createGame(20);game.rng=20;playRound(game);
   const injuries=game.lastMatch!.events.filter(event=>event.type==='injury');
   assert.ok(injuries.length>0);
   const duringMatch=injuries.filter(event=>event.minute<90);

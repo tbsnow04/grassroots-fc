@@ -15,6 +15,7 @@ const colors={
     accent:'#e6eee5',accentForeground:'#24583c',destructive:'#a02f2f',destructiveForeground:'#ffffff',
     border:'#d7ddd4',input:'#d7ddd4',placeholder:'#c6cac5',warning:'#a02f2f',warningForeground:'#ffffff',
     yellow:'#c59600',
+     promoted:'#e5efe1',relegated:'#f8e5e3',
     pitch:'#2f6c46',pitchStripeA:'#34734b',pitchStripeB:'#2f6c46',
     pitchBorder:'#d8e8d9',pitchLine:'rgba(255,255,255,.38)',pitchGoal:'rgba(255,255,255,.52)',
     pitchMarker:'#ffffff',pitchEmpty:'rgba(247,248,245,.12)',pitchSelected:'#fff2bc',
