@@ -181,7 +181,7 @@ pnpm --filter @workspace/grassroots-fc test:e2e
 pnpm --filter @workspace/grassroots-fc exec expo export --platform ios --platform android --output-dir ../../generated-artifacts/native-check
 ```
 
-Typecheck, all 165 unit tests, and all 10 Playwright tests passed. The simulation diagnostics do not mutate the live career; their seeded JSON snapshot is saved under ignored `generated-artifacts/verification/engine-checks.json`.
+Latest run: typecheck passed, all **171 unit tests** passed, and all **11 Playwright tests** passed. The simulation diagnostics do not mutate the live career; their seeded JSON snapshot is saved under ignored `generated-artifacts/verification/engine-checks.json`.
 
 ## Previous ten-season baseline (superseded above)
 
