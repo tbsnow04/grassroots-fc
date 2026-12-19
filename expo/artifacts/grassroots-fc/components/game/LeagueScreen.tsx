@@ -1,0 +1,185 @@
+import React, { useState } from 'react';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { useGame } from '@/context/GameContext';
+import { DIVISIONS, divisionState, sortedTable } from '@/game/league';
+import { averageAge } from '@/game/players';
+import { ClubBadge } from './ClubBadge';
+import { AppText as Text } from './AppText';
+import { clubTheme } from './clubTheme';
+import { duplicateSurnamePlayerIds, formatPlayerName } from './playerBadges';
+
+const serif='Fraunces_600SemiBold',sans='Inter_400Regular',medium='Inter_600SemiBold',bold='Inter_700Bold';
+export function LeagueScreen() {
+  const {game}=useGame();
+  const [selectedDivision,setSelectedDivision]=useState<number|null>(null);
+  const [selectedClub,setSelectedClub]=useState<string|null>(null);
+  if(!game)return null;
+  const division=selectedDivision??game.division,theme=clubTheme(game.clubs.find(club=>club.id===game.ownClubId));
+  const state=divisionState(game,division),rows=sortedTable(state.table);
+  const selected=game.clubs.find(club=>club.id===selectedClub);
+  const selectedDuplicateIds=selected?duplicateSurnamePlayerIds(selected.squad):new Set<number>();
+  return <View testID="league-screen" style={styles.root}>
+    <View style={[styles.leagueHeader,{backgroundColor:theme.primary}]}>
+      <Text style={[styles.season,{color:theme.accent}]}>SEASON {game.season} · AFTER {game.round} OF 14</Text>
+      <Text testID="league-division-title" style={[styles.divisionTitle,{color:theme.onPrimary}]}>{DIVISIONS[division]!.name}</Text>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
+        {[...DIVISIONS].map(item=>{
+          const actualIndex=DIVISIONS.indexOf(item);
+          const label=actualIndex===3?'Premier':actualIndex===2?'Div One':actualIndex===1?'Div Two':'National';
+          const active=division===actualIndex;
+          return <Pressable key={item.name} testID={`league-division-${actualIndex}`}
+            accessibilityRole="button" accessibilityState={{selected:active}}
+            onPress={()=>{setSelectedDivision(actualIndex);setSelectedClub(null);}}
+            style={({pressed})=>[styles.chip,active?{backgroundColor:theme.accent}:{backgroundColor:'rgba(255,255,255,.12)'},{opacity:pressed?.75:1}]}>
+            <Text style={[styles.chipText,{color:active?theme.onAccent:theme.onPrimary}]}>{label}</Text>
+          </Pressable>;
+        })}
+      </ScrollView>
+    </View>
+    <View style={[styles.tableCard,{borderColor:theme.border}]}>
+      <View style={styles.tableHead}>
+        <Text style={[styles.headerText,styles.positionCol,{color:theme.muted}]}>#</Text>
+        <Text style={[styles.headerText,styles.clubCol,{color:theme.muted}]}>Club</Text>
+        <Text style={[styles.headerText,styles.numCol,{color:theme.muted}]}>P</Text>
+        <Text style={[styles.headerText,styles.gdCol,{color:theme.muted}]}>GD</Text>
+        <Text style={[styles.headerText,styles.pointsCol,{color:theme.muted}]}>Pts</Text>
+      </View>
+      {rows.map((row,index)=>{
+        const club=game.clubs.find(team=>team.id===row.clubId)!;
+        const mine=club.id===game.ownClubId;
+        const promoted=index<2&&division<DIVISIONS.length-1;
+        const relegated=index>=rows.length-2&&division>0;
+        const goalDifference=row.gf-row.ga;
+        return <Pressable key={row.clubId} testID={`league-club-row-${row.clubId}`}
+          accessibilityRole="button" accessibilityLabel={`Open ${club.name} squad. Position ${index+1}, ${row.p} played, ${row.w} wins, ${row.d} draws, ${row.l} losses, ${row.pts} points`}
+          accessibilityState={{selected:selectedClub===club.id}}
+          onPress={()=>setSelectedClub(selectedClub===club.id?null:club.id)}
+          style={({pressed})=>[
+            styles.row,
+            !mine&&index<rows.length-1&&{borderBottomColor:theme.border,borderBottomWidth:StyleSheet.hairlineWidth},
+            mine&&{backgroundColor:theme.primary},
+            {opacity:pressed?.82:1},
+          ]}>
+          <View style={[styles.zone,{backgroundColor:mine?'transparent':promoted?'#278454':relegated?'#c44739':'transparent'}]}/>
+          <Text style={[styles.positionCol,styles.positionText,{color:mine?theme.onPrimary:theme.text}]}>{index+1}</Text>
+          <View style={styles.clubCol}>
+            <ClubBadge club={club} size={26}/>
+            <View style={styles.nameAndRecord}>
+              <View style={styles.clubNameLine}>
+                <Text numberOfLines={1} style={[styles.clubName,{color:mine?theme.onPrimary:theme.text,fontFamily:mine?bold:medium}]}>{club.name}</Text>
+                {(promoted||relegated)&&<Text style={[styles.zoneTag,{backgroundColor:promoted?'#278454':'#c44739'}]}>{promoted?'↑':'↓'}</Text>}
+              </View>
+              <View style={styles.recordDots} accessibilityElementsHidden>
+                <Record label="W" value={row.w} color={mine?'#5bb881':'#278454'} muted={mine}/>
+                <Record label="D" value={row.d} color={mine?'#aab4c6':'#9aa3b0'} muted={mine}/>
+                <Record label="L" value={row.l} color={mine?'#e2796c':'#c44739'} muted={mine}/>
+              </View>
+            </View>
+          </View>
+          <Text style={[styles.numCol,styles.number,{color:mine?theme.onPrimary:theme.text}]}>{row.p}</Text>
+          <Text style={[styles.gdCol,styles.number,{color:mine?theme.onPrimary:theme.text}]}>{goalDifference>0?'+':''}{goalDifference}</Text>
+          <Text style={[styles.pointsCol,styles.points,{color:mine?theme.accent:theme.text}]}>{row.pts}</Text>
+        </Pressable>;
+      })}
+    </View>
+    <View style={styles.legend}>
+      {division<DIVISIONS.length-1&&<Legend color="#278454" label="Promotion"/>}
+      {division>0&&<Legend color="#c44739" label="Relegation"/>}
+      <Text style={[styles.wdlLegend,{color:theme.muted}]}>W / D / L = standings totals</Text>
+    </View>
+    {selected&&<View testID={`league-selected-${selected.id}`} style={[styles.selectedCard,{borderColor:theme.border}]}>
+      <View style={styles.selectedTitle}>
+        <ClubBadge club={selected} size={28}/>
+        <Text style={[styles.selectedName,{color:theme.text}]}>{selected.name}</Text>
+      </View>
+      <Text style={[styles.selectedDetail,{color:theme.muted}]}>{selected.squad.length} players · average age {averageAge(selected.squad).toFixed(1)}</Text>
+      {selected.squad.map(player=><Text key={player.id} style={[styles.playerDetail,{color:theme.text}]}>
+        {formatPlayerName(player,selectedDuplicateIds)} · {player.subPosition} · {player.age} · {player.overall} OVR{player.injury?' · Injured':''}{player.ban?' · Banned':''}
+      </Text>)}
+    </View>}
+    <View style={[styles.secondaryCard,{borderColor:theme.border}]}>
+      <Text style={[styles.secondaryTitle,{color:theme.text}]}>Next round</Text>
+      {game.round<14?state.schedule[game.round]!.map(fixture=>{
+        const home=game.clubs.find(team=>team.id===fixture.homeId)!;
+        const away=game.clubs.find(team=>team.id===fixture.awayId)!;
+        return <View key={`${fixture.homeId}-${fixture.awayId}`} style={styles.fixtureRow}>
+          <ClubBadge club={home} size={20}/>
+          <Text numberOfLines={1} style={[styles.fixtureClub,{color:theme.text}]}>{home.name}</Text>
+          <Text style={[styles.vs,{color:theme.muted}]}>vs</Text>
+          <ClubBadge club={away} size={20}/>
+          <Text numberOfLines={1} style={[styles.fixtureClub,{color:theme.text}]}>{away.name}</Text>
+        </View>;
+      }):<Text style={[styles.selectedDetail,{color:theme.muted}]}>The season is complete. Review the final table before starting the next season.</Text>}
+      {!!game.lastRound.length&&<>
+        <Text style={[styles.secondaryTitle,{color:theme.text,marginTop:8}]}>Latest results</Text>
+        {game.lastRound.map(result=>{
+          const home=game.clubs.find(team=>team.id===result.homeId)!;
+          const away=game.clubs.find(team=>team.id===result.awayId)!;
+          return <View key={`${result.homeId}-${result.awayId}`} style={styles.fixtureRow}>
+            <ClubBadge club={home} size={20}/>
+            <Text numberOfLines={1} style={[styles.fixtureClub,{color:theme.text}]}>{home.name}</Text>
+            <Text style={[styles.resultScore,{color:theme.primary}]}>{result.homeGoals}–{result.awayGoals}</Text>
+            <ClubBadge club={away} size={20}/>
+            <Text numberOfLines={1} style={[styles.fixtureClub,{color:theme.text}]}>{away.name}</Text>
+          </View>;
+        })}
+      </>}
+    </View>
+  </View>;
+}
+function Record({label,value,color,muted}:{label:string;value:number;color:string;muted:boolean}) {
+  return <View style={styles.recordItem}><View style={[styles.recordDot,{backgroundColor:color}]}/>
+    <Text style={[styles.recordValue,{color:muted?'#ffffff':'#4b5565'}]}>{label}{value}</Text>
+  </View>;
+}
+function Legend({color,label}:{color:string;label:string}) {
+  return <View style={styles.legendItem}><View style={[styles.legendSwatch,{backgroundColor:color}]}/>
+    <Text style={styles.legendText}>{label}</Text></View>;
+}
+const styles=StyleSheet.create({
+  root:{gap:10,paddingBottom:12},
+  leagueHeader:{marginHorizontal:-8,marginTop:-8,paddingHorizontal:18,paddingTop:18,paddingBottom:16,borderBottomLeftRadius:26,borderBottomRightRadius:26},
+  season:{fontFamily:bold,fontSize:11,letterSpacing:.8},
+  divisionTitle:{fontFamily:serif,fontSize:34,lineHeight:40,marginTop:2},
+  chips:{flexDirection:'row',gap:7,paddingTop:11},
+  chip:{height:36,paddingHorizontal:15,borderRadius:20,alignItems:'center',justifyContent:'center'},
+  chipText:{fontFamily:medium,fontSize:13},
+  tableCard:{marginHorizontal:4,backgroundColor:'#ffffff',borderWidth:1,borderRadius:18,overflow:'hidden',
+    shadowColor:'#26324a',shadowOpacity:.07,shadowRadius:10,shadowOffset:{width:0,height:3},elevation:2},
+  tableHead:{height:35,flexDirection:'row',alignItems:'center',paddingRight:10},
+  headerText:{fontFamily:medium,fontSize:11,textAlign:'center'},
+  positionCol:{width:37,flexShrink:0,textAlign:'center'},
+  clubCol:{flex:1,minWidth:0,flexDirection:'row',alignItems:'center',gap:8},
+  numCol:{width:32,flexShrink:0,textAlign:'center'},
+  gdCol:{width:43,flexShrink:0,textAlign:'center'},
+  pointsCol:{width:37,flexShrink:0,textAlign:'right'},
+  row:{minHeight:50,flexDirection:'row',alignItems:'center',paddingRight:10},
+  zone:{width:3,alignSelf:'stretch',borderTopRightRadius:3,borderBottomRightRadius:3,marginRight:2},
+  positionText:{fontFamily:medium,fontSize:13},
+  nameAndRecord:{flex:1,minWidth:0,gap:3},
+  clubNameLine:{flexDirection:'row',alignItems:'center',gap:5,minWidth:0},
+  clubName:{fontSize:14,flexShrink:1},
+  zoneTag:{overflow:'hidden',color:'#ffffff',fontFamily:bold,fontSize:9,borderRadius:5,paddingHorizontal:4,paddingVertical:1},
+  recordDots:{flexDirection:'row',alignItems:'center',gap:6},
+  recordItem:{flexDirection:'row',alignItems:'center',gap:3},
+  recordDot:{width:8,height:8,borderRadius:5},
+  recordValue:{fontFamily:bold,fontSize:9,fontVariant:['tabular-nums']},
+  number:{fontFamily:bold,fontSize:13,fontVariant:['tabular-nums']},
+  points:{fontFamily:bold,fontSize:17,fontVariant:['tabular-nums']},
+  legend:{minHeight:24,flexDirection:'row',alignItems:'center',gap:14,paddingHorizontal:10},
+  legendItem:{flexDirection:'row',alignItems:'center',gap:5},
+  legendSwatch:{width:10,height:10,borderRadius:2},
+  legendText:{fontFamily:sans,fontSize:12,color:'#4b5565'},
+  wdlLegend:{fontFamily:sans,fontSize:10,marginLeft:'auto'},
+  selectedCard:{marginHorizontal:4,padding:12,borderWidth:1,borderRadius:16,backgroundColor:'#ffffff',gap:6},
+  selectedTitle:{flexDirection:'row',alignItems:'center',gap:9},
+  selectedName:{fontFamily:serif,fontSize:18},
+  selectedDetail:{fontFamily:sans,fontSize:12},
+  playerDetail:{fontFamily:sans,fontSize:11,lineHeight:17,borderTopWidth:StyleSheet.hairlineWidth,borderColor:'#e8e6df',paddingVertical:3},
+  secondaryCard:{marginHorizontal:4,padding:12,borderWidth:1,borderRadius:16,backgroundColor:'#ffffff',gap:4},
+  secondaryTitle:{fontFamily:serif,fontSize:17,marginBottom:3},
+  fixtureRow:{minHeight:29,flexDirection:'row',alignItems:'center',gap:5},
+  fixtureClub:{flex:1,minWidth:0,fontFamily:sans,fontSize:10},
+  vs:{fontFamily:medium,fontSize:9},
+  resultScore:{width:34,textAlign:'center',fontFamily:bold,fontSize:12,fontVariant:['tabular-nums']},
+});

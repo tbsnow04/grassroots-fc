@@ -1,10 +1,11 @@
 import React from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import colors from '@/constants/colors';
 import { FORMATIONS, available } from '@/game/lineup';
 import type { Formation, Player, Position } from '@/game/types';
 import { duplicateSurnamePlayerIds, formatPlayerName, formatPlayerShortName } from './playerBadges';
 import { ratingBubbleColor, shirtNumber } from './lineupUi';
+import { AppText as Text } from './AppText';
 
 const c=colors.light;
 const rowOrder:Position[]=['FWD','MID','DEF','GK'];

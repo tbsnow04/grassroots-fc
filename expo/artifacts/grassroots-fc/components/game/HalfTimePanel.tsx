@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 import colors from '@/constants/colors';
 import { available } from '@/game/lineup';
 import { FORMATIONS as FORMATION_SLOTS } from '@/game/lineup';
@@ -7,6 +7,7 @@ import { ownClub } from '@/game/game';
 import { tacticalFit } from '@/game/tactics';
 import type { Formation, GameState, HalfTimeChoices, MatchEngineState, MatchResult, PlayStyle, PendingRoundState } from '@/game/types';
 import { Button, Note, Panel, s } from './UI';
+import { AppText as Text } from './AppText';
 import { MatchStatistics, MatchTimeline } from './MatchPlaybackTimeline';
 import { duplicateSurnamePlayerIds, formatPlayerName } from './playerBadges';
 import { PitchBoard } from './PitchBoard';

@@ -15,6 +15,9 @@ const clubSource=readFileSync(new URL('../components/game/ClubPanels.tsx',import
 const seasonReviewSource=readFileSync(new URL('../components/game/SeasonReviewScreen.tsx',import.meta.url),'utf8');
 const academySource=readFileSync(new URL('../components/game/AcademyPanel.tsx',import.meta.url),'utf8');
 const playerBadgesSource=readFileSync(new URL('../components/game/playerBadges.ts',import.meta.url),'utf8');
+const homeSource=readFileSync(new URL('../components/game/HomeScreen.tsx',import.meta.url),'utf8');
+const leagueScreenSource=readFileSync(new URL('../components/game/LeagueScreen.tsx',import.meta.url),'utf8');
+const appTextSource=readFileSync(new URL('../components/game/AppText.tsx',import.meta.url),'utf8');
 
 test('lineup opens full-screen with opponent, formation, fit, and auto-pick controls',()=>{
   assert.match(screenSource,/section==='Tactics'/);
@@ -58,13 +61,40 @@ test('yellow and red cards use distinct semantic accents',()=>{
   assert.match(playbackSource,/card:\{borderColor:c\.warning/);
 });
 
-test('the page header, tabs, content, and footer share the vertical screen scroll',()=>{
+test('screen content scrolls independently from the bottom navigation',()=>{
   assert.match(screenSource,/<ScrollView key=\{section\} testID="whole-screen-scroll"/);
   assert.match(screenSource,/styles\.header/);
   assert.match(screenSource,/styles\.navigation/);
   assert.match(screenSource,/styles\.content/);
   assert.match(screenSource,/styles\.footer/);
   assert.match(screenSource,/screenScrollContent:\{flexGrow:1\}/);
+  assert.ok(screenSource.lastIndexOf('<BottomNavigation')>screenSource.lastIndexOf('</ScrollView>'));
+});
+
+test('five primary destinations preserve the existing navigation paths',()=>{
+  assert.match(screenSource,/testID=\{`nav-\$\{item\.name\.toLowerCase\(\)\}`\}/);
+  for(const tab of ['home','squad','match','league','club']) {
+    assert.match(screenSource,new RegExp(`name:'${tab[0]!.toUpperCase()+tab.slice(1)}' as Section`));
+  }
+  assert.match(screenSource,/id="nav-tactics"/);
+  assert.match(screenSource,/testID="nav-settings"/);
+  assert.match(screenSource,/onPress=\{\(\)=>navigateSection\('Debug'\)\}/);
+  assert.match(screenSource,/\['Club','Ground','Finances'\]/);
+  assert.match(screenSource,/\['Squad','Transfers','Academy'\]/);
+});
+
+test('Home and League use live career data and the shared type styles',()=>{
+  assert.match(screenSource,/section==='Home'&&<HomeScreen/);
+  assert.match(screenSource,/section==='League'&&<LeagueScreen/);
+  assert.match(homeSource,/testID="home-screen"/);
+  assert.match(homeSource,/matchdayBudget\(game,/);
+  assert.match(homeSource,/Expected attendance|Expected away following/);
+  assert.match(homeSource,/Standings record:/);
+  assert.match(leagueScreenSource,/testID="league-screen"/);
+  assert.match(leagueScreenSource,/W \/ D \/ L = standings totals/);
+  assert.match(appTextSource,/Inter_700Bold/);
+  assert.match(appTextSource,/tabular-nums/);
+  assert.match(appTextSource,/Fraunces_600SemiBold/);
 });
 
 test('half-time opens with the first-half summary and exactly two decisions',()=>{

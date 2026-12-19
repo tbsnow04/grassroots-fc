@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { KeyboardAvoidingView, Modal, Platform, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { KeyboardAvoidingView, Modal, Platform, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { useGame } from '@/context/GameContext';
 import colors from '@/constants/colors';
 import { ownClub } from '@/game/game';
@@ -16,6 +16,7 @@ import {
 import type { CompactAction, CompactDetail } from './UI';
 import { duplicateSurnamePlayerIds, formatPlayerName, playerBadgeExplanations } from './playerBadges';
 import { ratingBubbleColor } from './lineupUi';
+import { AppText as Text } from './AppText';
 import { PLAYER_ROLES, renewalDemand } from '@/game/contracts';
 import { respondToIncomingBid, submitTransferTerms, transferWindow, transferWindowStatus } from '@/game/transferMarket';
 import type { PlayerRole } from '@/game/types';

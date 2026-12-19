@@ -1,9 +1,10 @@
 import React, { useState } from 'react';
-import { Text, View } from 'react-native';
+import { View } from 'react-native';
 import { runDebug, runMismatch, type DebugReport, type MismatchReport } from '@/game/debug';
 import { DIVISIONS } from '@/game/league';
 import { useGame } from '@/context/GameContext';
 import { Button, Line, money, Note, Panel, s } from './UI';
+import { AppText as Text } from './AppText';
 export function DebugPanel() {
   const [report,setReport]=useState<DebugReport|null>(null),[running,setRunning]=useState(false),[error,setError]=useState<string|null>(null);
   const [mismatch,setMismatch]=useState<MismatchReport|null>(null);

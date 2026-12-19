@@ -1,6 +1,6 @@
 import React, { memo, useCallback, useEffect, useState } from 'react';
 import type { ErrorInfo, ReactNode } from 'react';
-import { Platform, StyleSheet, Text, View, type LayoutChangeEvent } from 'react-native';
+import { Platform, StyleSheet, View, type LayoutChangeEvent } from 'react-native';
 import { SvgXml } from 'react-native-svg';
 import {
   shirtSvg,
@@ -12,6 +12,7 @@ import {
 import { getKitRenderPlan, type KitRenderPlan } from './kitRenderPlan';
 import { shouldUseSvgFallback } from './rendererFallback';
 import { ensureSkiaRuntime } from './skiaRuntime';
+import { AppText as Text } from './AppText';
 
 type KitPiece = 'shirt' | 'shortsocks';
 type Frame = { width: number; height: number };

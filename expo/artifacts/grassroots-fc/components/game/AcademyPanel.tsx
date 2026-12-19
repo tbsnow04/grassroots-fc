@@ -1,5 +1,4 @@
 import React, { useState } from 'react';
-import { Text } from 'react-native';
 import { useGame } from '@/context/GameContext';
 import { ownClub } from '@/game/game';
 import {
@@ -16,6 +15,7 @@ import {
   Button, CompactActionSheet, CompactPlayerRow, Line, money, Note, Panel, s,
 } from './UI';
 import type { CompactAction, CompactDetail } from './UI';
+import { AppText as Text } from './AppText';
 import { duplicateSurnamePlayerIds, formatPlayerName, wonderkidScoutNote } from './playerBadges';
 
 export function AcademyPanel() {

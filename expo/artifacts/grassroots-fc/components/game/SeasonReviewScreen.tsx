@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import colors from '@/constants/colors';
 import { DIVISIONS } from '@/game/league';
@@ -9,6 +9,7 @@ import { groupSeasonAwards, objectiveResultText, seasonAwardGroupTitle } from '@
 import type { GameState, SeasonReview } from '@/game/types';
 import { ownClub } from '@/game/game';
 import { Button, Line, money, Note, Panel, s } from './UI';
+import { AppText as Text } from './AppText';
 
 const c=colors.light;
 type Props={

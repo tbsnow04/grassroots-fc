@@ -37,6 +37,7 @@ test('transfer market, offer details, and offers render at 390x664',async({brows
     key:SAVE_KEY,save:marketCareer(),
   });
   await page.goto(e2eStartPath,{waitUntil:'domcontentloaded'});
+  await page.getByTestId('nav-squad').click();
   await page.getByTestId('nav-transfers').waitFor();
   await page.getByTestId('nav-transfers').click();
   await expect(page.getByTestId('transfers-title')).toBeVisible();

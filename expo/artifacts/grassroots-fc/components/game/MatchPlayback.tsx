@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 import colors from '@/constants/colors';
 import { chanceBuildUpLines } from '@/game/commentary';
 import {
@@ -9,6 +9,7 @@ import {
 import type { GameState, HalfTimeChoices, MatchEvent, MatchResult, PendingRoundState, Player, PlayerMatchStats } from '@/game/types';
 import type { PlaybackSpeed } from '@/game/playback';
 import { Button, Line, Note, s } from './UI';
+import { AppText as Text } from './AppText';
 import { HalfTimePanel } from './HalfTimePanel';
 import { MatchStatistics, MatchTimeline as TimelineView } from './MatchPlaybackTimeline';
 import { ClubBadge } from './ClubBadge';

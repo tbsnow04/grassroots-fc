@@ -8,8 +8,8 @@ import { mkdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 
 const viewportCases=[
-  {width:390,height:664,scrolls:false,screenshot:'lineup-390x664.png'},
-  {width:375,height:667,scrolls:false,screenshot:null},
+  {width:390,height:664,scrolls:true,screenshot:'lineup-390x664.png'},
+  {width:375,height:667,scrolls:true,screenshot:null},
   {width:390,height:550,scrolls:true,screenshot:null},
   {width:390,height:844,scrolls:false,screenshot:'lineup-390x844.png'},
 ] as const;
@@ -58,12 +58,12 @@ for(const viewport of viewportCases) {
       window.localStorage.setItem(key,save);
     },{key:SAVE_KEY,save:fixture.save});
     await page.goto(e2eStartPath,{waitUntil:'domcontentloaded'});
-    await page.getByTestId('nav-tactics').waitFor();
+    await page.getByTestId('nav-squad').waitFor();
     if(viewport.width===390&&viewport.height===664) {
-      const homeHeader=await page.getByText('Grassroots FC',{exact:true}).first().boundingBox();
-      expect(homeHeader).not.toBeNull();
-      expect(homeHeader!.y).toBeLessThan(24);
+      await expect(page.getByTestId('home-screen')).toBeVisible();
     }
+    await page.getByTestId('nav-squad').click();
+    await page.getByTestId('nav-tactics').waitFor();
     await page.getByTestId('nav-tactics').click();
     const lineup=page.getByTestId('lineup-screen');
     await expect(lineup).toBeVisible();

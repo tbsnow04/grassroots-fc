@@ -29,6 +29,7 @@ async function openCareer(browser:Browser,round:number) {
 test('contract expiry alert opens Ending filter and names imminent departures',async({browser},testInfo)=>{
   test.setTimeout(90_000);
   const {context,page,career}=await openCareer(browser,7);
+  await page.getByTestId('nav-club').click();
   const expiryLink=page.getByTestId('club-contract-expiry-link');
   await expect(expiryLink).toHaveText('2 contracts end this season');
   await expiryLink.click();
@@ -39,6 +40,7 @@ test('contract expiry alert opens Ending filter and names imminent departures',a
   await context.close();
 
   const late=await openCareer(browser,11);
+  await late.page.getByTestId('nav-club').click();
   const notice=late.page.getByTestId('club-leaving-contract-notice');
   await expect(notice).toBeVisible();
   for(const name of late.career.names)await expect(notice).toContainText(name);

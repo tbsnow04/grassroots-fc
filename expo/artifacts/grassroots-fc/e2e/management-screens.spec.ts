@@ -16,11 +16,12 @@ function populatedCareer():string {
 }
 
 const managementScreens=[
+  {label:'Home',tab:'nav-home',baseline:1.82},
   {label:'Club',tab:'nav-club',baseline:1.82},
   {label:'Squad',tab:'nav-squad',baseline:3.92},
   {label:'Academy',tab:'nav-academy',baseline:4.40},
   {label:'Transfers',tab:'nav-transfers',baseline:1.82},
-  {label:'Standings',tab:'nav-league',baseline:2.54},
+  {label:'League',tab:'nav-league',baseline:2.54},
 ] as const;
 
 async function openCareer(browser:Browser) {
@@ -64,7 +65,7 @@ test('management screen scroll ratios improve at 390x664',async({browser},testIn
       reduction:Number((baseline-measurement.screenEquivalents).toFixed(2)),
     };
   })));
-  expect(measurements).toHaveLength(5);
+  expect(measurements).toHaveLength(6);
   await context.close();
 });
 
@@ -132,6 +133,7 @@ test('compact player rows open profiles and standings rows open club details',as
   await clubRow.click();
   await expect(page.getByTestId(`league-selected-${clubId}`)).toBeVisible();
 
+  await page.getByTestId('nav-club').click();
   await page.getByTestId('nav-ground').click();
   await expect(page.getByText('Current stadium step')).toBeVisible();
   await expect(page.getByText('17-step stadium path')).toHaveCount(0);
@@ -139,8 +141,28 @@ test('compact player rows open profiles and standings rows open club details',as
   await context.close();
 });
 
+test('five bottom tabs retain Home, match flow, tactics and Club settings',async({browser})=>{
+  const {context,page}=await openCareer(browser);
+  await expect(page.getByTestId('home-screen')).toBeVisible();
+  await page.getByTestId('nav-match').click();
+  await expect(page.getByTestId('play-match')).toBeVisible();
+  await page.getByTestId('nav-squad').click();
+  await expect(page.getByTestId('nav-tactics')).toBeVisible();
+  await page.getByTestId('nav-tactics').click();
+  await expect(page.getByTestId('lineup-screen')).toBeVisible();
+  await expect(page.getByTestId('primary-navigation')).toBeVisible();
+  await page.getByTestId('nav-league').click();
+  await expect(page.getByTestId('league-screen')).toBeVisible();
+  await page.getByTestId('nav-club').click();
+  await expect(page.getByTestId('nav-ground')).toBeVisible();
+  await page.getByTestId('nav-settings').click();
+  await expect(page.getByTestId('run-debug')).toBeVisible();
+  await context.close();
+});
+
 test('Squad Hub opens its action sheet, player profile, and renewal at 390x664',async({browser},testInfo)=>{
   const {context,page}=await openCareer(browser);
+  await page.getByTestId('nav-squad').click();
   await page.getByTestId('nav-transfers').click();
   await page.getByTestId('transfers-tab-squad-hub').click();
   await expect(page.getByTestId('transfers-title')).toBeVisible();

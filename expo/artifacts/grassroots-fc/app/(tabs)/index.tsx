@@ -1,12 +1,13 @@
 import React, { useState } from 'react';
-import { ActivityIndicator, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Feather } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import colors from '@/constants/colors';
 import { useGame } from '@/context/GameContext';
 import { beginRoundToHalfTime, finishHalfTimeRound, markHalfTimeReached, startNextSeason } from '@/game/game';
 import { getPartialMatchResult } from '@/game/sim';
 import type { HalfTimeChoices, MatchResult } from '@/game/types';
-import { ClubPanel, FinancesPanel, GroundPanel, LeaguePanel } from '@/components/game/ClubPanels';
+import { ClubPanel, FinancesPanel, GroundPanel } from '@/components/game/ClubPanels';
 import { MatchPlayback } from '@/components/game/MatchPlayback';
 import { SquadPanel, TransfersPanel } from '@/components/game/SquadPanels';
 import { LineupScreen } from '@/components/game/LineupScreen';
@@ -15,12 +16,16 @@ import { AcademyPanel } from '@/components/game/AcademyPanel';
 import { PlayerScreens } from '@/components/game/PlayerScreens';
 import { ClubCreationWizard } from '@/components/game/ClubCreationWizard';
 import { SeasonReviewScreen } from '@/components/game/SeasonReviewScreen';
+import { AppText as Text } from '@/components/game/AppText';
 import { Button, money, Note, Panel, s } from '@/components/game/UI';
-const sections=['Club','Squad','Tactics','Transfers','Academy','League','Finances','Ground','Debug'] as const;
+import { HomeScreen } from '@/components/game/HomeScreen';
+import { LeagueScreen } from '@/components/game/LeagueScreen';
+import { clubTheme } from '@/components/game/clubTheme';
+const sections=['Home','Match','League','Club','Squad','Tactics','Transfers','Academy','Finances','Ground','Debug'] as const;
 type Section=typeof sections[number];
 export default function GameScreen() {
   const {game,ready,error,saveStatus,creationOpen,act,retryLoad,retrySave,beginNewGame,cancelNewGame,newGame,restoreBackup,clearError}=useGame();
-  const [section,setSection]=useState<Section>('Club'),[lineupReturnSection,setLineupReturnSection]=useState<Section>('Club');
+  const [section,setSection]=useState<Section>('Home'),[lineupReturnSection,setLineupReturnSection]=useState<Section>('Match');
   const [squadView,setSquadView]=useState<'squad'|'injuries'>('squad');
   const [transferLanding,setTransferLanding]=useState<'market'|'ending'>('market');
   const [dismissedReviewSeason,setDismissedReviewSeason]=useState<number|null>(null);
@@ -33,6 +38,7 @@ export default function GameScreen() {
     ?{paddingTop:'env(safe-area-inset-top, 0px)',paddingBottom:'env(safe-area-inset-bottom, 0px)'}
     :{paddingTop:insets.top,paddingBottom:insets.bottom};
   const playerClub=game?.clubs.find(club=>club.id===game.ownClubId)??null;
+  const theme=clubTheme(playerClub);
   if(ready&&creationOpen)return <ClubCreationWizard onCreate={newGame} onCancel={cancelNewGame} canCancel={Boolean(game)}/>;
   if(ready&&game&&editIdentityOpen&&playerClub?.identity)return <ClubCreationWizard
     mode="edit" canCancel initialIdentity={playerClub.identity} displayName={playerClub.name}
@@ -99,21 +105,41 @@ export default function GameScreen() {
   </View>;
   if(ready&&game&&section==='Tactics')return <View style={[styles.page,pageInsets]}>
     <LineupScreen onBack={()=>setSection(lineupReturnSection)} onOpenPlayer={openPlayer}/>
+    <BottomNavigation section={section} theme={theme} onNavigate={navigateSection}/>
     {playerOverlay}
   </View>;
   return <View style={[styles.page,pageInsets]}>
     <ScrollView key={section} testID="whole-screen-scroll" style={styles.screenScroll} contentContainerStyle={styles.screenScrollContent} keyboardShouldPersistTaps="handled">
       <View style={styles.container}>
-        <View style={styles.header}>
+        {section!=='Home'&&section!=='League'&&<View style={styles.header}>
           <View>
-            <Text style={styles.title}>{playerClub?.name??'Grassroots FC'}</Text>
+            <Text style={styles.title}>{section==='Match'?'Matchday':section==='Club'?'Club':section==='Squad'?'Your squad':section}</Text>
             {!!playerClub?.nickname&&<Text style={styles.clubNickname}>“{playerClub.nickname}”</Text>}
           </View>
           {game&&<Text style={s.value}>{money(game.cash)}</Text>}
-        </View>
-        {ready&&<ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.navigation} contentContainerStyle={styles.navContent}>
-          {sections.map(name=><Button key={name} title={name} secondary={section!==name} id={`nav-${name.toLowerCase()}`} onPress={()=>navigateSection(name)}/>)}
-        </ScrollView>}
+        </View>}
+        {ready&&game&&(section==='Squad'||section==='Transfers'||section==='Academy')&&
+          <View style={styles.navigation}>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.navContent}>
+              {(['Squad','Transfers','Academy'] as const).map(name=><Button key={name}
+                title={name} secondary={section!==name} id={name==='Squad'?'nav-squad-roster':`nav-${name.toLowerCase()}`}
+                onPress={()=>navigateSection(name)}/>)}
+            </ScrollView>
+            <Button title="Tactics" secondary id="nav-tactics" onPress={()=>navigateSection('Tactics')}/>
+          </View>}
+        {ready&&game&&(section==='Club'||section==='Ground'||section==='Finances'||section==='Debug')&&
+          <View style={styles.navigation}>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.navContent}>
+              {(['Club','Ground','Finances'] as const).map(name=><Button key={name}
+                title={name} secondary={section!==name} id={name==='Club'?'nav-club-overview':'nav-'+name.toLowerCase()}
+                onPress={()=>navigateSection(name)}/>)}
+            </ScrollView>
+            <Pressable testID="nav-settings" accessibilityRole="button" accessibilityLabel="Settings and debug"
+              onPress={()=>navigateSection('Debug')} style={({pressed})=>[styles.settingsEntry,{opacity:pressed?.7:1}]}>
+              <Feather name="settings" size={16} color={section==='Debug'?theme.primary:colors.light.mutedForeground}/>
+              <Text style={[styles.settingsLabel,{color:section==='Debug'?theme.primary:colors.light.mutedForeground}]}>Settings</Text>
+            </Pressable>
+          </View>}
         {ready&&game&&(game.cash<0||game.debtWarning)&&<View style={styles.debtNotice} accessibilityRole="alert">
           <Text style={styles.debtText}>{game.cash<0
             ?`Board warning: club is ${money(Math.abs(game.cash))} in debt. Player purchases and development are frozen until cash is positive.`
@@ -131,18 +157,31 @@ export default function GameScreen() {
         </Panel>}
         {!ready&&!error&&<ActivityIndicator size="large" color={colors.light.primary}/>}
         {ready&&game&&<>
-            {section==='Club'&&<ClubPanel onPlayMatch={()=>{if(act(beginRoundToHalfTime)){setPlaybackAtFullTime(false);setSection('Club');setShowPlayback(true);}}} onViewLatestMatch={()=>{setPlaybackAtFullTime(true);setShowPlayback(true);}} onOpenAcademy={()=>setSection('Academy')} onOpenInjuries={openInjuries} onOpenEndingContracts={openEndingContracts} onOpenSeasonReview={()=>{
+            {section==='Home'&&<HomeScreen onOpenMatch={()=>navigateSection('Match')} onOpenLeague={()=>navigateSection('League')}
+              onOpenClub={()=>navigateSection('Club')} onOpenSquad={openInjuries} onOpenAcademy={()=>navigateSection('Academy')}/>}
+            {section==='Club'&&<ClubPanel showMatchPreview={false} onPlayMatch={()=>{if(act(beginRoundToHalfTime)){setPlaybackAtFullTime(false);setSection('Match');setShowPlayback(true);}}} onViewLatestMatch={()=>{setPlaybackAtFullTime(true);setShowPlayback(true);}} onOpenAcademy={()=>setSection('Academy')} onOpenInjuries={openInjuries} onOpenEndingContracts={openEndingContracts} onOpenSeasonReview={()=>{
               if(game.lastSeasonReview) {
                 if(game.seasonReviewPending)setDismissedReviewSeason(null);
                 else setShowSavedReview(true);
               }
             }} onEditIdentity={()=>setEditIdentityOpen(true)}/>}
+            {section==='Match'&&<>
+            <View style={styles.matchActionHeader}>
+              <Text style={[styles.matchEyebrow,{color:theme.muted}]}>FIXTURE CENTRE</Text>
+              <Button title="Set lineup" secondary id="match-set-lineup" onPress={()=>navigateSection('Tactics')}/>
+            </View>
+              <ClubPanel showClubDetails={false} onPlayMatch={()=>{if(act(beginRoundToHalfTime)){setPlaybackAtFullTime(false);setSection('Match');setShowPlayback(true);}}}
+              onViewLatestMatch={()=>{setPlaybackAtFullTime(true);setShowPlayback(true);}} onOpenAcademy={()=>setSection('Academy')}
+              onOpenInjuries={openInjuries} onOpenEndingContracts={openEndingContracts}
+              onOpenSeasonReview={()=>{if(game.lastSeasonReview){if(game.seasonReviewPending)setDismissedReviewSeason(null);else setShowSavedReview(true);}}}
+              onEditIdentity={()=>setEditIdentityOpen(true)}/>
+          </>}
           {section==='Squad'&&<SquadPanel view={squadView} onViewChange={setSquadView} onOpenPlayer={openPlayer}/>}
           {section==='Transfers'&&<TransfersPanel onOpenPlayer={openPlayer} onOpenMarketPlayer={openMarketPlayer}
             onOpenContract={openContract} initialTab={transferLanding==='ending'?'Squad Hub':'Market'}
             initialFilter={transferLanding==='ending'?'Ending':'All'}/>}
             {section==='Academy'&&<AcademyPanel/>}
-          {section==='League'&&<LeaguePanel/>}
+          {section==='League'&&<LeagueScreen/>}
           {section==='Finances'&&<FinancesPanel/>}
           {section==='Ground'&&<GroundPanel/>}
           {section==='Debug'&&<DebugPanel/>}
@@ -160,7 +199,28 @@ export default function GameScreen() {
         </View>
       </View>
     </ScrollView>
+    {ready&&game&&<BottomNavigation section={section} theme={theme} onNavigate={navigateSection}/>}
     {playerOverlay}
+  </View>;
+}
+function BottomNavigation({section,theme,onNavigate}:{
+  section:Section;theme:ReturnType<typeof clubTheme>;onNavigate:(section:Section)=>void;
+}) {
+  const items=[
+    {name:'Home' as Section,label:'Home',icon:'home' as const,active:section==='Home'},
+    {name:'Squad' as Section,label:'Squad',icon:'users' as const,active:['Squad','Transfers','Academy','Tactics'].includes(section)},
+    {name:'Match' as Section,label:'Match',icon:'play-circle' as const,active:section==='Match'},
+    {name:'League' as Section,label:'League',icon:'award' as const,active:section==='League'},
+    {name:'Club' as Section,label:'Club',icon:'shield' as const,active:['Club','Ground','Finances','Debug'].includes(section)},
+  ];
+  return <View testID="primary-navigation" style={[styles.bottomBar,{backgroundColor:theme.primary}]}>
+    {items.map(item=><Pressable key={item.name} testID={`nav-${item.name.toLowerCase()}`}
+      accessibilityRole="button" accessibilityState={{selected:item.active}} accessibilityLabel={item.label}
+      onPress={()=>onNavigate(item.name)}
+      style={({pressed})=>[styles.bottomTab,{opacity:pressed?.7:1}]}>
+      <Feather name={item.icon} size={20} color={item.active?theme.accent:'#c3ccdc'}/>
+      <Text style={[styles.bottomTabLabel,{color:item.active?theme.accent:'#c3ccdc'}]}>{item.label}</Text>
+    </Pressable>)}
   </View>;
 }
 const styles=StyleSheet.create({
@@ -170,12 +230,20 @@ const styles=StyleSheet.create({
   screenScroll:{flex:1},screenScrollContent:{flexGrow:1},
   container:{flexGrow:1,width:'100%',maxWidth:900,alignSelf:'center'},
     header:{paddingHorizontal:colors.space[3],paddingVertical:colors.space[2],flexDirection:'row',justifyContent:'space-between',alignItems:'center',gap:colors.space[2]},
-    title:{fontSize:colors.text.xl,fontWeight:'700',color:colors.light.foreground},
-    clubNickname:{fontSize:colors.text.sm,color:colors.light.mutedForeground},
-    navigation:{flexGrow:0,maxHeight:60,borderBottomWidth:1,borderColor:colors.light.border},
-    navContent:{paddingHorizontal:colors.space[3],paddingBottom:colors.space[2],gap:colors.space[1]},
+    title:{fontFamily:'Fraunces_600SemiBold',fontSize:colors.text.xl,fontWeight:'700',color:colors.light.foreground},
+    clubNickname:{fontFamily:'Inter_400Regular',fontSize:colors.text.sm,color:colors.light.mutedForeground},
+    navigation:{flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:4,borderBottomWidth:1,borderColor:colors.light.border,paddingBottom:8},
+    navContent:{paddingHorizontal:colors.space[1],gap:colors.space[1]},
     debtNotice:{marginHorizontal:colors.space[3],marginTop:colors.space[1],padding:colors.space[2],borderRadius:colors.radius,backgroundColor:colors.light.warning},
     debtText:{color:colors.light.warningForeground,fontSize:colors.text.md,fontWeight:'600'},
     content:{flexGrow:1,padding:colors.space[2],gap:colors.space[2],paddingBottom:colors.space[3]},
     footer:{paddingHorizontal:colors.space[2],paddingVertical:colors.space[2],gap:colors.space[1]},
+    bottomBar:{minHeight:50,flexDirection:'row',justifyContent:'space-around',alignItems:'center',paddingHorizontal:8,
+      paddingBottom:Platform.OS==='web'?34:4},
+    bottomTab:{flex:1,minHeight:50,justifyContent:'center',alignItems:'center',gap:3},
+    bottomTabLabel:{fontFamily:'Inter_600SemiBold',fontSize:10},
+    matchActionHeader:{flexDirection:'row',alignItems:'center',justifyContent:'space-between'},
+    matchEyebrow:{fontFamily:'Inter_700Bold',fontSize:11,letterSpacing:.8},
+    settingsEntry:{minHeight:38,minWidth:42,alignItems:'center',justifyContent:'center',gap:1},
+    settingsLabel:{fontFamily:'Inter_500Medium',fontSize:8},
 });

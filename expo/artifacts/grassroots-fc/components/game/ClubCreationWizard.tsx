@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import {
-  KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View,
+  KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Switch, TextInput, View,
 } from 'react-native';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -22,6 +22,7 @@ import {
 } from '@/game/clubCreation';
 import type { ClubSetup } from '@/game/clubCreation';
 import type { Club, GroundStyle, StartingSquad } from '@/game/types';
+import { AppText as Text } from './AppText';
 import { ClubBadge } from './ClubBadge';
 import { RealisticKitPreview } from './RealisticKitPreview';
 import { Button, Note, PillChip, money, s } from './UI';

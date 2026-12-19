@@ -1,9 +1,10 @@
 import React, { useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import colors from '@/constants/colors';
 import type { Formation, PlayStyle } from '@/game/types';
 import type { FitLabel } from '@/game/tactics';
+import { AppText as Text } from './AppText';
 
 const c=colors.light;
 const formations:Formation[]=['4-4-2','4-3-3','5-3-2'];

@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Modal, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Modal, Platform, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import colors from '@/constants/colors';
 import { playerValue, ATTRIBUTES } from '@/game/players';
@@ -16,6 +16,7 @@ import { academyScoutCost, scoutTransferPlayer } from '@/game/academy';
 import { duplicateSurnamePlayerIds, formatPlayerName, playerBadgeExplanations } from './playerBadges';
 import { Button, Line, money, Note, PillChip, SegmentedControl, s } from './UI';
 import { ratingBubbleColor } from './lineupUi';
+import { AppText as Text } from './AppText';
 
 const c=colors.light;
 type ViewMode='profile'|'renewal'|'market';

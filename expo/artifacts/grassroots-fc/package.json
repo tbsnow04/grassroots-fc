@@ -65,6 +65,7 @@
   },
   "dependencies": {
     "@expo-google-fonts/cinzel": "^0.4.2",
+    "@expo-google-fonts/fraunces": "^0.4.3",
     "@shopify/react-native-skia": "2.14.0"
   }
 }

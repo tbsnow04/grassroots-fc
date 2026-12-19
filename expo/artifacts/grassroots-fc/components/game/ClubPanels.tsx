@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import { useGame } from '@/context/GameContext';
 import { buildFacility, ownClub } from '@/game/game';
 import { DIVISIONS, divisionState, sortedTable, prizeMoney } from '@/game/league';
@@ -14,13 +14,16 @@ import {
 import { currentClubPosition } from '@/game/objectives';
 import { academyAgeLimitPlayers } from '@/game/academy';
 import { Button, Line, money, Note, Panel, s } from './UI';
+import { AppText as Text } from './AppText';
 import { duplicateSurnamePlayerIds, formatPlayerName, formatPlayerNamesInText } from './playerBadges';
 import colors from '@/constants/colors';
 import { ClubBadge } from './ClubBadge';
 import { RealisticKitPreview } from './RealisticKitPreview';
-export function ClubPanel({onPlayMatch,onViewLatestMatch,onOpenAcademy,onOpenInjuries,onOpenEndingContracts,onOpenSeasonReview,onEditIdentity}:{
+export function ClubPanel({onPlayMatch,onViewLatestMatch,onOpenAcademy,onOpenInjuries,onOpenEndingContracts,onOpenSeasonReview,onEditIdentity,
+  showMatchPreview=true,showClubDetails=true}:{
   onPlayMatch:()=>void;onViewLatestMatch:()=>void;onOpenAcademy:()=>void;onOpenInjuries:()=>void;
   onOpenEndingContracts:()=>void;onOpenSeasonReview:()=>void;onEditIdentity?:()=>void;
+  showMatchPreview?:boolean;showClubDetails?:boolean;
 }) {
   const {game}=useGame();
   if(!game) return null;
@@ -52,21 +55,21 @@ export function ClubPanel({onPlayMatch,onViewLatestMatch,onOpenAcademy,onOpenInj
   const last=game.lastMatch,summary=game.summaries.at(-1);
   const overdue=academyAgeLimitPlayers(game),approaching=game.academy.players.filter(p=>p.age===18&&!p.onLoan);
   return <>
-    {(game.academy.candidates.length>0||overdue.length>0||approaching.length>0)&&<Panel title="Youth Academy notice">
+    {showClubDetails&&(game.academy.candidates.length>0||overdue.length>0||approaching.length>0)&&<Panel title="Youth Academy notice">
       {game.academy.candidates.length>0&&<Note>{game.academy.candidates.length} candidates are waiting for a decision. Any unsigned candidates are released when the first match is played.</Note>}
       {approaching.length>0&&<Note>{approaching.map(p=>formatPlayerName(p,duplicateIds)).join(', ')} {approaching.length===1?'is':'are'} 18. Plan promotion or release before the following season.</Note>}
       {overdue.length>0&&<Text style={[s.text,{fontWeight:'700'}]}>Season start is blocked until {overdue.map(p=>formatPlayerName(p,duplicateIds)).join(', ')} {overdue.length===1?'is':'are'} promoted or released.</Text>}
       <Button title="Open Youth Academy" secondary id="club-open-academy" onPress={onOpenAcademy}/>
     </Panel>}
-    {game.seasonReviewPending&&<Panel title={`Season ${game.season} review in progress`}>
+    {showClubDetails&&game.seasonReviewPending&&<Panel title={`Season ${game.season} review in progress`}>
       <Note>Contracts, free agents and club recruitment wait until you start the next season.</Note>
       <Button title="Continue season review" id="club-resume-season-review" onPress={onOpenSeasonReview}/>
     </Panel>}
-    {!game.seasonReviewPending&&game.lastSeasonReview&&<Panel title={`Season ${game.lastSeasonReview.season} complete`}>
+    {showClubDetails&&!game.seasonReviewPending&&game.lastSeasonReview&&<Panel title={`Season ${game.lastSeasonReview.season} complete`}>
       <Text style={s.text}>{summary?.outcome??'Season complete'} · finished {game.lastSeasonReview.position} in {DIVISIONS[game.lastSeasonReview.division]!.name}.</Text>
       <Button title="Last season review" secondary id="club-last-season-review" onPress={onOpenSeasonReview}/>
     </Panel>}
-    <Panel title={fixture&&opponent?'Next match':'Season review'}>
+    {showMatchPreview&&<Panel title={fixture&&opponent?'Next match':'Season review'}>
       {fixture&&opponent
         ?<>
       <Note>{DIVISIONS[game.division]!.name} · Season {game.season} · Round {game.round+1} of 14</Note>
@@ -110,7 +113,8 @@ export function ClubPanel({onPlayMatch,onViewLatestMatch,onOpenAcademy,onOpenInj
       <Note>Saves the first half before playback. Other fixtures finish after your half-time decision.</Note>
         </>
         :<Note>All 14 rounds are complete. Open the season review to see the final tables and start the next season.</Note>}
-      <Text style={s.heading}>Club overview</Text>
+    </Panel>}
+    {showClubDetails&&<Panel title="Club overview">
       <Line label="League position" value={`${position} / 8`}/>
       <Line label="Cash" value={money(game.cash)}/>
       <Line label="Fans" value={`${club.fanInterest.toFixed(0)} / 100`}/>
@@ -143,15 +147,15 @@ export function ClubPanel({onPlayMatch,onViewLatestMatch,onOpenAcademy,onOpenInj
         </Text>
       </Pressable>}
       <Line label="Approach" value={`${club.formation} · ${club.style}`}/>
-    </Panel>
-    <Panel title="Board objectives">
+    </Panel>}
+    {showClubDetails&&<Panel title="Board objectives">
       <Text style={s.heading}>Main · {game.objectives.main.title}</Text>
       <Line label="Current league position" value={`${currentClubPosition(game)} / 8 · target ${game.objectives.main.target} or higher`}/>
       <Text style={s.heading}>Side · {game.objectives.side.title}</Text>
       <Line label="Progress" value={`${game.objectives.side.progress} / ${game.objectives.side.target}${game.objectives.side.completed?' · complete':''}`}/>
       <Note>Main reward: about 5% of typical season income and 5 fan interest. Side reward: about 2% and 2 fan interest. There is no dismissal penalty.</Note>
-    </Panel>
-    {last&&<Panel title="Last match">
+    </Panel>}
+    {showClubDetails&&last&&<Panel title="Last match">
       <Text style={s.heading}>{game.clubs.find(c=>c.id===last.homeId)!.name} {last.homeGoals} – {last.awayGoals} {game.clubs.find(c=>c.id===last.awayId)!.name}</Text>
       <Button title="Open match summary" secondary id="open-latest-match-summary" onPress={onViewLatestMatch}/>
       <Note>Scores and statistics are always shown home team first.</Note>

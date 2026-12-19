@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import colors from '@/constants/colors';
@@ -13,6 +13,7 @@ import { LineupControls } from './LineupControls';
 import { PitchBoard } from './PitchBoard';
 import { currentTacticalFitLabel, lineupPitchHeight } from './lineupUi';
 import { duplicateSurnamePlayerIds } from './playerBadges';
+import { AppText as Text } from './AppText';
 
 const c=colors.light;
 export function LineupScreen({onBack,onOpenPlayer}:{onBack:()=>void;onOpenPlayer:(id:number)=>void}) {

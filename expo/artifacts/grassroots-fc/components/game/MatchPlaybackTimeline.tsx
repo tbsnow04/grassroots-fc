@@ -1,10 +1,11 @@
 import React, { useMemo } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import colors from '@/constants/colors';
 import { buildMatchStatistics, buildMatchTimeline } from '@/game/playback';
 import type { MatchResult, Player } from '@/game/types';
 import type { MatchTimelineEntry } from '@/game/playback';
 import { s } from './UI';
+import { AppText as Text } from './AppText';
 import { duplicateSurnamePlayerIds, formatPlayerName } from './playerBadges';
 
 const c=colors.light;

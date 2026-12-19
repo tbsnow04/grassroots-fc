@@ -57,6 +57,7 @@ test('the seven-step club flow edits the review and starts a saved Division Two 
   await expect(page.getByText('Pick your local rival')).toBeVisible();
   const selectedRival=page.getByTestId('creation-rival-club-2');
   await expect(selectedRival).toBeVisible();
+  const rivalName=(await selectedRival.innerText()).split('\n')[0]!;
   const distanceMatch=(await selectedRival.innerText()).match(/(\d+) miles/);
   expect(distanceMatch).not.toBeNull();
   const derbyNote=page.getByText(
@@ -106,7 +107,9 @@ test('the seven-step club flow edits the review and starts a saved Division Two 
 
   await expect(page.getByTestId('nav-club')).toBeVisible();
   await expect(page.getByText('Ashbrook Town',{exact:false}).first()).toBeVisible();
-  await expect(page.getByText('The Castle',{exact:false}).first()).toBeVisible();
+  await page.getByTestId('nav-club').click();
+  await expect(page.getByText(rivalName,{exact:false}).first()).toBeVisible();
+  await page.getByTestId('nav-match').click();
   for(const testId of [
     'next-match-home-shirt',
     'next-match-away-shirt',
@@ -128,6 +131,7 @@ test('the seven-step club flow edits the review and starts a saved Division Two 
   await expect(ownClubRow).toBeVisible();
   await expect(ownClubRow.locator('svg')).toHaveCount(1);
   await page.screenshot({path:testInfo.outputPath('league-table-badge-390x664.png')});
+  await page.getByTestId('nav-squad').click();
   await page.getByTestId('nav-transfers').click();
   await page.getByTestId('transfers-tab-squad-hub').click();
   await expect(page.getByTestId('squad-hub-club-badge')).toBeVisible();
