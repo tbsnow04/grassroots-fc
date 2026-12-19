@@ -17,6 +17,7 @@ import { Button, Line, money, Note, Panel, s } from './UI';
 import { duplicateSurnamePlayerIds, formatPlayerName, formatPlayerNamesInText } from './playerBadges';
 import colors from '@/constants/colors';
 import { ClubBadge } from './ClubBadge';
+import { RealisticKitPreview } from './RealisticKitPreview';
 export function ClubPanel({onPlayMatch,onViewLatestMatch,onOpenAcademy,onOpenInjuries,onOpenEndingContracts,onOpenSeasonReview,onEditIdentity}:{
   onPlayMatch:()=>void;onViewLatestMatch:()=>void;onOpenAcademy:()=>void;onOpenInjuries:()=>void;
   onOpenEndingContracts:()=>void;onOpenSeasonReview:()=>void;onEditIdentity?:()=>void;
@@ -29,6 +30,8 @@ export function ClubPanel({onPlayMatch,onViewLatestMatch,onOpenAcademy,onOpenInj
   const duplicateIds=duplicateSurnamePlayerIds([...club.squad,...game.academy.players,...game.academy.candidates]);
   const home=fixture?.homeId===club.id,opponent=fixture
     ?game.clubs.find(c=>c.id===(home?fixture.awayId:fixture.homeId)):undefined;
+  const homeTeam=home?club:opponent,awayTeam=home?opponent:club;
+  const homeIdentity=homeTeam?.identity,awayIdentity=awayTeam?.identity;
   const isDerby=Boolean(opponent&&opponent.id===club.rivalId);
   const derbyHistory=(game.derbyHistory??[]).filter(result=>
     (result.homeId===club.id&&result.awayId===club.rivalId)
@@ -80,6 +83,24 @@ export function ClubPanel({onPlayMatch,onViewLatestMatch,onOpenAcademy,onOpenInj
             style={[styles.nextMatchTeamName,styles.nextMatchAwayName]}>{home?opponent.name:club.name}</Text>
         </View>
       </View>
+      {homeIdentity&&awayIdentity&&<View testID="next-match-kits" style={styles.nextMatchKits}>
+        <View testID="next-match-home-kit" style={styles.nextMatchKit}>
+          <RealisticKitPreview
+            testID="next-match-home-shirt"
+            kit={homeIdentity.home}
+            badge={homeIdentity.badge}
+            piece="shirt"
+          />
+        </View>
+        <View testID="next-match-away-kit" style={[styles.nextMatchKit,styles.nextMatchKitAway]}>
+          <RealisticKitPreview
+            testID="next-match-away-shirt"
+            kit={awayIdentity.away}
+            badge={awayIdentity.badge}
+            piece="shirt"
+          />
+        </View>
+      </View>}
       {isDerby&&<Text style={styles.derbyLabel}>DERBY · {club.derbyName??'Local rivalry'}</Text>}
       <Line label="Venue" value={home?'Home · Snowfield Park':'Away'}/>
       <Line label="Your team / opponent rating" value={`${teamStrength(club).toFixed(0)} / ${teamStrength(opponent).toFixed(0)}`}/>
@@ -275,6 +296,9 @@ const styles=StyleSheet.create({
     color:colors.light.foreground},
   nextMatchAwayName:{textAlign:'right'},
   nextMatchVs:{flexShrink:0,fontSize:colors.text.xs,color:colors.light.mutedForeground},
+  nextMatchKits:{width:'100%',height:86,flexDirection:'row',justifyContent:'space-between',alignItems:'center'},
+  nextMatchKit:{width:'46%',height:80,alignItems:'center',justifyContent:'center'},
+  nextMatchKitAway:{flexDirection:'row-reverse'},
   derbyLabel:{fontSize:colors.text.xs,fontWeight:'700',letterSpacing:.6,color:colors.light.primary},
   placeholder:{height:150,backgroundColor:colors.light.placeholder,alignItems:'center',justifyContent:'center'},
   availabilityLink:{minHeight:40,justifyContent:'center',paddingVertical:colors.space[1]},

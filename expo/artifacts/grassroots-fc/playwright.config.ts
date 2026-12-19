@@ -8,6 +8,7 @@ export default defineConfig({
   testMatch:'**/*.spec.ts',
   outputDir:'../../generated-artifacts/playwright-results',
   fullyParallel:false,
+  workers:1,
   reporter:'list',
   timeout:30_000,
   expect:{timeout:5_000},

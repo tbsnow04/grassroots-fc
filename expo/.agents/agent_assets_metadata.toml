@@ -784,3 +784,31 @@ mtime_ms = 1797648108074
 storage_uri = "gcs://replit-rams-assets-spock/rams/assets/repl:e4fc93e0-b092-4954-b850-ecd16c5a49a2/5da39680-b60f-4b53-9469-8fc73e0f275e/1f8df7c3-9d3f-44c1-90c2-b5d0a3201d54"
 storage_version_token = "1797648639409154"
 content_type = "image/png"
+
+[[outputs]]
+id = "cZzbPOK8gIAtK8QRyTNXq"
+uri = "file://generated-artifacts/playwright-results/club-creation-the-seven-st-bca46-a-saved-Division-Two-career/creation-kit-step-390x664.png"
+type = "image"
+title = "Realistic kit designer at 390 × 664"
+description = "Browser verification of the template-rendered shirt, shorts, and socks."
+logical_id = "7b0011e9-b2a7-48fd-9035-20c0d32f7c32"
+content_hash = "sha256:687705ffc4b9549e903199141cc55160d99c64b2300306935ff8feba6239486c"
+size = 83482
+mtime_ms = 1797680483415
+storage_uri = "gcs://replit-rams-assets-spock/rams/assets/repl:e4fc93e0-b092-4954-b850-ecd16c5a49a2/7b0011e9-b2a7-48fd-9035-20c0d32f7c32/dce0a3aa-d524-49aa-aa6d-c7a775a00ea7"
+storage_version_token = "1797681095614800"
+content_type = "image/png"
+
+[[outputs]]
+id = "D_K2nEaUWozKV4C4KWisn"
+uri = "file://generated-artifacts/playwright-results/club-creation-the-seven-st-bca46-a-saved-Division-Two-career/creation-final-club-card-390x664.png"
+type = "image"
+title = "Final club card at 390 × 664"
+description = "Browser verification of both complete home and away kits in the club review."
+logical_id = "cdb271ed-c553-4b90-a819-687dc319a5bf"
+content_hash = "sha256:d38d88f94b6a471680e663441c32ade3e2493936a9cc9b1cf50351ca4afd1e1c"
+size = 80644
+mtime_ms = 1797680489583
+storage_uri = "gcs://replit-rams-assets-spock/rams/assets/repl:e4fc93e0-b092-4954-b850-ecd16c5a49a2/cdb271ed-c553-4b90-a819-687dc319a5bf/82b11d1a-55b6-48d2-9f52-50da7911afbb"
+storage_version_token = "1797681096221728"
+content_type = "image/png"

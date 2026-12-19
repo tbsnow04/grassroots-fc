@@ -87,6 +87,13 @@ test('the seven-step club flow edits the review and starts a saved Division Two 
   await expect(page.getByTestId('nav-club')).toBeVisible();
   await expect(page.getByText('Ashbrook Town',{exact:false}).first()).toBeVisible();
   await expect(page.getByText('The Castle',{exact:false}).first()).toBeVisible();
+  for(const testId of [
+    'next-match-home-shirt',
+    'next-match-away-shirt',
+  ]) {
+    await expect(page.getByTestId(testId)).toBeVisible({timeout:15000});
+  }
+  await expect(page.getByTestId('realistic-shirt-canvas').first()).toBeVisible({timeout:15000});
   for(const side of ['home','away']) {
     const badge=await page.getByTestId(`next-match-${side}-badge`).boundingBox();
     const name=await page.getByTestId(`next-match-${side}-name`).boundingBox();
