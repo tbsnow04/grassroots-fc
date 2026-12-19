@@ -178,6 +178,7 @@ function SkiaShirtCanvasComponent({
   plan,
   frame,
   onError,
+  onReady,
   testID = 'realistic-shirt-canvas',
 }: RendererProps) {
   const collar = collarSources[plan.collarPrefix as keyof typeof collarSources];
@@ -194,6 +195,9 @@ function SkiaShirtCanvasComponent({
     && (!requiresSleeves || Boolean(sleevesMask))
     && (!plan.sponsorText || Boolean(sponsorFont));
   useArtworkTimeout(ready, onError);
+  useEffect(() => {
+    if (ready) onReady();
+  }, [onReady, ready]);
 
   const patternLayers = useMemo(
     () => plan.patternShapes.map((shape, index) => patternElement(shape, index, kit.second, sleevesMask)),
@@ -247,13 +251,25 @@ function SkiaShirtCanvasComponent({
           {tintMask(neckband, kit.trim)}
           {tintMask(cuffs, kit.trim)}
           {plan.sponsorText && sponsorFont ? (
-            <SkiaText
-              x={sponsorX}
-              y={KIT_TEMPLATE_SPEC.sponsor.centerY + 12}
-              text={plan.sponsorText}
-              font={sponsorFont}
-              color={kit.trim}
-            />
+            <>
+              <SkiaText
+                x={sponsorX}
+                y={KIT_TEMPLATE_SPEC.sponsor.centerY + 12}
+                text={plan.sponsorText}
+                font={sponsorFont}
+                color={plan.sponsorOutlineColor}
+                style="stroke"
+                strokeWidth={5}
+                strokeJoin="round"
+              />
+              <SkiaText
+                x={sponsorX}
+                y={KIT_TEMPLATE_SPEC.sponsor.centerY + 12}
+                text={plan.sponsorText}
+                font={sponsorFont}
+                color={plan.sponsorColor}
+              />
+            </>
           ) : null}
           <Group blendMode="multiply">
             <SkiaImage
@@ -283,6 +299,7 @@ function SkiaShortsSocksCanvasComponent({
   kit,
   frame,
   onError,
+  onReady,
   testID = 'realistic-shortsocks-canvas',
 }: RendererProps) {
   const mask = useImage(shortsSocksSources.mask, onError);
@@ -293,6 +310,9 @@ function SkiaShortsSocksCanvasComponent({
   const highlight = useImage(shortsSocksSources.highlight, onError);
   const ready = [mask, shortsArea, sideStripes, sockBand, shade, highlight].every(Boolean);
   useArtworkTimeout(ready, onError);
+  useEffect(() => {
+    if (ready) onReady();
+  }, [onReady, ready]);
 
   if (!ready || !mask || !shortsArea || !sideStripes || !sockBand || !shade || !highlight) {
     return <View testID={`${testID}-loading`} style={styles.loading} />;

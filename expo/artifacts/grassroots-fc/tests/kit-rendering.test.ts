@@ -4,8 +4,8 @@ import {
   DEFAULT_BADGE,
   DEFAULT_HOME_KIT,
 } from '../game/clubCreation';
-import { COLLARS, PATTERNS } from '../game/clubIdentity';
-import { getKitRenderPlan, KIT_TEMPLATE_SPEC } from '../components/game/kitRenderPlan';
+import { COLLARS, COLOURS, PATTERNS } from '../game/clubIdentity';
+import { getKitRenderPlan, KIT_TEMPLATE_SPEC, sponsorInkForMain } from '../components/game/kitRenderPlan';
 import { shouldUseSvgFallback } from '../components/game/rendererFallback';
 
 test('realistic kit plans use the supplied pattern and collar templates', () => {
@@ -52,10 +52,28 @@ test('render plans are cached by complete kit, badge, and sponsor settings', () 
   assert.notStrictEqual(first, changedSponsor);
 });
 
-test('native kit rendering errors fall back to SVG but web errors stay visible', () => {
+test('sponsor ink chooses the stronger main-colour contrast with an opposite outline', () => {
+  assert.deepEqual(sponsorInkForMain(COLOURS.navy), {
+    color: '#ffffff',
+    outlineColor: '#1b1b1d',
+  });
+  assert.deepEqual(sponsorInkForMain(COLOURS.white), {
+    color: '#1b1b1d',
+    outlineColor: '#ffffff',
+  });
+  assert.deepEqual(sponsorInkForMain(COLOURS.amber), {
+    color: '#1b1b1d',
+    outlineColor: '#ffffff',
+  });
+});
+
+test('native renderer errors use SVG fallback and web keeps the SVG until artwork is ready', () => {
   assert.equal(shouldUseSvgFallback('ios', 'error'), true);
   assert.equal(shouldUseSvgFallback('android', 'error'), true);
-  assert.equal(shouldUseSvgFallback('web', 'error'), false);
+  assert.equal(shouldUseSvgFallback('web', 'error'), true);
+  assert.equal(shouldUseSvgFallback('web', 'loading'), true);
+  assert.equal(shouldUseSvgFallback('web', 'ready', false), true);
+  assert.equal(shouldUseSvgFallback('web', 'ready', true), false);
   assert.equal(shouldUseSvgFallback('ios', 'loading'), false);
   assert.equal(shouldUseSvgFallback('android', 'ready'), false);
 });

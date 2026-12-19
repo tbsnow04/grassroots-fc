@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { e2eStartPath } from './startPath';
 import { createGame, ownClub } from '../game/game';
 import { SAVE_KEY } from '../game/save';
 
@@ -35,7 +36,7 @@ test('transfer market, offer details, and offers render at 390x664',async({brows
   await page.addInitScript(({key,save})=>window.localStorage.setItem(key,save),{
     key:SAVE_KEY,save:marketCareer(),
   });
-  await page.goto('/',{waitUntil:'domcontentloaded'});
+  await page.goto(e2eStartPath,{waitUntil:'domcontentloaded'});
   await page.getByTestId('nav-transfers').waitFor();
   await page.getByTestId('nav-transfers').click();
   await expect(page.getByTestId('transfers-title')).toBeVisible();

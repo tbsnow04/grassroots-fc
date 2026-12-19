@@ -1,19 +1,39 @@
 import { expect, test } from '@playwright/test';
+import { e2eStartPath } from './startPath';
 
 test('the seven-step club flow edits the review and starts a saved Division Two career',async({page},testInfo)=>{
   test.setTimeout(90_000);
+  let releaseCanvasKit=()=>{};
+  const canvasKitGate=new Promise<void>(resolve=>{releaseCanvasKit=resolve;});
+  let canvasKitRequested=false;
+  await page.route('**/canvaskit.wasm',async route=>{
+    canvasKitRequested=true;
+    await canvasKitGate;
+    await route.continue();
+  });
   await page.setViewportSize({width:390,height:664});
-  await page.goto('/',{waitUntil:'domcontentloaded'});
+  await page.goto(e2eStartPath,{waitUntil:'domcontentloaded'});
 
   await expect(page.getByText('FOUND YOUR CLUB · STEP 1 OF 7')).toBeVisible({timeout:20_000});
   await expect(page.getByTestId('creation-town-input')).toHaveValue('Ashbrook');
   await page.getByTestId('creation-next-1').click();
 
   await expect(page.getByText('Design your kits')).toBeVisible();
+  await expect(page.getByTestId('creation-home-shirt-preview-svg-fallback')).toBeVisible({timeout:15000});
+  await expect.poll(()=>canvasKitRequested).toBe(true);
+  await page.screenshot({path:testInfo.outputPath('creation-kit-loading-placeholder-390x664.png')});
+  releaseCanvasKit();
   await expect(page.getByTestId('realistic-shirt-canvas')).toBeVisible({timeout:15000});
   await expect(page.getByTestId('realistic-shortsocks-canvas')).toBeVisible({timeout:15000});
+  for(const pattern of ['stripes','halves','quarters','sash'] as const) {
+    if(pattern!=='stripes')await page.getByTestId(`creation-pattern-${pattern}`).click();
+    await expect(page.getByTestId('realistic-shirt-canvas')).toBeVisible();
+    await page.screenshot({path:testInfo.outputPath(`creation-sponsor-${pattern}-390x664.png`)});
+  }
   await page.screenshot({path:testInfo.outputPath('creation-kit-step-390x664.png')});
   await page.getByTestId('creation-kit-away').click();
+  await expect(page.getByTestId('realistic-shirt-canvas')).toBeVisible({timeout:15000});
+  await page.screenshot({path:testInfo.outputPath('creation-sponsor-white-away-390x664.png')});
   await page.getByTestId('creation-pattern-sash').click();
   await page.screenshot({path:testInfo.outputPath('creation-kits-390x664.png')});
   await page.getByTestId('creation-pattern-sleeves').click();

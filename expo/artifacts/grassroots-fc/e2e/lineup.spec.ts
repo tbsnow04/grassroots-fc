@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { e2eStartPath } from './startPath';
 import { autoLineup, FORMATIONS } from '../game/lineup';
 import { createGame, ownClub } from '../game/game';
 import { SAVE_KEY } from '../game/save';
@@ -56,7 +57,7 @@ for(const viewport of viewportCases) {
     await page.addInitScript(({key,save})=>{
       window.localStorage.setItem(key,save);
     },{key:SAVE_KEY,save:fixture.save});
-    await page.goto('/',{waitUntil:'domcontentloaded'});
+    await page.goto(e2eStartPath,{waitUntil:'domcontentloaded'});
     await page.getByTestId('nav-tactics').waitFor();
     if(viewport.width===390&&viewport.height===664) {
       const homeHeader=await page.getByText('Grassroots FC',{exact:true}).first().boundingBox();

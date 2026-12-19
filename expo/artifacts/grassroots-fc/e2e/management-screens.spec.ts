@@ -1,4 +1,5 @@
 import { expect, test, type Browser } from '@playwright/test';
+import { e2eStartPath } from './startPath';
 import { buildFacility, createGame, ownClub } from '../game/game';
 import { createLoanOffers, signAcademyCandidate } from '../game/academy';
 import { SAVE_KEY } from '../game/save';
@@ -30,7 +31,7 @@ async function openCareer(browser:Browser) {
   await page.addInitScript(({key,save})=>window.localStorage.setItem(key,save),{
     key:SAVE_KEY,save:populatedCareer(),
   });
-  await page.goto('/',{waitUntil:'domcontentloaded'});
+  await page.goto(e2eStartPath,{waitUntil:'domcontentloaded'});
   await page.getByTestId('nav-club').waitFor();
   return {context,page};
 }

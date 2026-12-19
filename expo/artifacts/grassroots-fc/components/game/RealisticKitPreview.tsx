@@ -21,6 +21,7 @@ export type RendererProps = {
   plan: KitRenderPlan;
   frame: Frame;
   onError: (error: Error) => void;
+  onReady: () => void;
   testID?: string;
 };
 type RendererComponent = React.ComponentType<RendererProps>;
@@ -44,7 +45,12 @@ export const RealisticKitPreview = memo(function RealisticKitPreview({
   const [status, setStatus] = useState<LoadStatus>('loading');
   const [error, setError] = useState<string | null>(null);
   const [Renderer, setRenderer] = useState<RendererComponent | null>(null);
+  const [readyAssetKey, setReadyAssetKey] = useState<string | null>(null);
   const [frame, setFrame] = useState<Frame>({ width: 0, height: 0 });
+  const requiresSleeves = plan.patternShapes.some(shape => shape.image === 'shirt-sleeves.png');
+  const assetKey = piece === 'shortsocks'
+    ? 'shortsocks'
+    : `${plan.collarPrefix}:${requiresSleeves ? 'sleeves' : 'standard'}:${plan.sponsorText ? 'sponsor' : 'plain'}`;
 
   const handleLayout = useCallback((event: LayoutChangeEvent) => {
     const { width, height } = event.nativeEvent.layout;
@@ -59,6 +65,10 @@ export const RealisticKitPreview = memo(function RealisticKitPreview({
     setError(renderError.message);
     setStatus('error');
   }, []);
+
+  const handleRendererReady = useCallback(() => {
+    setReadyAssetKey(assetKey);
+  }, [assetKey]);
 
   useEffect(() => {
     let mounted = true;
@@ -95,7 +105,9 @@ export const RealisticKitPreview = memo(function RealisticKitPreview({
   }, [handleRendererError, piece]);
 
   const resolvedTestID = testID ?? `realistic-${piece}-preview`;
-  const useNativeFallback = shouldUseSvgFallback(Platform.OS, status);
+  const artworkReady = readyAssetKey === assetKey;
+  const useSvgFallback = shouldUseSvgFallback(Platform.OS, status, artworkReady);
+  const canMountRenderer = status === 'ready' && Renderer && frame.width > 0 && frame.height > 0;
 
   return (
     <View
@@ -104,7 +116,7 @@ export const RealisticKitPreview = memo(function RealisticKitPreview({
       onLayout={handleLayout}
       accessibilityLabel={piece === 'shirt' ? 'Realistic shirt preview' : 'Realistic shorts and socks preview'}
     >
-      {useNativeFallback ? (
+      {useSvgFallback && !canMountRenderer ? (
         <SvgKitFallback
           piece={piece}
           kit={kit}
@@ -116,7 +128,7 @@ export const RealisticKitPreview = memo(function RealisticKitPreview({
         <View testID={`${resolvedTestID}-error`} style={styles.message}>
           <Text style={styles.errorText}>Skia failed to load: {error}</Text>
         </View>
-      ) : status === 'loading' || !Renderer || frame.width <= 0 || frame.height <= 0 ? (
+      ) : !canMountRenderer ? (
         <View testID={`${resolvedTestID}-loading`} style={styles.message}>
           <Text style={styles.loadingText}>
             {status === 'loading'
@@ -127,16 +139,30 @@ export const RealisticKitPreview = memo(function RealisticKitPreview({
           </Text>
         </View>
       ) : (
-        <SkiaRendererBoundary onError={handleRendererError}>
-          <Renderer
-            kit={kit}
-            badge={badge}
-            plan={plan}
-            frame={frame}
-            onError={handleRendererError}
-            testID={piece === 'shirt' ? 'realistic-shirt-canvas' : 'realistic-shortsocks-canvas'}
-          />
-        </SkiaRendererBoundary>
+        <>
+          <SkiaRendererBoundary onError={handleRendererError}>
+            <Renderer
+              kit={kit}
+              badge={badge}
+              plan={plan}
+              frame={frame}
+              onError={handleRendererError}
+              onReady={handleRendererReady}
+              testID={piece === 'shirt' ? 'realistic-shirt-canvas' : 'realistic-shortsocks-canvas'}
+            />
+          </SkiaRendererBoundary>
+          {useSvgFallback && Platform.OS === 'web' && (
+            <View pointerEvents="none" style={styles.placeholderOverlay}>
+              <SvgKitFallback
+                piece={piece}
+                kit={kit}
+                badge={badge}
+                sponsor={Boolean(sponsorText)}
+                testID={`${resolvedTestID}-svg-fallback`}
+              />
+            </View>
+          )}
+        </>
       )}
     </View>
   );
@@ -201,6 +227,11 @@ const styles = StyleSheet.create({
   preview: {
     width: '100%',
     height: '100%',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  placeholderOverlay: {
+    ...StyleSheet.absoluteFill,
     alignItems: 'center',
     justifyContent: 'center',
   },
