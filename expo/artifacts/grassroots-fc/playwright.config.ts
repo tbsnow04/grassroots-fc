@@ -15,7 +15,7 @@ export default defineConfig({
   use:{
     baseURL,
     browserName:'chromium',
-    viewport:{width:390,height:844},
+    viewport:{width:390,height:664},
     isMobile:true,
     hasTouch:true,
     launchOptions:{

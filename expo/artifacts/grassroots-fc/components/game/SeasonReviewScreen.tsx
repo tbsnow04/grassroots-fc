@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import colors from '@/constants/colors';
+import colors, { compact } from '@/constants/colors';
 import { DIVISIONS } from '@/game/league';
 import { academyCapacity } from '@/game/academy';
 import { hasFacility } from '@/game/progression';
@@ -166,7 +166,7 @@ export function SeasonReviewScreen({
       {step===1&&<>
         <Panel title="Board objectives">
           <View style={styles.objectiveTitle}>
-            <Ionicons name={objective.main.completed?'checkmark-circle':'close-circle'} size={20}
+            <Ionicons name={objective.main.completed?'checkmark-circle':'close-circle'} size={compact(20)}
               color={objective.main.completed?c.primary:c.destructive}
               accessibilityLabel={objective.main.completed?'Met':'Missed'}/>
             <Text style={styles.objectiveText}>Main goal · {objective.main.completed?'Met':'Missed'}</Text>
@@ -175,7 +175,7 @@ export function SeasonReviewScreen({
           <Note>Reward {money(objective.mainCashReward)} · fans {objective.mainFanChange>0?'+':''}{objective.mainFanChange}</Note>
           <View style={styles.rule}/>
           <View style={styles.objectiveTitle}>
-            <Ionicons name={objective.side.completed?'checkmark-circle':'close-circle'} size={20}
+            <Ionicons name={objective.side.completed?'checkmark-circle':'close-circle'} size={compact(20)}
               color={objective.side.completed?c.primary:c.destructive}
               accessibilityLabel={objective.side.completed?'Met':'Missed'}/>
             <Text style={styles.objectiveText}>Side goal · {objective.side.completed?'Met':'Missed'}</Text>
@@ -269,14 +269,14 @@ export function SeasonReviewScreen({
   </View>;
 }
 const styles=StyleSheet.create({
-  screen:{flex:1,width:'100%',maxWidth:900,alignSelf:'center',backgroundColor:c.background},
-  header:{minHeight:48,paddingHorizontal:colors.space[3],paddingVertical:colors.space[1],
+  screen:{flex:1,width:'100%',maxWidth:compact(900),alignSelf:'center',backgroundColor:c.background},
+  header:{minHeight:compact(48,44),paddingHorizontal:colors.space[3],paddingVertical:colors.space[1],
     flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:colors.space[2]},
   eyebrow:{fontSize:colors.text.xs,fontWeight:'700',letterSpacing:.7,color:c.mutedForeground},
   title:{paddingHorizontal:colors.space[3],paddingBottom:colors.space[2],fontSize:colors.text.xl,
     fontWeight:'700',color:c.foreground},
   progressRow:{flexDirection:'row',gap:colors.space[1],paddingHorizontal:colors.space[3],paddingBottom:colors.space[2]},
-  progressTrack:{height:4,flex:1,borderRadius:2,backgroundColor:c.border},
+  progressTrack:{height:compact(4),flex:1,borderRadius:compact(2),backgroundColor:c.border},
   progressDone:{backgroundColor:c.primary},
   scroll:{flex:1,minHeight:0},
   content:{paddingHorizontal:colors.space[2],paddingBottom:colors.space[3],gap:colors.space[2]},
@@ -288,28 +288,28 @@ const styles=StyleSheet.create({
   tableHeader:{flexDirection:'row',alignItems:'center',paddingVertical:colors.space[1],
     borderBottomWidth:1,borderColor:c.border},
   tableHeading:{fontWeight:'700',color:c.mutedForeground},
-  tableRow:{minHeight:34,flexDirection:'row',alignItems:'center',gap:colors.space[1],
+  tableRow:{minHeight:compact(34),flexDirection:'row',alignItems:'center',gap:colors.space[1],
     paddingHorizontal:colors.space[1],borderLeftWidth:3,borderLeftColor:'transparent',borderBottomWidth:1,borderColor:c.border},
   promotedRow:{borderLeftColor:c.primary,backgroundColor:c.accent},
   relegatedRow:{borderLeftColor:c.destructive,backgroundColor:c.relegated},
-  tablePosition:{width:24,fontSize:colors.text.sm,color:c.mutedForeground,fontVariant:['tabular-nums']},
+  tablePosition:{width:compact(24),fontSize:colors.text.sm,color:c.mutedForeground,fontVariant:['tabular-nums']},
   tableName:{flex:1,minWidth:0,fontSize:colors.text.sm,color:c.foreground},
-  tablePoints:{width:28,textAlign:'right',fontSize:colors.text.sm,fontWeight:'700',color:c.foreground},
-  movementLabel:{width:36,textAlign:'right',fontSize:9,fontWeight:'800'},
+  tablePoints:{width:compact(28),textAlign:'right',fontSize:colors.text.sm,fontWeight:'700',color:c.foreground},
+  movementLabel:{width:compact(36),textAlign:'right',fontSize:compact(9),fontWeight:'800'},
   promotedText:{color:c.primary},relegatedText:{color:c.destructive},
   sectionLabel:{paddingTop:colors.space[1],fontSize:colors.text.xs,fontWeight:'700',color:c.mutedForeground},
-  objectiveTitle:{minHeight:30,flexDirection:'row',alignItems:'center',gap:colors.space[1]},
+  objectiveTitle:{minHeight:compact(30),flexDirection:'row',alignItems:'center',gap:colors.space[1]},
   objectiveText:{fontSize:colors.text.md,fontWeight:'700',color:c.foreground},
-  developmentRow:{minHeight:34,flexDirection:'row',alignItems:'center',justifyContent:'space-between',
+  developmentRow:{minHeight:compact(34),flexDirection:'row',alignItems:'center',justifyContent:'space-between',
     gap:colors.space[2],borderBottomWidth:1,borderColor:c.border},
   developmentName:{flex:1,minWidth:0,fontSize:colors.text.sm,fontWeight:'700'},
   developmentValue:{fontSize:colors.text.sm,fontWeight:'700',fontVariant:['tabular-nums']},
   rule:{height:1,backgroundColor:c.border,marginVertical:colors.space[1]},
   awardGrid:{gap:colors.space[2]},
-  awardCard:{padding:colors.space[2],gap:3,borderWidth:1,borderColor:c.border,borderRadius:colors.radius,
+  awardCard:{padding:colors.space[2],gap:compact(3),borderWidth:1,borderColor:c.border,borderRadius:colors.radius,
     backgroundColor:c.card},
   awardName:{fontSize:colors.text.md,fontWeight:'700',color:c.foreground},
-  contractRow:{minHeight:48,flexDirection:'row',alignItems:'center',justifyContent:'space-between',
+  contractRow:{minHeight:compact(48,44),flexDirection:'row',alignItems:'center',justifyContent:'space-between',
     gap:colors.space[2],borderBottomWidth:1,borderColor:c.border},
   contractCopy:{flex:1,minWidth:0},
   contractName:{fontSize:colors.text.md,fontWeight:'600',color:c.foreground},

@@ -1,5 +1,6 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
+import Animated, { FadeInUp, SlideInLeft, SlideInRight, ZoomIn, useAnimatedStyle, useReducedMotion, useSharedValue, withSequence, withTiming } from 'react-native-reanimated';
 import { useGame } from '@/context/GameContext';
 import { buildFacility, ownClub } from '@/game/game';
 import { DIVISIONS, divisionState, sortedTable, prizeMoney } from '@/game/league';
@@ -13,19 +14,28 @@ import {
 } from '@/game/progression';
 import { currentClubPosition } from '@/game/objectives';
 import { academyAgeLimitPlayers } from '@/game/academy';
-import { Button, Line, money, Note, Panel, s } from './UI';
+import { AnimatedProgress, Button, Line, money, Note, Panel, s } from './UI';
 import { AppText as Text } from './AppText';
 import { duplicateSurnamePlayerIds, formatPlayerName, formatPlayerNamesInText } from './playerBadges';
-import colors from '@/constants/colors';
+import colors, { compact } from '@/constants/colors';
 import { ClubBadge } from './ClubBadge';
 import { RealisticKitPreview } from './RealisticKitPreview';
 export function ClubPanel({onPlayMatch,onViewLatestMatch,onOpenAcademy,onOpenInjuries,onOpenEndingContracts,onOpenSeasonReview,onEditIdentity,
-  showMatchPreview=true,showClubDetails=true}:{
+  onOpenGround,onOpenFinances,showMatchPreview=true,showClubDetails=true}:{
   onPlayMatch:()=>void;onViewLatestMatch:()=>void;onOpenAcademy:()=>void;onOpenInjuries:()=>void;
   onOpenEndingContracts:()=>void;onOpenSeasonReview:()=>void;onEditIdentity?:()=>void;
+  onOpenGround?:()=>void;onOpenFinances?:()=>void;
   showMatchPreview?:boolean;showClubDetails?:boolean;
 }) {
   const {game}=useGame();
+  const reduceMotion=useReducedMotion();
+  const kickScale=useSharedValue(1);
+  useEffect(()=>{
+    if(!reduceMotion&&showMatchPreview)kickScale.value=withSequence(
+      withTiming(1.035,{duration:240}),withTiming(1,{duration:360}),
+    );
+  },[reduceMotion,showMatchPreview,game?.round,kickScale]);
+  const kickPulseStyle=useAnimatedStyle(()=>({transform:[{scale:kickScale.value}]}));
   if(!game) return null;
   const league=divisionState(game);
   const club=ownClub(game),fixture=game.round<14
@@ -40,6 +50,17 @@ export function ClubPanel({onPlayMatch,onViewLatestMatch,onOpenAcademy,onOpenInj
     (result.homeId===club.id&&result.awayId===club.rivalId)
       ||(result.awayId===club.id&&result.homeId===club.rivalId),
   );
+  const lastDerby=derbyHistory.at(-1);
+  const latestMatchIsPair=Boolean(game.lastMatch&&opponent
+    &&((game.lastMatch.homeId===club.id&&game.lastMatch.awayId===opponent.id)
+      ||(game.lastMatch.awayId===club.id&&game.lastMatch.homeId===opponent.id)));
+  const lastMeeting=isDerby?lastDerby:latestMatchIsPair?game.lastMatch:undefined;
+  const lastMeetingText=(teamId:string|undefined)=>{
+    if(!lastMeeting||!teamId)return 'No previous meeting';
+    const scored=lastMeeting.homeId===teamId?lastMeeting.homeGoals:lastMeeting.awayGoals;
+    const conceded=lastMeeting.homeId===teamId?lastMeeting.awayGoals:lastMeeting.homeGoals;
+    return `${scored>conceded?'Won':scored===conceded?'Drew':'Lost'} ${scored}–${conceded}`;
+  };
   const derbyRecord=derbyHistory.reduce((record,result)=>{
     const ownGoals=result.homeId===club.id?result.homeGoals:result.awayGoals;
     const rivalGoals=result.homeId===club.id?result.awayGoals:result.homeGoals;
@@ -49,12 +70,64 @@ export function ClubPanel({onPlayMatch,onViewLatestMatch,onOpenAcademy,onOpenInj
     return record;
   },{wins:0,draws:0,losses:0});
   const position=sortedTable(league.table).findIndex(t=>t.clubId===club.id)+1;
+  const groundStep=PROGRESSION[game.progressIndex]??PROGRESSION[0]!;
+  const nextGroundStep=PROGRESSION[game.progressIndex+1];
+  const groundCapacity=stadiumCapacity(game);
   const injuredCount=club.squad.filter(player=>player.injury>0).length;
   const suspendedCount=club.squad.filter(player=>player.ban>0).length;
   const expiring=club.squad.filter(player=>player.contract.endSeason<=game.season);
   const last=game.lastMatch,summary=game.summaries.at(-1);
   const overdue=academyAgeLimitPlayers(game),approaching=game.academy.players.filter(p=>p.age===18&&!p.onLoan);
   return <>
+    {showClubDetails&&<View testID="club-dashboard" style={styles.clubDashboard}>
+      <Animated.View entering={reduceMotion?undefined:FadeInUp.duration(300)}>
+        <View style={styles.groundHero}>
+          <View style={styles.groundHeroCopy}>
+            <Text style={styles.groundKicker}>YOUR GROUND · {money(game.cash)}</Text>
+            <Text style={styles.groundTitle}>{groundStep.label}</Text>
+            <Text style={styles.groundStage}>Stage {game.progressIndex+1} of {PROGRESSION.length} · {club.groundStyle??'Club'} ground · {groundCapacity.toLocaleString()} seats</Text>
+            <AnimatedProgress progress={(game.progressIndex+1)/PROGRESSION.length} color={colors.light.accent}
+              trackColor="rgba(255,255,255,.3)" style={styles.groundProgress}/>
+          </View>
+        </View>
+      </Animated.View>
+      {!!nextGroundStep&&<Animated.View entering={reduceMotion?undefined:FadeInUp.delay(70).duration(300)}>
+        <Pressable testID="club-next-build-card" accessibilityRole="button" accessibilityLabel={`Next build ${nextGroundStep.label}, ${money(progressionCost(game.progressIndex+1))}. Open ground development`}
+          onPress={onOpenGround} style={styles.nextBuildCard}>
+          <View style={styles.nextBuildHead}><Text style={styles.nextBuildTitle}>Next: {nextGroundStep.label}</Text>
+            <Text style={styles.nextBuildCost}>{money(progressionCost(game.progressIndex+1))}</Text></View>
+          <Text style={styles.nextBuildEffect}>{nextGroundStep.effect}</Text>
+          <View style={styles.buildAction}><Text style={styles.buildActionText}>View ground development</Text></View>
+        </Pressable>
+      </Animated.View>}
+      <View style={styles.clubTileGrid}>
+        <Animated.View entering={reduceMotion?undefined:FadeInUp.delay(120).duration(280)} style={styles.clubTileWrap}>
+          <Pressable testID="club-tile-finances" accessibilityRole="button" onPress={onOpenFinances} style={styles.clubTile}>
+            <Text style={styles.clubTileIcon}>£</Text><Text style={styles.clubTileLabel}>Finances</Text>
+            <Text style={styles.clubTileValue}>{money(game.totals.operatingNet)}</Text><Text style={styles.clubTileNote}>Operating net</Text>
+          </Pressable>
+        </Animated.View>
+        <Animated.View entering={reduceMotion?undefined:FadeInUp.delay(160).duration(280)} style={styles.clubTileWrap}>
+          <Pressable testID="club-tile-facilities" accessibilityRole="button" onPress={onOpenGround} style={styles.clubTile}>
+            <Text style={styles.clubTileIcon}>F</Text><Text style={styles.clubTileLabel}>Facilities</Text>
+            <Text style={styles.clubTileValue}>{game.facilities.length} built</Text><Text style={styles.clubTileNote}>Club development</Text>
+          </Pressable>
+        </Animated.View>
+        <Animated.View entering={reduceMotion?undefined:FadeInUp.delay(200).duration(280)} style={styles.clubTileWrap}>
+          <View style={styles.clubTile}>
+            <Text style={styles.clubTileIcon}>B</Text><Text style={styles.clubTileLabel}>Board objectives</Text>
+            <Text style={styles.clubTileValue}>{game.objectives.main.completed?'On track':'In progress'}</Text>
+            <Text numberOfLines={2} style={styles.clubTileNote}>{game.objectives.main.title}</Text>
+          </View>
+        </Animated.View>
+        <Animated.View entering={reduceMotion?undefined:FadeInUp.delay(240).duration(280)} style={styles.clubTileWrap}>
+          <Pressable testID="club-edit-identity" accessibilityRole="button" onPress={onEditIdentity} style={styles.clubTile}>
+            <Text style={styles.clubTileIcon}>K</Text><Text style={styles.clubTileLabel}>Kits and badge</Text>
+            <Text numberOfLines={1} style={styles.clubTileValue}>{club.name}</Text><Text style={styles.clubTileNote}>Edit club identity</Text>
+          </Pressable>
+        </Animated.View>
+      </View>
+    </View>}
     {showClubDetails&&(game.academy.candidates.length>0||overdue.length>0||approaching.length>0)&&<Panel title="Youth Academy notice">
       {game.academy.candidates.length>0&&<Note>{game.academy.candidates.length} candidates are waiting for a decision. Any unsigned candidates are released when the first match is played.</Note>}
       {approaching.length>0&&<Note>{approaching.map(p=>formatPlayerName(p,duplicateIds)).join(', ')} {approaching.length===1?'is':'are'} 18. Plan promotion or release before the following season.</Note>}
@@ -69,57 +142,64 @@ export function ClubPanel({onPlayMatch,onViewLatestMatch,onOpenAcademy,onOpenInj
       <Text style={s.text}>{summary?.outcome??'Season complete'} · finished {game.lastSeasonReview.position} in {DIVISIONS[game.lastSeasonReview.division]!.name}.</Text>
       <Button title="Last season review" secondary id="club-last-season-review" onPress={onOpenSeasonReview}/>
     </Panel>}
-    {showMatchPreview&&<Panel title={fixture&&opponent?'Next match':'Season review'}>
+    {showMatchPreview&&<Panel title={fixture&&opponent?'Match preview':'Season review'}>
       {fixture&&opponent
         ?<>
-      <Note>{DIVISIONS[game.division]!.name} · Season {game.season} · Round {game.round+1} of 14</Note>
-      <View testID="next-match-teams" style={styles.nextMatchTeams}>
-        <View testID="next-match-home" style={styles.nextMatchTeam}>
-          <ClubBadge testID="next-match-home-badge" club={home?club:opponent} size={24}/>
-          <Text testID="next-match-home-name" numberOfLines={1} ellipsizeMode="tail"
-            style={styles.nextMatchTeamName}>{home?club.name:opponent.name}</Text>
+      <View style={[styles.matchStage,{backgroundColor:club.identity?.home.main??colors.light.primary}]}>
+        <View style={[styles.matchStageAway,{backgroundColor:opponent.identity?.away.main??'#2861b2'}]}/>
+        <Text style={styles.matchEyebrow}>ROUND {game.round+1} · SAT 15:00</Text>
+        <Text style={styles.matchTitle}>{isDerby?(club.derbyName??'Derby day'):'Matchday'}</Text>
+        <View testID="next-match-teams" style={styles.matchTeams}>
+          <View testID="next-match-home" style={styles.matchTeam}>
+            {homeIdentity&&<Animated.View key={`home-kit-${game.round}`} style={styles.matchKit}
+              entering={reduceMotion?undefined:SlideInLeft.duration(420)}>
+              <RealisticKitPreview testID="next-match-home-shirt" kit={homeIdentity.home} badge={homeIdentity.badge} piece="shirt"/>
+            </Animated.View>}
+            <View style={styles.matchTeamNameRow}><ClubBadge testID="next-match-home-badge" club={home?club:opponent} size={22}/>
+              <Text testID="next-match-home-name" numberOfLines={1} style={styles.matchTeamName}>{home?club.name:opponent.name}</Text></View>
+            <Text style={styles.matchForm}>{(()=>{const form=league.table.find(row=>row.clubId===homeTeam?.id);return form?`${form.w}W ${form.d}D ${form.l}L`:'No form yet';})()}</Text>
+          </View>
+          <Animated.View entering={reduceMotion?undefined:ZoomIn.duration(300)} style={styles.vsBadge}><Text style={styles.vsBadgeText}>VS</Text></Animated.View>
+          <View testID="next-match-away" style={styles.matchTeam}>
+            {awayIdentity&&<Animated.View key={`away-kit-${game.round}`} style={styles.matchKit}
+              entering={reduceMotion?undefined:SlideInRight.duration(420)}>
+              <RealisticKitPreview testID="next-match-away-shirt" kit={awayIdentity.away} badge={awayIdentity.badge} piece="shirt"/>
+            </Animated.View>}
+            <View style={styles.matchTeamNameRow}><ClubBadge testID="next-match-away-badge" club={home?opponent:club} size={22}/>
+              <Text testID="next-match-away-name" numberOfLines={1} style={styles.matchTeamName}>{home?opponent.name:club.name}</Text></View>
+            <Text style={styles.matchForm}>{(()=>{const form=league.table.find(row=>row.clubId===awayTeam?.id);return form?`${form.w}W ${form.d}D ${form.l}L`:'No form yet';})()}</Text>
+          </View>
         </View>
-        <Text style={styles.nextMatchVs}>vs</Text>
-        <View testID="next-match-away" style={[styles.nextMatchTeam,styles.nextMatchTeamAway]}>
-          <ClubBadge testID="next-match-away-badge" club={home?opponent:club} size={24}/>
-          <Text testID="next-match-away-name" numberOfLines={1} ellipsizeMode="tail"
-            style={[styles.nextMatchTeamName,styles.nextMatchAwayName]}>{home?opponent.name:club.name}</Text>
-        </View>
+        {isDerby&&<Text style={styles.derbyLabel}>DERBY · {club.derbyName??'Local rivalry'}</Text>}
       </View>
-      {homeIdentity&&awayIdentity&&<View testID="next-match-kits" style={styles.nextMatchKits}>
-        <View testID="next-match-home-kit" style={styles.nextMatchKit}>
-          <RealisticKitPreview
-            testID="next-match-home-shirt"
-            kit={homeIdentity.home}
-            badge={homeIdentity.badge}
-            piece="shirt"
-          />
-        </View>
-        <View testID="next-match-away-kit" style={[styles.nextMatchKit,styles.nextMatchKitAway]}>
-          <RealisticKitPreview
-            testID="next-match-away-shirt"
-            kit={awayIdentity.away}
-            badge={awayIdentity.badge}
-            piece="shirt"
-          />
-        </View>
-      </View>}
-      {isDerby&&<Text style={styles.derbyLabel}>DERBY · {club.derbyName??'Local rivalry'}</Text>}
-      <Line label="Venue" value={home?'Home · Snowfield Park':'Away'}/>
-      <Line label="Your team / opponent rating" value={`${teamStrength(club).toFixed(0)} / ${teamStrength(opponent).toFixed(0)}`}/>
-      <Line label="Selected players" value={`${startingXI(club).length} / 11`}/>
+      <View style={styles.comparisonCard}>
+        <CompareLine label="League position" left={`${position}${position===1?'st':position===2?'nd':position===3?'rd':'th'}`}
+          right={`${sortedTable(league.table).findIndex(row=>row.clubId===opponent.id)+1}${sortedTable(league.table).findIndex(row=>row.clubId===opponent.id)+1===1?'st':sortedTable(league.table).findIndex(row=>row.clubId===opponent.id)+1===2?'nd':sortedTable(league.table).findIndex(row=>row.clubId===opponent.id)+1===3?'rd':'th'}`}/>
+        <CompareLine label="Squad rating" left={teamStrength(club).toFixed(0)} right={teamStrength(opponent).toFixed(0)}/>
+        <CompareLine label="Season form · W / D / L" left={`${sortedTable(league.table).find(row=>row.clubId===homeTeam?.id)?.w??0} / ${sortedTable(league.table).find(row=>row.clubId===homeTeam?.id)?.d??0} / ${sortedTable(league.table).find(row=>row.clubId===homeTeam?.id)?.l??0}`}
+          right={`${sortedTable(league.table).find(row=>row.clubId===awayTeam?.id)?.w??0} / ${sortedTable(league.table).find(row=>row.clubId===awayTeam?.id)?.d??0} / ${sortedTable(league.table).find(row=>row.clubId===awayTeam?.id)?.l??0}`}/>
+        <CompareLine label="Last meeting" left={lastMeetingText(homeTeam?.id)} right={lastMeetingText(awayTeam?.id)}/>
+        <View style={styles.atmosphereHead}><Text style={styles.atmosphereLabel}>Atmosphere</Text>
+          <Text style={styles.atmosphereValue}>{club.fanInterest>=75?'Electric':club.fanInterest>=45?'Lively':'Building'} · {Math.round(club.fanInterest)}</Text></View>
+        <AnimatedProgress progress={club.fanInterest/100} color={colors.light.accent}
+          trackColor={colors.light.secondary} style={styles.atmosphereTrack}/>
+      </View>
+      <View style={styles.keyPlayers}>
+        {[club,opponent].map((side,index)=>{
+          const player=startingXI(side).slice().sort((a,b)=>b.overall-a.overall)[0];
+          return <View key={side.id} style={[styles.keyPlayer,index===1&&styles.keyPlayerAway]}>
+            <Text style={styles.keyLabel}>KEY PLAYER</Text><Text numberOfLines={1} style={styles.keyName}>{player?formatPlayerName(player,duplicateIds):'No starter selected'}</Text>
+            <Text style={styles.keyMeta}>{player?`${player.subPosition} · ${player.overall} OVR`:'Set your lineup'}</Text>
+          </View>;
+        })}
+      </View>
       {startingXI(club).length<11&&<Note>Your side is short because of injuries or suspensions. Change formation or recruit cover; unavailable players will not play.</Note>}
-      <Button title="Play next match" id="play-match" onPress={onPlayMatch}/>
+      <Animated.View style={kickPulseStyle}><Button title="Pick lineup and kick off" id="play-match" onPress={onPlayMatch}/></Animated.View>
       <Note>Saves the first half before playback. Other fixtures finish after your half-time decision.</Note>
         </>
         :<Note>All 14 rounds are complete. Open the season review to see the final tables and start the next season.</Note>}
     </Panel>}
-    {showClubDetails&&<Panel title="Club overview">
-      <Line label="League position" value={`${position} / 8`}/>
-      <Line label="Cash" value={money(game.cash)}/>
-      <Line label="Fans" value={`${club.fanInterest.toFixed(0)} / 100`}/>
-      <Line label="Squad / average age" value={`${club.squad.length} players / ${averageAge(club.squad).toFixed(1)}`}/>
-      {onEditIdentity&&<Button title="Refresh kits and badge" secondary id="club-edit-identity" onPress={onEditIdentity}/>}
+    {showClubDetails&&<Panel title="Squad and club links">
       {club.rivalId&&<Line label={`${game.clubs.find(item=>item.id===club.rivalId)?.name??'Local rival'} derby record`}
         value={`${derbyRecord.wins}–${derbyRecord.draws}–${derbyRecord.losses}`}/>}
       {game.round>=7&&expiring.length>0&&<Pressable
@@ -262,8 +342,13 @@ export function GroundPanel() {
   const {game,act}=useGame();if(!game) return null;
   const entry=PROGRESSION[game.progressIndex]??PROGRESSION.at(-1)!,next=PROGRESSION[game.progressIndex+1];
   return <>
-    <Panel title="Snowfield Park">
-      <View accessibilityLabel="Grey stadium placeholder" style={styles.placeholder}><Text style={s.note}>Stadium placeholder</Text></View>
+    <Panel title="Ground development">
+      <View testID="ground-stadium-stage" accessibilityLabel={`${entry.label} ground placeholder`} style={styles.placeholder}>
+        <Text style={styles.placeholderTitle}>{entry.label}</Text>
+        <Text style={styles.placeholderDetail}>Stage {game.progressIndex+1} of {PROGRESSION.length} · {ownClub(game).groundStyle??'Club'} ground · {stadiumCapacity(game).toLocaleString()} seats</Text>
+        <AnimatedProgress progress={(game.progressIndex+1)/PROGRESSION.length} color={colors.light.primary}
+          trackColor={colors.light.border} style={styles.placeholderProgress}/>
+      </View>
       <Line label="Current stadium step" value={`${game.progressIndex+1}/17 · ${entry.label}`}/>
       <Line label="Ground capacity / access" value={`${stadiumCapacity(game).toLocaleString()} / ${accessCapacity(game).toLocaleString()}`}/>
       <Line label="Attendance demand" value={desiredAttendance(ownClub(game).fanInterest).toLocaleString()}/>
@@ -294,20 +379,76 @@ export function GroundPanel() {
 }
 const styles=StyleSheet.create({
   nextMatchTeams:{width:'100%',flexDirection:'row',flexWrap:'nowrap',alignItems:'center',gap:colors.space[1]},
+  matchStage:{position:'relative',overflow:'hidden',minHeight:compact(260),borderRadius:compact(16),padding:compact(14),alignItems:'center',justifyContent:'flex-start'},
+  matchStageAway:{position:'absolute',top:0,right:0,bottom:0,width:'52%',opacity:.88},
+  matchEyebrow:{fontSize:compact(10),fontWeight:'700',letterSpacing:1,color:'#f8f7f3',marginTop:compact(4)},
+  matchTitle:{fontFamily:'Fraunces_600SemiBold',fontSize:compact(24),color:'#ffffff',marginTop:compact(2)},
+  matchTeams:{flex:1,width:'100%',flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:compact(6)},
+  matchTeam:{flex:1,minWidth:0,alignItems:'center',justifyContent:'flex-end',gap:compact(4)},
+  matchKit:{width:'100%',height:compact(150)},
+  matchTeamNameRow:{flexDirection:'row',alignItems:'center',justifyContent:'center',gap:compact(4),maxWidth:'100%'},
+  matchTeamName:{flexShrink:1,fontSize:compact(12),fontWeight:'700',color:'#ffffff'},
+  matchForm:{fontSize:compact(10),fontWeight:'700',color:'rgba(255,255,255,.8)'},
+  vsBadge:{position:'absolute',left:'50%',top:'44%',marginLeft:-compact(24),width:compact(48),height:compact(48),borderRadius:compact(24),backgroundColor:colors.light.accent,alignItems:'center',justifyContent:'center'},
+  vsBadgeText:{fontFamily:'Fraunces_600SemiBold',fontSize:compact(17),color:colors.light.primary},
+  comparisonCard:{marginTop:-compact(14),zIndex:1,backgroundColor:colors.light.card,borderWidth:1,borderColor:colors.light.border,borderRadius:compact(16),paddingHorizontal:compact(12),paddingVertical:compact(6)},
+  compareLine:{minHeight:compact(34),flexDirection:'row',alignItems:'center',justifyContent:'space-between',borderBottomWidth:StyleSheet.hairlineWidth,borderColor:colors.light.border},
+  compareSide:{width:'30%',fontSize:compact(12),fontWeight:'700',color:colors.light.foreground},
+  compareCenter:{flex:1,textAlign:'center',fontSize:compact(11),color:colors.light.mutedForeground},
+  atmosphereHead:{flexDirection:'row',justifyContent:'space-between',paddingTop:compact(8),paddingBottom:compact(4)},
+  atmosphereLabel:{fontSize:compact(11),fontWeight:'600',color:colors.light.mutedForeground},
+  atmosphereValue:{fontSize:compact(11),fontWeight:'700',color:colors.light.yellow},
+  atmosphereTrack:{height:compact(7),borderRadius:compact(8),backgroundColor:colors.light.secondary,overflow:'hidden'},
+  atmosphereFill:{height:'100%',backgroundColor:colors.light.accent,borderRadius:compact(8)},
+  keyPlayers:{flexDirection:'row',gap:compact(8)},
+  keyPlayer:{flex:1,minWidth:0,paddingVertical:compact(6)},
+  keyPlayerAway:{alignItems:'flex-end',borderLeftWidth:1,borderColor:colors.light.border,paddingLeft:compact(8)},
+  keyLabel:{fontSize:compact(9),fontWeight:'700',letterSpacing:.7,color:colors.light.mutedForeground},
+  keyName:{fontFamily:'Fraunces_600SemiBold',fontSize:compact(16),color:colors.light.foreground},
+  keyMeta:{fontSize:compact(11),color:colors.light.mutedForeground},
   nextMatchTeam:{flex:1,minWidth:0,flexDirection:'row',alignItems:'center',gap:colors.space[1]},
   nextMatchTeamAway:{flexDirection:'row-reverse'},
   nextMatchTeamName:{flex:1,minWidth:0,flexShrink:1,fontSize:colors.text.sm,fontWeight:'700',
     color:colors.light.foreground},
   nextMatchAwayName:{textAlign:'right'},
   nextMatchVs:{flexShrink:0,fontSize:colors.text.xs,color:colors.light.mutedForeground},
-  nextMatchKits:{width:'100%',height:78,flexDirection:'row',justifyContent:'space-between',alignItems:'center'},
-  nextMatchKit:{width:'46%',height:72,alignItems:'center',justifyContent:'center'},
+  nextMatchKits:{width:'100%',height:compact(78),flexDirection:'row',justifyContent:'space-between',alignItems:'center'},
+  nextMatchKit:{width:'46%',height:compact(72),alignItems:'center',justifyContent:'center'},
   nextMatchKitAway:{flexDirection:'row-reverse'},
   derbyLabel:{fontSize:colors.text.xs,fontWeight:'700',letterSpacing:.6,color:colors.light.primary},
-  placeholder:{height:150,backgroundColor:colors.light.placeholder,alignItems:'center',justifyContent:'center'},
-  availabilityLink:{minHeight:40,justifyContent:'center',paddingVertical:colors.space[1]},
+  placeholder:{minHeight:compact(126),padding:colors.space[3],backgroundColor:colors.light.placeholder,alignItems:'flex-start',justifyContent:'center',borderRadius:colors.radius},
+  placeholderTitle:{fontFamily:'Fraunces_600SemiBold',fontSize:compact(22),color:colors.light.foreground},
+  placeholderDetail:{fontSize:colors.text.sm,fontWeight:'600',color:colors.light.mutedForeground},
+  placeholderProgress:{marginTop:compact(10)},
+  clubDashboard:{gap:compact(10),marginBottom:compact(4)},
+  groundHero:{minHeight:compact(138),overflow:'hidden',justifyContent:'center',borderRadius:compact(16),backgroundColor:colors.light.placeholder},
+  groundHeroCopy:{padding:colors.space[3],gap:compact(3)},
+  groundKicker:{fontSize:compact(9),fontWeight:'700',letterSpacing:.8,color:colors.light.mutedForeground},
+  groundTitle:{fontFamily:'Fraunces_600SemiBold',fontSize:compact(23),color:colors.light.foreground},
+  groundStage:{fontSize:compact(11),fontWeight:'600',color:colors.light.mutedForeground},
+  groundProgress:{marginTop:compact(7),height:compact(7),borderRadius:compact(8)},
+  nextBuildCard:{padding:compact(12),borderRadius:compact(16),borderWidth:1,borderColor:colors.light.border,backgroundColor:colors.light.card,gap:compact(6)},
+  nextBuildHead:{flexDirection:'row',justifyContent:'space-between',alignItems:'center',gap:compact(5)},
+  nextBuildTitle:{fontFamily:'Fraunces_600SemiBold',fontSize:compact(16),color:colors.light.foreground},
+  nextBuildCost:{fontSize:compact(14),fontWeight:'800',color:colors.light.foreground,fontVariant:['tabular-nums']},
+  nextBuildEffect:{fontSize:compact(12),lineHeight:compact(16),color:colors.light.mutedForeground},
+  buildAction:{minHeight:44,alignItems:'center',justifyContent:'center',borderRadius:compact(12),backgroundColor:colors.light.primary},
+  buildActionText:{fontFamily:'Fraunces_600SemiBold',fontSize:compact(14),color:colors.light.primaryForeground},
+  clubTileGrid:{flexDirection:'row',flexWrap:'wrap',gap:compact(8)},
+  clubTileWrap:{width:'48.5%'},
+  clubTile:{width:'100%',minHeight:compact(106),padding:compact(10),borderRadius:compact(16),borderWidth:1,borderColor:colors.light.border,backgroundColor:colors.light.card},
+  clubTileIcon:{width:compact(30),height:compact(30),overflow:'hidden',textAlign:'center',textAlignVertical:'center',borderRadius:compact(10),backgroundColor:colors.light.primary,color:colors.light.accent,fontSize:compact(19),fontWeight:'700'},
+  clubTileLabel:{fontSize:compact(11),color:colors.light.mutedForeground,marginTop:compact(5)},
+  clubTileValue:{fontSize:compact(17),fontWeight:'800',color:colors.light.foreground,fontVariant:['tabular-nums']},
+  clubTileNote:{fontSize:compact(10),color:colors.light.mutedForeground},
+  availabilityLink:{minHeight:44,justifyContent:'center',paddingVertical:colors.space[1]},
   availabilityText:{fontSize:colors.text.sm,fontWeight:'600',color:colors.light.destructive},
-  contractExpiryLink:{minHeight:40,justifyContent:'center',paddingVertical:colors.space[1]},
+  contractExpiryLink:{minHeight:44,justifyContent:'center',paddingVertical:colors.space[1]},
   contractExpiryText:{fontSize:colors.text.sm,fontWeight:'700',color:colors.light.primary},
-  leagueRow:{minHeight:56,justifyContent:'center',borderBottomWidth:1,borderColor:colors.light.border,paddingVertical:colors.space[1]},
+  leagueRow:{minHeight:44,justifyContent:'center',borderBottomWidth:1,borderColor:colors.light.border,paddingVertical:colors.space[1]},
 });
+
+function CompareLine({label,left,right}:{label:string;left:string;right:string}) {
+  return <View style={styles.compareLine}><Text style={styles.compareSide}>{left}</Text>
+    <Text style={styles.compareCenter}>{label}</Text><Text style={[styles.compareSide,{textAlign:'right'}]}>{right}</Text></View>;
+}

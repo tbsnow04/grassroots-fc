@@ -145,7 +145,7 @@ test('full-time reports use plain timeline names and the shared aligned statisti
   assert.match(timelineSource,/styles\.statsHome/);
   assert.match(timelineSource,/styles\.statsLabel/);
   assert.match(timelineSource,/styles\.statsAway/);
-  assert.match(timelineSource,/event:\{gap:colors\.space\[1\],minHeight:36,justifyContent:'center'\}/);
+  assert.match(timelineSource,/event:\{gap:colors\.space\[1\],minHeight:compact\(36\),justifyContent:'center'\}/);
 });
 
 test('match ratings use event-derived emoji markers without redundant stat labels',()=>{
@@ -202,7 +202,9 @@ test('Club screen warns about intake deadlines and the age-19 academy rule',()=>
 });
 
 test('Ground screen shows only current and next stadium steps with independent facilities',()=>{
-  assert.match(clubSource,/Panel title="Snowfield Park"/);
+  assert.match(clubSource,/Panel title="Ground development"/);
+  assert.match(clubSource,/testID="ground-stadium-stage"/);
+  assert.match(clubSource,/accessibilityLabel=\{`\$\{entry\.label\} ground placeholder`\}/);
   assert.match(clubSource,/Current stadium step/);
   assert.match(clubSource,/progressionCost\(game\.progressIndex\+1\)/);
   assert.doesNotMatch(clubSource,/17-step stadium path/);

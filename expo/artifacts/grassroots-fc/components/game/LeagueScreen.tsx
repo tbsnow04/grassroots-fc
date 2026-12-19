@@ -1,5 +1,7 @@
 import React, { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import Animated, { FadeInUp, LinearTransition, useReducedMotion } from 'react-native-reanimated';
+import { compact } from '@/constants/colors';
 import { useGame } from '@/context/GameContext';
 import { DIVISIONS, divisionState, sortedTable } from '@/game/league';
 import { averageAge } from '@/game/players';
@@ -7,15 +9,19 @@ import { ClubBadge } from './ClubBadge';
 import { AppText as Text } from './AppText';
 import { clubTheme } from './clubTheme';
 import { duplicateSurnamePlayerIds, formatPlayerName } from './playerBadges';
+import { AnimatedCount } from './UI';
+import type { MatchResult, TableRow } from '@/game/types';
 
 const serif='Fraunces_600SemiBold',sans='Inter_400Regular',medium='Inter_600SemiBold',bold='Inter_700Bold';
 export function LeagueScreen() {
   const {game}=useGame();
+  const reduceMotion=useReducedMotion();
   const [selectedDivision,setSelectedDivision]=useState<number|null>(null);
   const [selectedClub,setSelectedClub]=useState<string|null>(null);
   if(!game)return null;
   const division=selectedDivision??game.division,theme=clubTheme(game.clubs.find(club=>club.id===game.ownClubId));
   const state=divisionState(game,division),rows=sortedTable(state.table);
+  const previousRanks=game.round>0&&game.lastRound.length?previousRoundRanks(state.table,game.lastRound):null;
   const selected=game.clubs.find(club=>club.id===selectedClub);
   const selectedDuplicateIds=selected?duplicateSurnamePlayerIds(selected.squad):new Set<number>();
   return <View testID="league-screen" style={styles.root}>
@@ -50,7 +56,11 @@ export function LeagueScreen() {
         const promoted=index<2&&division<DIVISIONS.length-1;
         const relegated=index>=rows.length-2&&division>0;
         const goalDifference=row.gf-row.ga;
-        return <Pressable key={row.clubId} testID={`league-club-row-${row.clubId}`}
+        const previousPosition=previousRanks?.get(row.clubId);
+        const movement=previousPosition===undefined?0:previousPosition-(index+1);
+        return <Animated.View key={row.clubId} layout={reduceMotion?undefined:LinearTransition.duration(380)}
+          entering={reduceMotion?undefined:FadeInUp.delay(Math.min(index*24,180)).duration(320)}>
+        <Pressable testID={`league-club-row-${row.clubId}`}
           accessibilityRole="button" accessibilityLabel={`Open ${club.name} squad. Position ${index+1}, ${row.p} played, ${row.w} wins, ${row.d} draws, ${row.l} losses, ${row.pts} points`}
           accessibilityState={{selected:selectedClub===club.id}}
           onPress={()=>setSelectedClub(selectedClub===club.id?null:club.id)}
@@ -68,6 +78,7 @@ export function LeagueScreen() {
               <View style={styles.clubNameLine}>
                 <Text numberOfLines={1} style={[styles.clubName,{color:mine?theme.onPrimary:theme.text,fontFamily:mine?bold:medium}]}>{club.name}</Text>
                 {(promoted||relegated)&&<Text style={[styles.zoneTag,{backgroundColor:promoted?'#278454':'#c44739'}]}>{promoted?'↑':'↓'}</Text>}
+                {!!movement&&<Text style={[styles.movementTag,{backgroundColor:movement>0?'#278454':'#c44739'}]}>{movement>0?'▲':'▼'} {Math.abs(movement)}</Text>}
               </View>
               <View style={styles.recordDots} accessibilityElementsHidden>
                 <Record label="W" value={row.w} color={mine?'#5bb881':'#278454'} muted={mine}/>
@@ -78,8 +89,8 @@ export function LeagueScreen() {
           </View>
           <Text style={[styles.numCol,styles.number,{color:mine?theme.onPrimary:theme.text}]}>{row.p}</Text>
           <Text style={[styles.gdCol,styles.number,{color:mine?theme.onPrimary:theme.text}]}>{goalDifference>0?'+':''}{goalDifference}</Text>
-          <Text style={[styles.pointsCol,styles.points,{color:mine?theme.accent:theme.text}]}>{row.pts}</Text>
-        </Pressable>;
+          <AnimatedCount value={row.pts} style={[styles.pointsCol,styles.points,{color:mine?theme.accent:theme.text}]}/>
+        </Pressable></Animated.View>;
       })}
     </View>
     <View style={styles.legend}>
@@ -111,7 +122,7 @@ export function LeagueScreen() {
         </View>;
       }):<Text style={[styles.selectedDetail,{color:theme.muted}]}>The season is complete. Review the final table before starting the next season.</Text>}
       {!!game.lastRound.length&&<>
-        <Text style={[styles.secondaryTitle,{color:theme.text,marginTop:8}]}>Latest results</Text>
+        <Text style={[styles.secondaryTitle,{color:theme.text,marginTop:compact(8)}]}>Latest results</Text>
         {game.lastRound.map(result=>{
           const home=game.clubs.find(team=>team.id===result.homeId)!;
           const away=game.clubs.find(team=>team.id===result.awayId)!;
@@ -136,50 +147,65 @@ function Legend({color,label}:{color:string;label:string}) {
   return <View style={styles.legendItem}><View style={[styles.legendSwatch,{backgroundColor:color}]}/>
     <Text style={styles.legendText}>{label}</Text></View>;
 }
+function previousRoundRanks(current:TableRow[],results:MatchResult[]):Map<string,number> {
+  const previous=current.map(row=>({...row}));
+  for(const result of results) {
+    const home=previous.find(row=>row.clubId===result.homeId);
+    const away=previous.find(row=>row.clubId===result.awayId);
+    if(!home||!away)continue;
+    home.p-=1;home.gf-=result.homeGoals;home.ga-=result.awayGoals;
+    away.p-=1;away.gf-=result.awayGoals;away.ga-=result.homeGoals;
+    if(result.homeGoals>result.awayGoals){home.w-=1;home.pts-=3;away.l-=1;}
+    else if(result.homeGoals<result.awayGoals){away.w-=1;away.pts-=3;home.l-=1;}
+    else{home.d-=1;home.pts-=1;away.d-=1;away.pts-=1;}
+  }
+  return new Map(sortedTable(previous).map((row,index)=>[row.clubId,index+1]));
+}
 const styles=StyleSheet.create({
-  root:{gap:10,paddingBottom:12},
-  leagueHeader:{marginHorizontal:-8,marginTop:-8,paddingHorizontal:18,paddingTop:18,paddingBottom:16,borderBottomLeftRadius:26,borderBottomRightRadius:26},
-  season:{fontFamily:bold,fontSize:11,letterSpacing:.8},
-  divisionTitle:{fontFamily:serif,fontSize:34,lineHeight:40,marginTop:2},
-  chips:{flexDirection:'row',gap:7,paddingTop:11},
-  chip:{height:36,paddingHorizontal:15,borderRadius:20,alignItems:'center',justifyContent:'center'},
-  chipText:{fontFamily:medium,fontSize:13},
-  tableCard:{marginHorizontal:4,backgroundColor:'#ffffff',borderWidth:1,borderRadius:18,overflow:'hidden',
-    shadowColor:'#26324a',shadowOpacity:.07,shadowRadius:10,shadowOffset:{width:0,height:3},elevation:2},
-  tableHead:{height:35,flexDirection:'row',alignItems:'center',paddingRight:10},
-  headerText:{fontFamily:medium,fontSize:11,textAlign:'center'},
-  positionCol:{width:37,flexShrink:0,textAlign:'center'},
-  clubCol:{flex:1,minWidth:0,flexDirection:'row',alignItems:'center',gap:8},
-  numCol:{width:32,flexShrink:0,textAlign:'center'},
-  gdCol:{width:43,flexShrink:0,textAlign:'center'},
-  pointsCol:{width:37,flexShrink:0,textAlign:'right'},
-  row:{minHeight:50,flexDirection:'row',alignItems:'center',paddingRight:10},
-  zone:{width:3,alignSelf:'stretch',borderTopRightRadius:3,borderBottomRightRadius:3,marginRight:2},
-  positionText:{fontFamily:medium,fontSize:13},
-  nameAndRecord:{flex:1,minWidth:0,gap:3},
-  clubNameLine:{flexDirection:'row',alignItems:'center',gap:5,minWidth:0},
-  clubName:{fontSize:14,flexShrink:1},
-  zoneTag:{overflow:'hidden',color:'#ffffff',fontFamily:bold,fontSize:9,borderRadius:5,paddingHorizontal:4,paddingVertical:1},
-  recordDots:{flexDirection:'row',alignItems:'center',gap:6},
-  recordItem:{flexDirection:'row',alignItems:'center',gap:3},
-  recordDot:{width:8,height:8,borderRadius:5},
-  recordValue:{fontFamily:bold,fontSize:9,fontVariant:['tabular-nums']},
-  number:{fontFamily:bold,fontSize:13,fontVariant:['tabular-nums']},
-  points:{fontFamily:bold,fontSize:17,fontVariant:['tabular-nums']},
-  legend:{minHeight:24,flexDirection:'row',alignItems:'center',gap:14,paddingHorizontal:10},
-  legendItem:{flexDirection:'row',alignItems:'center',gap:5},
-  legendSwatch:{width:10,height:10,borderRadius:2},
-  legendText:{fontFamily:sans,fontSize:12,color:'#4b5565'},
-  wdlLegend:{fontFamily:sans,fontSize:10,marginLeft:'auto'},
-  selectedCard:{marginHorizontal:4,padding:12,borderWidth:1,borderRadius:16,backgroundColor:'#ffffff',gap:6},
-  selectedTitle:{flexDirection:'row',alignItems:'center',gap:9},
-  selectedName:{fontFamily:serif,fontSize:18},
-  selectedDetail:{fontFamily:sans,fontSize:12},
-  playerDetail:{fontFamily:sans,fontSize:11,lineHeight:17,borderTopWidth:StyleSheet.hairlineWidth,borderColor:'#e8e6df',paddingVertical:3},
-  secondaryCard:{marginHorizontal:4,padding:12,borderWidth:1,borderRadius:16,backgroundColor:'#ffffff',gap:4},
-  secondaryTitle:{fontFamily:serif,fontSize:17,marginBottom:3},
-  fixtureRow:{minHeight:29,flexDirection:'row',alignItems:'center',gap:5},
-  fixtureClub:{flex:1,minWidth:0,fontFamily:sans,fontSize:10},
-  vs:{fontFamily:medium,fontSize:9},
-  resultScore:{width:34,textAlign:'center',fontFamily:bold,fontSize:12,fontVariant:['tabular-nums']},
+  root:{gap:compact(10),paddingBottom:compact(12)},
+  leagueHeader:{marginHorizontal:-compact(8),marginTop:-compact(8),paddingHorizontal:compact(18),paddingTop:compact(18),paddingBottom:compact(16),borderBottomLeftRadius:compact(26),borderBottomRightRadius:compact(26)},
+  season:{fontFamily:bold,fontSize:compact(11),letterSpacing:.8},
+  divisionTitle:{fontFamily:serif,fontSize:compact(34),lineHeight:compact(40),marginTop:compact(2)},
+  chips:{flexDirection:'row',gap:compact(7),paddingTop:compact(11)},
+  chip:{minHeight:44,paddingHorizontal:compact(15),borderRadius:compact(20),alignItems:'center',justifyContent:'center'},
+  chipText:{fontFamily:medium,fontSize:compact(13)},
+  tableCard:{marginHorizontal:compact(4),backgroundColor:'#ffffff',borderWidth:1,borderRadius:compact(18),overflow:'hidden',
+    shadowColor:'#26324a',shadowOpacity:.07,shadowRadius:compact(10),shadowOffset:{width:0,height:compact(3)},elevation:2},
+  tableHead:{height:compact(35),flexDirection:'row',alignItems:'center',paddingRight:compact(10)},
+  headerText:{fontFamily:medium,fontSize:compact(11),textAlign:'center'},
+  positionCol:{width:compact(37),flexShrink:0,textAlign:'center'},
+  clubCol:{flex:1,minWidth:0,flexDirection:'row',alignItems:'center',gap:compact(8)},
+  numCol:{width:compact(32),flexShrink:0,textAlign:'center'},
+  gdCol:{width:compact(43),flexShrink:0,textAlign:'center'},
+  pointsCol:{width:compact(37),flexShrink:0,textAlign:'right'},
+  row:{minHeight:44,flexDirection:'row',alignItems:'center',paddingRight:compact(10)},
+  zone:{width:compact(3),alignSelf:'stretch',borderTopRightRadius:compact(3),borderBottomRightRadius:compact(3),marginRight:compact(2)},
+  positionText:{fontFamily:medium,fontSize:compact(13)},
+  nameAndRecord:{flex:1,minWidth:0,gap:compact(3)},
+  clubNameLine:{flexDirection:'row',alignItems:'center',gap:compact(5),minWidth:0},
+  clubName:{fontSize:compact(14),flexShrink:1},
+  zoneTag:{overflow:'hidden',color:'#ffffff',fontFamily:bold,fontSize:compact(9),borderRadius:compact(5),paddingHorizontal:compact(4),paddingVertical:compact(1)},
+  movementTag:{overflow:'hidden',color:'#ffffff',fontFamily:bold,fontSize:compact(9),borderRadius:compact(5),paddingHorizontal:compact(4),paddingVertical:compact(1)},
+  recordDots:{flexDirection:'row',alignItems:'center',gap:compact(6)},
+  recordItem:{flexDirection:'row',alignItems:'center',gap:compact(3)},
+  recordDot:{width:compact(8),height:compact(8),borderRadius:compact(5)},
+  recordValue:{fontFamily:bold,fontSize:compact(9),fontVariant:['tabular-nums']},
+  number:{fontFamily:bold,fontSize:compact(13),fontVariant:['tabular-nums']},
+  points:{fontFamily:bold,fontSize:compact(17),fontVariant:['tabular-nums']},
+  legend:{minHeight:compact(24),flexDirection:'row',alignItems:'center',gap:compact(14),paddingHorizontal:compact(10)},
+  legendItem:{flexDirection:'row',alignItems:'center',gap:compact(5)},
+  legendSwatch:{width:compact(10),height:compact(10),borderRadius:compact(2)},
+  legendText:{fontFamily:sans,fontSize:compact(12),color:'#4b5565'},
+  wdlLegend:{fontFamily:sans,fontSize:compact(10),marginLeft:'auto'},
+  selectedCard:{marginHorizontal:compact(4),padding:compact(12),borderWidth:1,borderRadius:compact(16),backgroundColor:'#ffffff',gap:compact(6)},
+  selectedTitle:{flexDirection:'row',alignItems:'center',gap:compact(9)},
+  selectedName:{fontFamily:serif,fontSize:compact(18)},
+  selectedDetail:{fontFamily:sans,fontSize:compact(12)},
+  playerDetail:{fontFamily:sans,fontSize:compact(11),lineHeight:compact(17),borderTopWidth:StyleSheet.hairlineWidth,borderColor:'#e8e6df',paddingVertical:compact(3)},
+  secondaryCard:{marginHorizontal:compact(4),padding:compact(12),borderWidth:1,borderRadius:compact(16),backgroundColor:'#ffffff',gap:compact(4)},
+  secondaryTitle:{fontFamily:serif,fontSize:compact(17),marginBottom:compact(3)},
+  fixtureRow:{minHeight:compact(29),flexDirection:'row',alignItems:'center',gap:compact(5)},
+  fixtureClub:{flex:1,minWidth:0,fontFamily:sans,fontSize:compact(10)},
+  vs:{fontFamily:medium,fontSize:compact(9)},
+  resultScore:{width:compact(34),textAlign:'center',fontFamily:bold,fontSize:compact(12),fontVariant:['tabular-nums']},
 });

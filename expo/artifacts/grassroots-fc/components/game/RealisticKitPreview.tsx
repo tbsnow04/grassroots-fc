@@ -13,6 +13,7 @@ import { getKitRenderPlan, type KitRenderPlan } from './kitRenderPlan';
 import { shouldUseSvgFallback } from './rendererFallback';
 import { ensureSkiaRuntime } from './skiaRuntime';
 import { AppText as Text } from './AppText';
+import { compact } from '@/constants/colors';
 
 type KitPiece = 'shirt' | 'shortsocks';
 type Frame = { width: number; height: number };
@@ -239,22 +240,22 @@ const styles = StyleSheet.create({
   message: {
     alignItems: 'center',
     justifyContent: 'center',
-    padding: 12,
+    padding: compact(12),
   },
   fallbackShortsocks: {
     width: '100%',
     height: '100%',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 4,
+    gap: compact(4),
   },
   loadingText: {
     color: '#5f6762',
-    fontSize: 12,
+    fontSize: compact(12),
   },
   errorText: {
     color: '#a1263d',
-    fontSize: 12,
+    fontSize: compact(12),
     textAlign: 'center',
   },
 });

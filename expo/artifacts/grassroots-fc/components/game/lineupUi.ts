@@ -1,4 +1,4 @@
-import colors from '../../constants/colors';
+import colors, { compact } from '../../constants/colors';
 import type { TacticalFit, FitLabel } from '../../game/tactics';
 import type { Formation, PlayStyle } from '../../game/types';
 
@@ -13,7 +13,7 @@ export function shirtNumber(formation:Formation,slot:number):number {
 }
 
 export function lineupPitchHeight(usableViewportHeight:number):number {
-  return Math.max(360,Math.min(448,Math.round(usableViewportHeight*.55)));
+  return Math.max(compact(360),Math.min(colors.layout.pitchHeight,Math.round(usableViewportHeight*.55)));
 }
 
 export function currentTacticalFitLabel(

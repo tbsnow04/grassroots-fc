@@ -1,6 +1,7 @@
 import React from 'react';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Pressable, StyleSheet, View } from 'react-native';
+import Animated, { FadeInUp, useReducedMotion } from 'react-native-reanimated';
 import { useGame } from '@/context/GameContext';
 import { ownClub } from '@/game/game';
 import { DIVISIONS, divisionState, sortedTable } from '@/game/league';
@@ -10,12 +11,15 @@ import { academyAgeLimitPlayers } from '@/game/academy';
 import { ClubBadge } from './ClubBadge';
 import { AppText as Text } from './AppText';
 import { clubTheme } from './clubTheme';
+import { compact } from '@/constants/colors';
+import { AnimatedCount, AnimatedProgress } from './UI';
 
 const serif='Fraunces_600SemiBold',sans='Inter_400Regular',medium='Inter_600SemiBold',bold='Inter_700Bold';
 export function HomeScreen({onOpenMatch,onOpenLeague,onOpenClub,onOpenSquad,onOpenAcademy}:{
   onOpenMatch:()=>void;onOpenLeague:()=>void;onOpenClub:()=>void;onOpenSquad:()=>void;onOpenAcademy:()=>void;
 }) {
   const {game}=useGame();
+  const reduceMotion=useReducedMotion();
   if(!game)return null;
   const club=ownClub(game),theme=clubTheme(club),league=divisionState(game),table=sortedTable(league.table);
   const ownRow=league.table.find(row=>row.clubId===club.id);
@@ -45,10 +49,12 @@ export function HomeScreen({onOpenMatch,onOpenLeague,onOpenClub,onOpenSquad,onOp
     <Text style={[styles.formLabel,{color:theme.onPrimary}]}>{label} <Text style={styles.formNumber}>{value}</Text></Text>
   </View>;
   return <View testID="home-screen" style={styles.root}>
+    <Animated.View entering={reduceMotion?undefined:FadeInUp.duration(380)}>
     <LinearGradient colors={[theme.primaryDeep,theme.primary]} start={{x:0,y:0}} end={{x:1,y:1}} style={styles.hero}>
       <View style={styles.kickerRow}>
         <Text style={[styles.kicker,{color:theme.accent}]}>SEASON {game.season} · ROUND {Math.min(game.round+1,14)} OF 14</Text>
-        <Text style={[styles.kicker,{color:theme.onPrimary}]}>{game.cash<0?'-':''}£{Math.abs(game.cash).toLocaleString('en-GB')}</Text>
+        <AnimatedCount style={[styles.kicker,{color:theme.onPrimary}]} value={game.cash}
+          format={n=>`${n<0?'-':''}£${Math.abs(n).toLocaleString('en-GB')}`}/>
       </View>
       <View style={styles.heroClub}>
         <View style={styles.badgeWrap}>
@@ -66,8 +72,9 @@ export function HomeScreen({onOpenMatch,onOpenLeague,onOpenClub,onOpenSquad,onOp
         </View>
       </View>
     </LinearGradient>
+    </Animated.View>
 
-    <View style={[styles.matchCard,{borderColor:theme.border}]} testID="home-next-match-card">
+    <Animated.View entering={reduceMotion?undefined:FadeInUp.delay(65).duration(380)} style={[styles.matchCard,{borderColor:theme.border}]} testID="home-next-match-card">
       <View style={styles.cardHeader}>
         <Text style={[styles.cardTitle,{color:theme.text}]}>{fixture&&opponent?'Next match':'Season review'}</Text>
         {fixture&&opponent&&opponent.id===club.rivalId&&<View style={[styles.derbyPill,{backgroundColor:theme.accent}]}>
@@ -95,9 +102,7 @@ export function HomeScreen({onOpenMatch,onOpenLeague,onOpenClub,onOpenSquad,onOp
           <Text style={[styles.attendanceTitle,{color:theme.text}]}>{atHome?'Expected attendance':'Expected away following'}</Text>
           <Text style={[styles.attendanceCount,{color:theme.muted}]}>{attendance.toLocaleString('en-GB')} / {capacity.toLocaleString('en-GB')}</Text>
         </View>
-        <View style={[styles.track,{backgroundColor:'#e8e6df'}]}>
-          <View style={[styles.fill,{width:`${Math.max(3,attendanceFill*100)}%`,backgroundColor:theme.primary}]}/>
-        </View>
+        <AnimatedProgress progress={attendanceFill} color={theme.primary} trackColor="#e8e6df" style={styles.track}/>
         <Pressable testID="home-go-to-match" accessibilityRole="button" onPress={onOpenMatch}
           style={({pressed})=>[styles.primaryAction,{backgroundColor:theme.primary,opacity:pressed?.82:1}]}>
           <Text style={[styles.primaryActionText,{color:theme.onPrimary}]}>Go to match</Text>
@@ -109,14 +114,15 @@ export function HomeScreen({onOpenMatch,onOpenLeague,onOpenClub,onOpenSquad,onOp
           <Text style={[styles.primaryActionText,{color:theme.onPrimary}]}>Open club</Text>
         </Pressable>
       </>}
-    </View>
+    </Animated.View>
 
-    <View style={styles.statsRow}>
+    <Animated.View entering={reduceMotion?undefined:FadeInUp.delay(120).duration(380)} style={styles.statsRow}>
       <StatTile label="Position" value={`${position}${ordinal(position)}`} note={DIVISIONS[game.division]!.name} theme={theme}/>
-      <StatTile label="Fans" value={String(Math.round(club.fanInterest))} note="Fan interest" theme={theme}/>
-      <StatTile label="Squad" value={String(club.squad.length)} note={injured?`${injured} injured`:'First team'} theme={theme}/>
-    </View>
+      <StatTile label="Fans" value={Math.round(club.fanInterest)} note="Fan interest" theme={theme}/>
+      <StatTile label="Squad" value={club.squad.length} note={injured?`${injured} injured`:'First team'} theme={theme}/>
+    </Animated.View>
 
+    <Animated.View entering={reduceMotion?undefined:FadeInUp.delay(180).duration(380)}>
     <Pressable testID="home-news-card" accessibilityRole="button" onPress={news.action}
       style={({pressed})=>[styles.newsCard,{backgroundColor:theme.primary,opacity:pressed?.86:1}]}>
       <View style={[styles.newsIcon,{backgroundColor:theme.accent}]}>
@@ -128,6 +134,7 @@ export function HomeScreen({onOpenMatch,onOpenLeague,onOpenClub,onOpenSquad,onOp
       </View>
       <Text style={[styles.newsAction,{color:theme.accent}]}>{news.label}</Text>
     </Pressable>
+    </Animated.View>
     <Pressable accessibilityRole="button" testID="home-view-league" onPress={onOpenLeague} style={styles.leagueLink}>
       <Text style={[styles.leagueLinkText,{color:theme.primary}]}>View the table</Text>
       <Text style={[styles.leagueArrow,{color:theme.primary}]}>›</Text>
@@ -138,64 +145,66 @@ function ordinal(value:number) {
   const mod=value%100;
   return mod>=11&&mod<=13?'th':value%10===1?'st':value%10===2?'nd':value%10===3?'rd':'th';
 }
-function StatTile({label,value,note,theme}:{label:string;value:string;note:string;theme:ReturnType<typeof clubTheme>}) {
+function StatTile({label,value,note,theme}:{label:string;value:string|number;note:string;theme:ReturnType<typeof clubTheme>}) {
   return <View style={[styles.statTile,{borderColor:theme.border}]}>
     <Text style={[styles.statLabel,{color:theme.muted}]}>{label}</Text>
-    <Text style={[styles.statValue,{color:theme.text}]}>{value}</Text>
+    {typeof value==='number'
+      ?<AnimatedCount style={[styles.statValue,{color:theme.text}]} value={value}/>
+      :<Text style={[styles.statValue,{color:theme.text}]}>{value}</Text>}
     <Text numberOfLines={1} style={[styles.statNote,{color:theme.muted}]}>{note}</Text>
   </View>;
 }
 const styles=StyleSheet.create({
-  root:{gap:12,paddingBottom:10},
-  hero:{marginHorizontal:-8,marginTop:-8,paddingHorizontal:20,paddingTop:18,paddingBottom:32,borderBottomLeftRadius:26,borderBottomRightRadius:26},
-  kickerRow:{flexDirection:'row',justifyContent:'space-between',alignItems:'center',gap:8},
-  kicker:{fontFamily:bold,fontSize:11,letterSpacing:.7,fontVariant:['tabular-nums']},
-  heroClub:{flexDirection:'row',alignItems:'center',gap:14,marginTop:20},
-  badgeWrap:{width:58,height:68,alignItems:'center',justifyContent:'center'},
-  badgeFallback:{width:48,height:56,textAlign:'center',textAlignVertical:'center',fontFamily:bold,fontSize:16},
+  root:{gap:compact(12),paddingBottom:compact(10)},
+  hero:{marginHorizontal:-compact(8),marginTop:-compact(8),paddingHorizontal:compact(20),paddingTop:compact(18),paddingBottom:compact(32),borderBottomLeftRadius:compact(26),borderBottomRightRadius:compact(26)},
+  kickerRow:{flexDirection:'row',justifyContent:'space-between',alignItems:'center',gap:compact(8)},
+  kicker:{fontFamily:bold,fontSize:compact(11),letterSpacing:.7,fontVariant:['tabular-nums']},
+  heroClub:{flexDirection:'row',alignItems:'center',gap:compact(14),marginTop:compact(20)},
+  badgeWrap:{width:compact(58),height:compact(68),alignItems:'center',justifyContent:'center'},
+  badgeFallback:{width:compact(48),height:compact(56),textAlign:'center',textAlignVertical:'center',fontFamily:bold,fontSize:compact(16)},
   heroCopy:{flex:1,minWidth:0},
-  clubName:{fontFamily:serif,fontSize:29,lineHeight:34},
-  divisionLine:{fontFamily:bold,fontSize:13,marginTop:3,fontVariant:['tabular-nums']},
-  recordRow:{flexDirection:'row',alignItems:'center',gap:8,marginTop:9},
-  formMark:{flexDirection:'row',alignItems:'center',gap:4},
-  formDot:{width:9,height:9,borderRadius:5},
-  formLabel:{fontFamily:medium,fontSize:11},
+  clubName:{fontFamily:serif,fontSize:compact(29),lineHeight:compact(34)},
+  divisionLine:{fontFamily:bold,fontSize:compact(13),marginTop:compact(3),fontVariant:['tabular-nums']},
+  recordRow:{flexDirection:'row',alignItems:'center',gap:compact(8),marginTop:compact(9)},
+  formMark:{flexDirection:'row',alignItems:'center',gap:compact(4)},
+  formDot:{width:compact(9),height:compact(9),borderRadius:compact(5)},
+  formLabel:{fontFamily:medium,fontSize:compact(11)},
   formNumber:{fontFamily:bold,fontVariant:['tabular-nums']},
-  matchCard:{marginTop:-27,marginHorizontal:6,padding:12,backgroundColor:'#ffffff',borderWidth:1,borderRadius:18,
-    shadowColor:'#26324a',shadowOpacity:.08,shadowRadius:12,shadowOffset:{width:0,height:4},elevation:2},
-  cardHeader:{flexDirection:'row',alignItems:'center',justifyContent:'space-between',marginBottom:10},
-  cardTitle:{fontFamily:serif,fontSize:20},
-  derbyPill:{paddingHorizontal:12,paddingVertical:6,borderRadius:18},
-  derbyText:{fontFamily:medium,fontSize:12},
-  teams:{flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:4},
-  team:{flex:1,minWidth:0,alignItems:'center',gap:3},
-  teamName:{fontFamily:medium,fontSize:13,textAlign:'center',maxWidth:'100%'},
-  teamPosition:{fontFamily:bold,fontSize:11,fontVariant:['tabular-nums']},
-  versus:{width:66,alignItems:'center'},
-  vs:{fontFamily:serif,fontSize:30,lineHeight:34},
-  kickoff:{fontFamily:bold,fontSize:11,fontVariant:['tabular-nums']},
-  attendanceMeta:{flexDirection:'row',justifyContent:'space-between',gap:4,marginTop:13,marginBottom:5},
-  attendanceTitle:{fontFamily:medium,fontSize:12},
-  attendanceCount:{fontFamily:bold,fontSize:12,fontVariant:['tabular-nums']},
-  track:{height:8,borderRadius:8,overflow:'hidden'},
-  fill:{height:'100%',borderRadius:8},
-  primaryAction:{height:48,alignItems:'center',justifyContent:'center',borderRadius:14,marginTop:13},
-  primaryActionText:{fontFamily:serif,fontSize:17},
-  emptyFixture:{fontFamily:sans,fontSize:14,lineHeight:20},
-  statsRow:{flexDirection:'row',gap:8,marginHorizontal:6},
-  statTile:{flex:1,minWidth:0,backgroundColor:'#ffffff',borderWidth:1,borderRadius:16,paddingHorizontal:12,paddingVertical:10,
-    shadowColor:'#26324a',shadowOpacity:.06,shadowRadius:7,shadowOffset:{width:0,height:2},elevation:1},
-  statLabel:{fontFamily:medium,fontSize:12},
-  statValue:{fontFamily:bold,fontSize:24,lineHeight:28,fontVariant:['tabular-nums']},
-  statNote:{fontFamily:sans,fontSize:10,marginTop:2},
-  newsCard:{minHeight:66,marginHorizontal:6,borderRadius:16,padding:12,flexDirection:'row',alignItems:'center',gap:10},
-  newsIcon:{width:38,height:38,borderRadius:12,alignItems:'center',justifyContent:'center'},
-  newsIconText:{fontFamily:bold,fontSize:20},
-  newsCopy:{flex:1,minWidth:0,gap:3},
-  newsTitle:{fontFamily:medium,fontSize:14},
-  newsText:{fontFamily:sans,fontSize:12,lineHeight:16,opacity:.9},
-  newsAction:{fontFamily:medium,fontSize:10},
-  leagueLink:{marginHorizontal:8,minHeight:30,flexDirection:'row',alignItems:'center',justifyContent:'space-between'},
-  leagueLinkText:{fontFamily:medium,fontSize:13},
-  leagueArrow:{fontFamily:sans,fontSize:24,lineHeight:26},
+  matchCard:{marginTop:-compact(27),marginHorizontal:compact(6),padding:compact(12),backgroundColor:'#ffffff',borderWidth:1,borderRadius:compact(18),
+    shadowColor:'#26324a',shadowOpacity:.08,shadowRadius:compact(12),shadowOffset:{width:0,height:compact(4)},elevation:2},
+  cardHeader:{flexDirection:'row',alignItems:'center',justifyContent:'space-between',marginBottom:compact(10)},
+  cardTitle:{fontFamily:serif,fontSize:compact(20)},
+  derbyPill:{paddingHorizontal:compact(12),paddingVertical:compact(6),borderRadius:compact(18)},
+  derbyText:{fontFamily:medium,fontSize:compact(12)},
+  teams:{flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:compact(4)},
+  team:{flex:1,minWidth:0,alignItems:'center',gap:compact(3)},
+  teamName:{fontFamily:medium,fontSize:compact(13),textAlign:'center',maxWidth:'100%'},
+  teamPosition:{fontFamily:bold,fontSize:compact(11),fontVariant:['tabular-nums']},
+  versus:{width:compact(66),alignItems:'center'},
+  vs:{fontFamily:serif,fontSize:compact(30),lineHeight:compact(34)},
+  kickoff:{fontFamily:bold,fontSize:compact(11),fontVariant:['tabular-nums']},
+  attendanceMeta:{flexDirection:'row',justifyContent:'space-between',gap:compact(4),marginTop:compact(13),marginBottom:compact(5)},
+  attendanceTitle:{fontFamily:medium,fontSize:compact(12)},
+  attendanceCount:{fontFamily:bold,fontSize:compact(12),fontVariant:['tabular-nums']},
+  track:{height:compact(8),borderRadius:compact(8),overflow:'hidden'},
+  fill:{height:'100%',borderRadius:compact(8)},
+  primaryAction:{minHeight:44,alignItems:'center',justifyContent:'center',borderRadius:compact(14),marginTop:compact(13)},
+  primaryActionText:{fontFamily:serif,fontSize:compact(17)},
+  emptyFixture:{fontFamily:sans,fontSize:compact(14),lineHeight:compact(20)},
+  statsRow:{flexDirection:'row',gap:compact(8),marginHorizontal:compact(6)},
+  statTile:{flex:1,minWidth:0,backgroundColor:'#ffffff',borderWidth:1,borderRadius:compact(16),paddingHorizontal:compact(12),paddingVertical:compact(10),
+     shadowColor:'#26324a',shadowOpacity:.06,shadowRadius:compact(7),shadowOffset:{width:0,height:compact(2)},elevation:1},
+  statLabel:{fontFamily:medium,fontSize:compact(12)},
+  statValue:{fontFamily:bold,fontSize:compact(24),lineHeight:compact(28),fontVariant:['tabular-nums']},
+  statNote:{fontFamily:sans,fontSize:compact(10),marginTop:compact(2)},
+  newsCard:{minHeight:compact(66),marginHorizontal:compact(6),borderRadius:compact(16),padding:compact(12),flexDirection:'row',alignItems:'center',gap:compact(10)},
+  newsIcon:{width:compact(38),height:compact(38),borderRadius:compact(12),alignItems:'center',justifyContent:'center'},
+  newsIconText:{fontFamily:bold,fontSize:compact(20)},
+  newsCopy:{flex:1,minWidth:0,gap:compact(3)},
+  newsTitle:{fontFamily:medium,fontSize:compact(14)},
+  newsText:{fontFamily:sans,fontSize:compact(12),lineHeight:compact(16),opacity:.9},
+  newsAction:{fontFamily:medium,fontSize:compact(10)},
+  leagueLink:{marginHorizontal:compact(8),minHeight:44,flexDirection:'row',alignItems:'center',justifyContent:'space-between'},
+  leagueLinkText:{fontFamily:medium,fontSize:compact(13)},
+  leagueArrow:{fontFamily:sans,fontSize:compact(24),lineHeight:compact(26)},
 });

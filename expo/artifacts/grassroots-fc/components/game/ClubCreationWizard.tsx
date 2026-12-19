@@ -6,7 +6,7 @@ import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { G, Path, Rect, Svg, SvgXml, Circle } from 'react-native-svg';
 import { Ionicons } from '@expo/vector-icons';
-import colors from '@/constants/colors';
+import colors, { compact } from '@/constants/colors';
 import { createGame } from '@/game/game';
 import { DIVISIONS } from '@/game/league';
 import {
@@ -45,7 +45,7 @@ function Label({children}:{children:React.ReactNode}) {
 }
 function ColorSwatches({selected,onSelect,idPrefix}:{selected:string;onSelect:(value:string)=>void;idPrefix:string}) {
   return <View style={styles.swatches}>
-    {colorEntries.map(([key,value])=><Pressable key={key} testID={`${idPrefix}-${key}`}
+    {colorEntries.map(([key,value])=><Pressable key={key} testID={`${idPrefix}-${key}`} hitSlop={13}
       accessibilityRole="button" accessibilityLabel={`${key} colour`}
       accessibilityState={{selected:selected===value}} onPress={()=>onSelect(value)}
       style={[styles.swatch,{backgroundColor:value,borderColor:selected===value?c.primary:c.border,
@@ -58,7 +58,7 @@ function MiniSymbol({symbol,selected,onPress,id}:{symbol:string;selected?:boolea
   return <Pressable testID={id} disabled={!onPress} accessibilityRole={onPress?'button':undefined}
     accessibilityLabel={item?.label??symbol} accessibilityState={selected===undefined?undefined:{selected}}
     onPress={onPress} style={[styles.symbolCell,selected&&styles.selectedCell]}>
-    <View style={styles.symbolArt}><SvgXml xml={xml} width={30} height={30}/></View>
+     <View style={styles.symbolArt}><SvgXml xml={xml} width={compact(30)} height={compact(30)}/></View>
     <Text numberOfLines={1} style={styles.symbolLabel}>{item?.label??symbol}</Text>
   </Pressable>;
 }
@@ -69,7 +69,7 @@ function SectionChips<T extends string>({values,selected,onSelect,idPrefix,label
 }
 function GroundIllustration({style}:{style:GroundStyle}) {
   const grass=COLOURS.green,sky=COLOURS.sky,navy=COLOURS.navy,brick=COLOURS.claret,metal=COLOURS.black;
-  return <Svg width={120} height={52} viewBox="0 0 120 52">
+  return <Svg width={compact(120)} height={compact(52)} viewBox="0 0 120 52">
     <Rect x="0" y="0" width="120" height="43" fill={sky} opacity=".24"/>
     <Rect x="0" y="43" width="120" height="9" fill={grass}/>
     {style==='Traditional'&&<G fill={brick}>
@@ -168,8 +168,8 @@ export function ClubCreationWizard({onCreate,onSaveIdentity,onCancel,canCancel=f
       {symbolGrid?<>
         <View style={styles.symbolGridTitleRow}>
           <Text style={styles.screenTitle}>Choose a symbol</Text>
-          <Pressable testID="creation-symbol-grid-close" accessibilityRole="button" accessibilityLabel="Back to badge design"
-            onPress={()=>setSymbolGrid(false)}><Text style={styles.closeText}>×</Text></Pressable>
+           <Pressable testID="creation-symbol-grid-close" accessibilityRole="button" accessibilityLabel="Back to badge design"
+             onPress={()=>setSymbolGrid(false)} style={styles.touchLink}><Text style={styles.closeText}>×</Text></Pressable>
         </View>
         <View style={styles.chipWrap}>{CATEGORY_FILTERS.map(category=><PillChip key={category}
           title={category==='All'?'All':SYMBOL_CATEGORY_LABELS[category as SymbolCategory]}
@@ -207,6 +207,7 @@ export function ClubCreationWizard({onCreate,onSaveIdentity,onCancel,canCancel=f
           <Note>Pick from 120 English towns, or type your own.</Note>
           {townFocused&&townSuggestions.length>0&&<View style={styles.suggestionList}>
             {townSuggestions.map(town=><Pressable key={town.name} testID={`town-suggestion-${town.name}`}
+              style={styles.suggestionOption}
               onPress={()=>{const options=previewGame.clubs.filter(club=>club.id!==previewGame.ownClubId&&club.region===town.region).slice(0,4);
                 const rival=options[0];setDraft(current=>({...current,town:town.name,region:town.region,
                   rivalId:rival?.id??'',rivalDistanceMiles:rival?rivalryDistance(town.name,rival.id):0,
@@ -228,7 +229,7 @@ export function ClubCreationWizard({onCreate,onSaveIdentity,onCancel,canCancel=f
             title={ending} selected={draft.ending===ending} id={`creation-ending-${ending.toLowerCase().replaceAll(' ','-')}`}
             onPress={()=>setDraft(current=>({...current,ending}))}/>)}</View>
           <View style={styles.nicknameHeading}><Label>Nickname</Label>
-            <Pressable testID="creation-nickname-custom" onPress={()=>setNicknameEditing(!nicknameEditing)}>
+             <Pressable testID="creation-nickname-custom" onPress={()=>setNicknameEditing(!nicknameEditing)} style={styles.touchLink}>
               <Text style={styles.linkText}>{nicknameEditing?'Suggestions':'Type your own'}</Text>
             </Pressable>
           </View>
@@ -277,7 +278,7 @@ export function ClubCreationWizard({onCreate,onSaveIdentity,onCancel,canCancel=f
             testID={`creation-pattern-${pattern}`} accessibilityRole="button" accessibilityState={{selected:currentKit.pattern===pattern}}
             onPress={()=>setDraft(prev=>({...prev,identity:{...prev.identity,[currentKitKey]:{...prev.identity[currentKitKey],pattern}}}))}
             style={[styles.patternCell,currentKit.pattern===pattern&&styles.selectedCell]}>
-            <SvgXml xml={shirtSvg({...currentKit,pattern})} width={42} height={40}/>
+             <SvgXml xml={shirtSvg({...currentKit,pattern})} width={compact(42)} height={compact(40)}/>
             <Text numberOfLines={1} style={styles.patternText}>{PATTERN_LABELS[pattern]}</Text>
           </Pressable>)}</View>
           <Label>Colours</Label>
@@ -306,7 +307,7 @@ export function ClubCreationWizard({onCreate,onSaveIdentity,onCancel,canCancel=f
         {step===3&&<View style={styles.stepContent}>
           <Text style={styles.screenTitle}>Design your badge</Text>
           <Text style={styles.intro}>Built from your kit colours. Tap a colour below to swap it.</Text>
-          <View style={styles.badgeStage}><SvgXml xml={badgeSvg(badge)} width={174} height={203}/></View>
+          <View style={styles.badgeStage}><SvgXml xml={badgeSvg(badge)} width={compact(174)} height={compact(203)}/></View>
           <Label>Shape</Label>
           <View style={styles.badgeShapeRow}>{BADGE_SHAPES.map(shape=>{
             const shapeBadge={...badge,shape};
@@ -318,12 +319,12 @@ export function ClubCreationWizard({onCreate,onSaveIdentity,onCancel,canCancel=f
                 return {...prev,identity:{...prev.identity,badge:nextBadge}};
               })}
               style={[styles.shapeCard,badge.shape===shape&&styles.selectedCell]}>
-              <SvgXml xml={badgeSvg(shapeBadge,true)} width={42} height={50}/>
+              <SvgXml xml={badgeSvg(shapeBadge,true)} width={compact(42)} height={compact(50)}/>
               <Text style={styles.shapeLabel}>{shape[0]!.toUpperCase()+shape.slice(1)}</Text>
             </Pressable>;
           })}</View>
           <View style={styles.symbolHeader}><Label>Symbol</Label>
-            <Pressable testID="creation-open-symbol-grid" accessibilityRole="button" onPress={()=>setSymbolGrid(true)}>
+             <Pressable testID="creation-open-symbol-grid" accessibilityRole="button" onPress={()=>setSymbolGrid(true)} style={styles.touchLink}>
               <Text style={styles.linkText}>All {SYMBOLS.length} symbols</Text>
             </Pressable>
           </View>
@@ -399,15 +400,15 @@ export function ClubCreationWizard({onCreate,onSaveIdentity,onCancel,canCancel=f
           <Label>What a derby changes</Label>
           <View style={styles.derbyInfo}>
             <View style={styles.derbyInfoLine}>
-              <Ionicons testID="derby-crowd-icon" name="headset-outline" size={20} color={c.primary}/>
+              <Ionicons testID="derby-crowd-icon" name="headset-outline" size={compact(20)} color={c.primary}/>
               <Text style={styles.derbyInfoText}>Derby fixtures are marked on matchday</Text>
             </View>
             <View style={styles.derbyInfoLine}>
-              <Ionicons testID="derby-rivalry-icon" name="trending-up-outline" size={20} color={c.primary}/>
+              <Ionicons testID="derby-rivalry-icon" name="trending-up-outline" size={compact(20)} color={c.primary}/>
               <Text style={styles.derbyInfoText}>A permanent local rivalry against one club</Text>
             </View>
             <View style={styles.derbyInfoLine}>
-              <Ionicons testID="derby-record-icon" name="book-outline" size={20} color={c.primary}/>
+              <Ionicons testID="derby-record-icon" name="book-outline" size={compact(20)} color={c.primary}/>
               <Text style={styles.derbyInfoText}>A head-to-head record in your club history</Text>
             </View>
           </View>
@@ -570,7 +571,7 @@ export function ClubCreationWizard({onCreate,onSaveIdentity,onCancel,canCancel=f
             rivalDistanceMiles:selectedRival?rivalryDistance(draft.town,selectedRival.id):draft.rivalDistanceMiles,
             derbyName:selectedRival?derbyNameFor(candidates.indexOf(selectedRival)):draft.derbyName})}/>}
       {(mode==='edit'||canCancel)&&<Pressable testID={mode==='edit'?'identity-edit-cancel':'creation-cancel'}
-        accessibilityRole="button" onPress={onCancel}>
+        accessibilityRole="button" onPress={onCancel} style={styles.touchLink}>
         <Text style={styles.cancelLink}>{mode==='edit'?'Cancel':'Keep my current club'}</Text>
       </Pressable>}
     </View>}
@@ -607,9 +608,9 @@ function reviewClub(draft:ClubSetup,base:Club):Club {
 
 const styles=StyleSheet.create({
   screen:{flex:1,backgroundColor:c.background},
-  header:{minHeight:58,flexDirection:'row',alignItems:'center',gap:colors.space[2],paddingHorizontal:colors.space[3],paddingBottom:colors.space[1]},
-  backButton:{width:34,height:40,alignItems:'flex-start',justifyContent:'center'},
-  backArrow:{fontSize:34,lineHeight:36,color:c.foreground,fontWeight:'300'},
+  header:{minHeight:compact(58,44),flexDirection:'row',alignItems:'center',gap:colors.space[2],paddingHorizontal:colors.space[3],paddingBottom:colors.space[1]},
+  backButton:{width:44,height:44,alignItems:'flex-start',justifyContent:'center'},
+  backArrow:{fontSize:compact(34),lineHeight:compact(36),color:c.foreground,fontWeight:'300'},
   stepLabel:{fontSize:colors.text.xs,fontWeight:'700',letterSpacing:colors.tracking.wide,color:c.mutedForeground},
   bodyFrame:{flex:1,minHeight:0},
   body:{flex:1},
@@ -618,72 +619,74 @@ const styles=StyleSheet.create({
   screenTitle:{fontSize:colors.text.display,fontWeight:'700',lineHeight:colors.lineHeight.display,color:c.foreground},
   intro:{fontSize:colors.text.md,lineHeight:colors.lineHeight.body,color:c.mutedForeground,marginTop:-colors.space[1]},
   label:{fontSize:colors.text.sm,fontWeight:'700',letterSpacing:colors.tracking.wide,color:c.mutedForeground},
-  input:{minHeight:48,borderWidth:1,borderColor:c.border,borderRadius:colors.radiusLarge,backgroundColor:c.card,
+  input:{minHeight:44,borderWidth:1,borderColor:c.border,borderRadius:colors.radiusLarge,backgroundColor:c.card,
     paddingHorizontal:colors.space[3],fontSize:colors.text.lg,color:c.foreground},
   suggestionList:{borderWidth:1,borderColor:c.border,borderRadius:colors.radius,backgroundColor:c.card,overflow:'hidden'},
+  suggestionOption:{minHeight:44,justifyContent:'center'},
   suggestionText:{padding:colors.space[2],fontSize:colors.text.md,color:c.foreground,borderBottomWidth:1,borderBottomColor:c.border},
   chipWrap:{flexDirection:'row',flexWrap:'wrap',gap:colors.space[1],alignItems:'center'},
   nicknameHeading:{flexDirection:'row',justifyContent:'space-between',alignItems:'center'},
   linkText:{fontSize:colors.text.sm,fontWeight:'700',color:c.primary},
-  identityCard:{minHeight:138,overflow:'hidden',borderRadius:colors.radiusLarge,backgroundColor:COLOURS.navy,padding:colors.space[3],justifyContent:'center'},
+  touchLink:{minHeight:44,minWidth:44,justifyContent:'center',alignItems:'center'},
+  identityCard:{minHeight:compact(138),overflow:'hidden',borderRadius:colors.radiusLarge,backgroundColor:COLOURS.navy,padding:colors.space[3],justifyContent:'center'},
   identityStripes:{position:'absolute',top:0,right:0,bottom:0,left:0,flexDirection:'row',justifyContent:'space-around'},
-  identityStripe:{height:'100%',width:12,backgroundColor:c.card,opacity:.045},
+  identityStripe:{height:'100%',width:compact(12),backgroundColor:c.card,opacity:.045},
   heroKicker:{fontSize:colors.text.sm,fontWeight:'700',letterSpacing:colors.tracking.wide,color:COLOURS.amber},
   heroTitle:{fontSize:colors.text.display,fontWeight:'700',lineHeight:colors.lineHeight.display,color:COLOURS.white},
   heroSub:{fontSize:colors.text.md,color:COLOURS.white,opacity:.86,marginTop:colors.space[1]},
   footer:{paddingHorizontal:colors.space[3],paddingTop:colors.space[2],gap:colors.space[1],backgroundColor:c.background},
   cancelLink:{paddingVertical:colors.space[1],textAlign:'center',fontSize:colors.text.sm,color:c.mutedForeground},
-  segmentTrack:{flexDirection:'row',backgroundColor:c.secondary,borderRadius:colors.radiusLarge,padding:3},
-  segment:{flex:1,minHeight:38,justifyContent:'center',alignItems:'center',borderRadius:colors.radius},
+  segmentTrack:{flexDirection:'row',backgroundColor:c.secondary,borderRadius:colors.radiusLarge,padding:compact(3)},
+  segment:{flex:1,minHeight:44,justifyContent:'center',alignItems:'center',borderRadius:colors.radius},
   segmentSelected:{backgroundColor:c.card},
   segmentText:{fontSize:colors.text.md,color:c.mutedForeground,fontWeight:'500'},
   segmentTextSelected:{color:c.foreground,fontWeight:'700'},
-  kitStage:{minHeight:220,flexDirection:'row',alignItems:'center',justifyContent:'space-around',padding:colors.space[2],
+  kitStage:{minHeight:compact(220),flexDirection:'row',alignItems:'center',justifyContent:'space-around',padding:colors.space[2],
     backgroundColor:c.muted,borderWidth:1,borderColor:c.border,borderRadius:colors.radiusLarge},
-  shirtLarge:{flex:1,height:210,justifyContent:'center',alignItems:'center'},
-  kitSideDetails:{width:94,height:210,alignItems:'center',justifyContent:'center',gap:colors.space[1]},
+  shirtLarge:{flex:1,height:compact(210),justifyContent:'center',alignItems:'center'},
+  kitSideDetails:{width:compact(94),height:compact(210),alignItems:'center',justifyContent:'center',gap:colors.space[1]},
   kitCaption:{fontSize:colors.text.sm,color:c.mutedForeground},
   patternGrid:{flexDirection:'row',flexWrap:'wrap',gap:colors.space[1]},
-  patternCell:{width:'15.5%',minWidth:50,minHeight:66,alignItems:'center',justifyContent:'center',
-    backgroundColor:c.card,borderWidth:1,borderColor:c.border,borderRadius:colors.radius,padding:3},
-  patternText:{fontSize:9,color:c.foreground,textAlign:'center'},
+  patternCell:{width:'15.5%',minWidth:compact(50),minHeight:44,alignItems:'center',justifyContent:'center',
+    backgroundColor:c.card,borderWidth:1,borderColor:c.border,borderRadius:colors.radius,padding:compact(3)},
+  patternText:{fontSize:compact(9),color:c.foreground,textAlign:'center'},
   colorRow:{flexDirection:'row',alignItems:'center',gap:colors.space[1]},
-  colorLabel:{width:46,fontSize:colors.text.sm,color:c.mutedForeground},
-  swatches:{flex:1,flexDirection:'row',justifyContent:'space-between',alignItems:'center',gap:3},
-  swatch:{width:22,height:22,borderRadius:colors.radiusPill},
-  badgeStage:{height:218,alignItems:'center',justifyContent:'center',backgroundColor:c.muted,
+  colorLabel:{width:compact(46),fontSize:colors.text.sm,color:c.mutedForeground},
+  swatches:{flex:1,flexDirection:'row',justifyContent:'space-between',alignItems:'center',gap:compact(3)},
+  swatch:{width:compact(22),height:compact(22),borderRadius:colors.radiusPill},
+  badgeStage:{height:compact(218),alignItems:'center',justifyContent:'center',backgroundColor:c.muted,
     borderWidth:1,borderColor:c.border,borderRadius:colors.radiusLarge},
-  badgeShapeRow:{flexDirection:'row',justifyContent:'space-between',gap:4},
-  shapeCard:{flex:1,minHeight:78,alignItems:'center',justifyContent:'center',backgroundColor:c.card,
+  badgeShapeRow:{flexDirection:'row',justifyContent:'space-between',gap:compact(4)},
+  shapeCard:{flex:1,minHeight:compact(78,44),alignItems:'center',justifyContent:'center',backgroundColor:c.card,
     borderWidth:1,borderColor:c.border,borderRadius:colors.radius,paddingVertical:colors.space[1]},
-  shapeLabel:{fontSize:10,color:c.foreground},
+  shapeLabel:{fontSize:compact(10),color:c.foreground},
   selectedCell:{borderColor:c.primary,borderWidth:2},
   symbolHeader:{flexDirection:'row',alignItems:'center',justifyContent:'space-between'},
-  quickSymbols:{flexDirection:'row',justifyContent:'space-between',gap:4},
-  symbolCell:{width:'13.7%',minHeight:60,alignItems:'center',justifyContent:'center',backgroundColor:c.card,
-    borderWidth:1,borderColor:c.border,borderRadius:colors.radius,padding:2},
-  symbolArt:{width:36,height:36,alignItems:'center',justifyContent:'center'},
-  symbolLabel:{fontSize:9,color:c.foreground},
+  quickSymbols:{flexDirection:'row',justifyContent:'space-between',gap:compact(4)},
+  symbolCell:{width:'13.7%',minHeight:44,alignItems:'center',justifyContent:'center',backgroundColor:c.card,
+    borderWidth:1,borderColor:c.border,borderRadius:colors.radius,padding:compact(2)},
+  symbolArt:{width:compact(36),height:compact(36),alignItems:'center',justifyContent:'center'},
+  symbolLabel:{fontSize:compact(9),color:c.foreground},
   wordingCard:{backgroundColor:c.card,borderWidth:1,borderColor:c.border,borderRadius:colors.radiusLarge,overflow:'hidden'},
-  reviewRow:{minHeight:40,flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:colors.space[2],
+  reviewRow:{minHeight:44,flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:colors.space[2],
     paddingHorizontal:colors.space[2],borderBottomWidth:1,borderColor:c.border},
   reviewLabel:{fontSize:colors.text.md,color:c.mutedForeground},
   reviewValue:{flex:1,fontSize:colors.text.md,fontWeight:'600',color:c.foreground,textAlign:'right'},
   groundChoices:{gap:colors.space[2]},
-  groundCard:{minHeight:78,flexDirection:'row',alignItems:'center',gap:colors.space[2],padding:colors.space[2],
+  groundCard:{minHeight:compact(78,44),flexDirection:'row',alignItems:'center',gap:colors.space[2],padding:colors.space[2],
     backgroundColor:c.card,borderWidth:1,borderColor:c.border,borderRadius:colors.radiusLarge},
   groundCardSelected:{borderColor:c.primary,borderWidth:2},
-  groundText:{flex:1,gap:2},
+  groundText:{flex:1,gap:compact(2)},
   groundTitle:{fontSize:colors.text.lg,fontWeight:'700',color:c.foreground},
   groundDescription:{fontSize:colors.text.sm,lineHeight:colors.lineHeight.compact,color:c.mutedForeground},
-  radio:{width:20,height:20,borderRadius:colors.radiusPill,borderWidth:2,borderColor:c.border,alignItems:'center',justifyContent:'center'},
+  radio:{width:compact(20),height:compact(20),borderRadius:colors.radiusPill,borderWidth:2,borderColor:c.border,alignItems:'center',justifyContent:'center'},
   radioSelected:{borderColor:c.primary},
-  radioDot:{width:10,height:10,borderRadius:colors.radiusPill,backgroundColor:c.primary},
+  radioDot:{width:compact(10),height:compact(10),borderRadius:colors.radiusPill,backgroundColor:c.primary},
   rivalList:{gap:colors.space[1]},
-  rivalCard:{minHeight:76,flexDirection:'row',alignItems:'center',gap:colors.space[2],padding:colors.space[2],
+  rivalCard:{minHeight:compact(76,44),flexDirection:'row',alignItems:'center',gap:colors.space[2],padding:colors.space[2],
     backgroundColor:c.card,borderWidth:1,borderColor:c.border,borderRadius:colors.radiusLarge},
   rivalSelected:{borderColor:c.primary,borderWidth:2},
-  rivalText:{flex:1,gap:2},
+  rivalText:{flex:1,gap:compact(2)},
   rivalName:{fontSize:colors.text.md,fontWeight:'700',color:c.foreground},
   rivalMeta:{fontSize:colors.text.sm,color:c.mutedForeground},
   rivalDerby:{fontSize:colors.text.sm,fontWeight:'600',color:c.primary},
@@ -692,7 +695,7 @@ const styles=StyleSheet.create({
   derbyInfoLine:{flexDirection:'row',alignItems:'flex-start',gap:colors.space[2]},
   derbyInfoText:{flex:1,fontSize:colors.text.md,lineHeight:colors.lineHeight.body,color:c.foreground},
   squadChoices:{gap:colors.space[2]},
-  squadCard:{minHeight:100,padding:colors.space[2],gap:colors.space[1],backgroundColor:c.card,borderWidth:1,
+  squadCard:{minHeight:compact(100),padding:colors.space[2],gap:colors.space[1],backgroundColor:c.card,borderWidth:1,
     borderColor:c.border,borderRadius:colors.radiusLarge},
   squadCardSelected:{borderColor:c.primary,borderWidth:2},
   squadCardTitle:{flexDirection:'row',justifyContent:'space-between',alignItems:'center'},
@@ -700,21 +703,21 @@ const styles=StyleSheet.create({
   squadDescription:{fontSize:colors.text.sm,color:c.mutedForeground},
   squadMetrics:{flexDirection:'row',alignItems:'center',gap:colors.space[1],flexWrap:'wrap'},
   metricLabel:{fontSize:colors.text.xs,color:c.mutedForeground},
-  dots:{flexDirection:'row',gap:3},
-  dot:{width:7,height:7,borderRadius:colors.radiusPill,backgroundColor:c.border},
+  dots:{flexDirection:'row',gap:compact(3)},
+  dot:{width:compact(7),height:compact(7),borderRadius:colors.radiusPill,backgroundColor:c.border},
   dotActive:{backgroundColor:c.primary},
-  reviewHeroTop:{flexDirection:'row',alignItems:'center',gap:colors.space[3],minHeight:96},
-  reviewHeroText:{flex:1,gap:3},
+  reviewHeroTop:{flexDirection:'row',alignItems:'center',gap:colors.space[3],minHeight:compact(96)},
+  reviewHeroText:{flex:1,gap:compact(3)},
   kitReview:{flexDirection:'row',justifyContent:'center',gap:colors.space[5],backgroundColor:c.muted,
     borderRadius:colors.radius},
-  kitReviewItem:{alignItems:'center',gap:2,flex:1,minWidth:140},
-  reviewKitArt:{width:'100%',height:120,flexDirection:'row',alignItems:'center',justifyContent:'center',gap:2},
+  kitReviewItem:{alignItems:'center',gap:compact(2),flex:1,minWidth:compact(140)},
+  reviewKitArt:{width:'100%',height:compact(120),flexDirection:'row',alignItems:'center',justifyContent:'center',gap:compact(2)},
   reviewKitShirt:{width:'70%',height:'100%'},
   reviewKitShortsocks:{width:'28%',height:'88%'},
   kitReviewLabel:{fontSize:colors.text.sm,color:c.mutedForeground},
   reviewRows:{borderWidth:1,borderColor:c.border,borderRadius:colors.radiusLarge,overflow:'hidden',backgroundColor:c.card},
   symbolGridTitleRow:{flexDirection:'row',alignItems:'center',justifyContent:'space-between'},
-  closeText:{fontSize:32,color:c.foreground},
+  closeText:{fontSize:compact(32),color:c.foreground},
   symbolGroup:{gap:colors.space[1]},
   symbolGroupHead:{flexDirection:'row',alignItems:'center',justifyContent:'space-between'},
   symbolGrid:{flexDirection:'row',flexWrap:'wrap',justifyContent:'flex-start',gap:colors.space[1]},

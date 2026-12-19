@@ -17,6 +17,7 @@ function populatedCareer():string {
 
 const managementScreens=[
   {label:'Home',tab:'nav-home',baseline:1.82},
+  {label:'Match',tab:'nav-match',baseline:1.82},
   {label:'Club',tab:'nav-club',baseline:1.82},
   {label:'Squad',tab:'nav-squad',baseline:3.92},
   {label:'Academy',tab:'nav-academy',baseline:4.40},
@@ -24,11 +25,12 @@ const managementScreens=[
   {label:'League',tab:'nav-league',baseline:2.54},
 ] as const;
 
-async function openCareer(browser:Browser) {
+async function openCareer(browser:Browser,reducedMotion=false) {
   const context=await browser.newContext({
     viewport:{width:390,height:664},isMobile:true,hasTouch:true,deviceScaleFactor:1,
   });
   const page=await context.newPage();
+  if(reducedMotion)await page.emulateMedia({reducedMotion:'reduce'});
   await page.addInitScript(({key,save})=>window.localStorage.setItem(key,save),{
     key:SAVE_KEY,save:populatedCareer(),
   });
@@ -43,6 +45,7 @@ test('management screen scroll ratios improve at 390x664',async({browser},testIn
   const measurements:{screen:string;contentHeight:number;viewportHeight:number;screenEquivalents:number}[]=[];
   for(const screen of managementScreens) {
     await page.getByTestId(screen.tab).click();
+    await page.waitForTimeout(850);
     await page.screenshot({path:testInfo.outputPath(`${screen.label.toLowerCase()}-390x664.png`)});
     const root=page.getByTestId('whole-screen-scroll');
     const measured=await root.evaluate(element=>({
@@ -65,7 +68,7 @@ test('management screen scroll ratios improve at 390x664',async({browser},testIn
       reduction:Number((baseline-measurement.screenEquivalents).toFixed(2)),
     };
   })));
-  expect(measurements).toHaveLength(6);
+  expect(measurements).toHaveLength(7);
   await context.close();
 });
 
@@ -75,7 +78,7 @@ test('compact player rows open profiles and standings rows open club details',as
   await page.getByTestId('nav-squad').click();
   const squadRow=page.locator('[data-testid^="compact-squad-player-"]').first();
   const squadBox=await squadRow.boundingBox();
-  expect(squadBox?.height).toBeGreaterThanOrEqual(40);
+  expect(squadBox?.height).toBeGreaterThanOrEqual(44);
   const squadId=(await squadRow.getAttribute('data-testid'))!.replace('compact-squad-player-','');
   await squadRow.click();
   const actionSheet=page.getByTestId('compact-action-sheet');
@@ -93,12 +96,12 @@ test('compact player rows open profiles and standings rows open club details',as
 
   await page.getByTestId('nav-academy').click();
   const candidateRow=page.locator('[data-testid^="compact-academy-candidate-"]').first();
-  expect((await candidateRow.boundingBox())?.height).toBeGreaterThanOrEqual(40);
+  expect((await candidateRow.boundingBox())?.height).toBeGreaterThanOrEqual(44);
   const candidateId=(await candidateRow.getAttribute('data-testid'))!.replace('compact-academy-candidate-','');
   await candidateRow.click();
   const signButton=page.getByTestId(`academy-sign-${candidateId}`);
   await expect(signButton).toHaveText('Sign');
-  expect((await signButton.boundingBox())?.height).toBeGreaterThanOrEqual(40);
+  expect((await signButton.boundingBox())?.height).toBeGreaterThanOrEqual(44);
   await expect(page.getByTestId(`academy-scout-${candidateId}`)).toBeVisible();
   await page.getByTestId('compact-action-close').click();
 
@@ -157,6 +160,25 @@ test('five bottom tabs retain Home, match flow, tactics and Club settings',async
   await expect(page.getByTestId('nav-ground')).toBeVisible();
   await page.getByTestId('nav-settings').click();
   await expect(page.getByTestId('run-debug')).toBeVisible();
+  await context.close();
+});
+
+test('reduced motion skips match animations and keeps tap targets at least 44px',async({browser})=>{
+  const {context,page}=await openCareer(browser,true);
+  await page.getByTestId('nav-match').click();
+  const kickoff=page.getByTestId('play-match');
+  const initial=await kickoff.boundingBox();
+  expect(initial).not.toBeNull();
+  expect(initial!.height).toBeGreaterThanOrEqual(44);
+  await page.waitForTimeout(750);
+  const settled=await kickoff.boundingBox();
+  expect(settled).not.toBeNull();
+  expect(Math.abs(settled!.x-initial!.x)).toBeLessThan(.1);
+  expect(Math.abs(settled!.y-initial!.y)).toBeLessThan(.1);
+  expect(Math.abs(settled!.width-initial!.width)).toBeLessThan(.1);
+  expect(Math.abs(settled!.height-initial!.height)).toBeLessThan(.1);
+  const navTarget=await page.getByTestId('nav-club').boundingBox();
+  expect(navTarget?.height).toBeGreaterThanOrEqual(44);
   await context.close();
 });
 

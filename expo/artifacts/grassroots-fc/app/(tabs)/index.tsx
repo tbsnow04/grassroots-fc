@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { ActivityIndicator, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import colors from '@/constants/colors';
+import colors, { compact } from '@/constants/colors';
 import { useGame } from '@/context/GameContext';
 import { beginRoundToHalfTime, finishHalfTimeRound, markHalfTimeReached, startNextSeason } from '@/game/game';
 import { getPartialMatchResult } from '@/game/sim';
@@ -136,7 +136,7 @@ export default function GameScreen() {
             </ScrollView>
             <Pressable testID="nav-settings" accessibilityRole="button" accessibilityLabel="Settings and debug"
               onPress={()=>navigateSection('Debug')} style={({pressed})=>[styles.settingsEntry,{opacity:pressed?.7:1}]}>
-              <Feather name="settings" size={16} color={section==='Debug'?theme.primary:colors.light.mutedForeground}/>
+              <Feather name="settings" size={compact(16)} color={section==='Debug'?theme.primary:colors.light.mutedForeground}/>
               <Text style={[styles.settingsLabel,{color:section==='Debug'?theme.primary:colors.light.mutedForeground}]}>Settings</Text>
             </Pressable>
           </View>}
@@ -159,7 +159,7 @@ export default function GameScreen() {
         {ready&&game&&<>
             {section==='Home'&&<HomeScreen onOpenMatch={()=>navigateSection('Match')} onOpenLeague={()=>navigateSection('League')}
               onOpenClub={()=>navigateSection('Club')} onOpenSquad={openInjuries} onOpenAcademy={()=>navigateSection('Academy')}/>}
-            {section==='Club'&&<ClubPanel showMatchPreview={false} onPlayMatch={()=>{if(act(beginRoundToHalfTime)){setPlaybackAtFullTime(false);setSection('Match');setShowPlayback(true);}}} onViewLatestMatch={()=>{setPlaybackAtFullTime(true);setShowPlayback(true);}} onOpenAcademy={()=>setSection('Academy')} onOpenInjuries={openInjuries} onOpenEndingContracts={openEndingContracts} onOpenSeasonReview={()=>{
+            {section==='Club'&&<ClubPanel showMatchPreview={false} onOpenGround={()=>navigateSection('Ground')} onOpenFinances={()=>navigateSection('Finances')} onPlayMatch={()=>{if(act(beginRoundToHalfTime)){setPlaybackAtFullTime(false);setSection('Match');setShowPlayback(true);}}} onViewLatestMatch={()=>{setPlaybackAtFullTime(true);setShowPlayback(true);}} onOpenAcademy={()=>setSection('Academy')} onOpenInjuries={openInjuries} onOpenEndingContracts={openEndingContracts} onOpenSeasonReview={()=>{
               if(game.lastSeasonReview) {
                 if(game.seasonReviewPending)setDismissedReviewSeason(null);
                 else setShowSavedReview(true);
@@ -218,7 +218,7 @@ function BottomNavigation({section,theme,onNavigate}:{
       accessibilityRole="button" accessibilityState={{selected:item.active}} accessibilityLabel={item.label}
       onPress={()=>onNavigate(item.name)}
       style={({pressed})=>[styles.bottomTab,{opacity:pressed?.7:1}]}>
-      <Feather name={item.icon} size={20} color={item.active?theme.accent:'#c3ccdc'}/>
+      <Feather name={item.icon} size={compact(20)} color={item.active?theme.accent:'#c3ccdc'}/>
       <Text style={[styles.bottomTabLabel,{color:item.active?theme.accent:'#c3ccdc'}]}>{item.label}</Text>
     </Pressable>)}
   </View>;
@@ -226,24 +226,24 @@ function BottomNavigation({section,theme,onNavigate}:{
 const styles=StyleSheet.create({
   page:{flex:1,backgroundColor:colors.light.background},
   playbackPage:{flex:1,backgroundColor:colors.light.background},
-  playbackContainer:{flex:1,width:'100%',maxWidth:900,alignSelf:'center'},
+  playbackContainer:{flex:1,width:'100%',maxWidth:compact(900),alignSelf:'center'},
   screenScroll:{flex:1},screenScrollContent:{flexGrow:1},
-  container:{flexGrow:1,width:'100%',maxWidth:900,alignSelf:'center'},
+  container:{flexGrow:1,width:'100%',maxWidth:compact(900),alignSelf:'center'},
     header:{paddingHorizontal:colors.space[3],paddingVertical:colors.space[2],flexDirection:'row',justifyContent:'space-between',alignItems:'center',gap:colors.space[2]},
     title:{fontFamily:'Fraunces_600SemiBold',fontSize:colors.text.xl,fontWeight:'700',color:colors.light.foreground},
     clubNickname:{fontFamily:'Inter_400Regular',fontSize:colors.text.sm,color:colors.light.mutedForeground},
-    navigation:{flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:4,borderBottomWidth:1,borderColor:colors.light.border,paddingBottom:8},
+    navigation:{flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:compact(4),borderBottomWidth:1,borderColor:colors.light.border,paddingBottom:colors.space[1]},
     navContent:{paddingHorizontal:colors.space[1],gap:colors.space[1]},
     debtNotice:{marginHorizontal:colors.space[3],marginTop:colors.space[1],padding:colors.space[2],borderRadius:colors.radius,backgroundColor:colors.light.warning},
     debtText:{color:colors.light.warningForeground,fontSize:colors.text.md,fontWeight:'600'},
     content:{flexGrow:1,padding:colors.space[2],gap:colors.space[2],paddingBottom:colors.space[3]},
     footer:{paddingHorizontal:colors.space[2],paddingVertical:colors.space[2],gap:colors.space[1]},
-    bottomBar:{minHeight:50,flexDirection:'row',justifyContent:'space-around',alignItems:'center',paddingHorizontal:8,
+    bottomBar:{minHeight:44,flexDirection:'row',justifyContent:'space-around',alignItems:'center',paddingHorizontal:compact(8),
       paddingBottom:Platform.OS==='web'?34:4},
-    bottomTab:{flex:1,minHeight:50,justifyContent:'center',alignItems:'center',gap:3},
-    bottomTabLabel:{fontFamily:'Inter_600SemiBold',fontSize:10},
+    bottomTab:{flex:1,minHeight:44,justifyContent:'center',alignItems:'center',gap:compact(3)},
+    bottomTabLabel:{fontFamily:'Inter_600SemiBold',fontSize:compact(10)},
     matchActionHeader:{flexDirection:'row',alignItems:'center',justifyContent:'space-between'},
-    matchEyebrow:{fontFamily:'Inter_700Bold',fontSize:11,letterSpacing:.8},
-    settingsEntry:{minHeight:38,minWidth:42,alignItems:'center',justifyContent:'center',gap:1},
-    settingsLabel:{fontFamily:'Inter_500Medium',fontSize:8},
+    matchEyebrow:{fontFamily:'Inter_700Bold',fontSize:compact(11),letterSpacing:.8},
+    settingsEntry:{minHeight:44,minWidth:44,alignItems:'center',justifyContent:'center',gap:compact(1)},
+    settingsLabel:{fontFamily:'Inter_500Medium',fontSize:compact(8)},
 });

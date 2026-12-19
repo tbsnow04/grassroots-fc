@@ -1,6 +1,6 @@
 import React, { useMemo } from 'react';
 import { StyleSheet, View } from 'react-native';
-import colors from '@/constants/colors';
+import colors, { compact } from '@/constants/colors';
 import { buildMatchStatistics, buildMatchTimeline } from '@/game/playback';
 import type { MatchResult, Player } from '@/game/types';
 import type { MatchTimelineEntry } from '@/game/playback';
@@ -91,16 +91,16 @@ export function MatchStatistics({match,homeName,awayName}:{
 const styles=StyleSheet.create({
   block:{backgroundColor:c.card,borderWidth:1,borderColor:c.border,padding:colors.space[2],gap:colors.space[2]},
   timeline:{position:'relative',gap:colors.space[1]},
-  centerLine:{position:'absolute',top:6,bottom:6,left:'50%',width:1,backgroundColor:c.border},
+  centerLine:{position:'absolute',top:compact(6),bottom:compact(6),left:'50%',width:1,backgroundColor:c.border},
   row:{flexDirection:'row',alignItems:'center',minHeight:44,gap:colors.space[1]},
   side:{flex:1,minWidth:0},
-  minute:{width:46,alignItems:'center',justifyContent:'center',gap:colors.space[1],zIndex:1},
-  dot:{width:8,height:8,borderRadius:4,backgroundColor:c.primary},
+  minute:{width:compact(46),alignItems:'center',justifyContent:'center',gap:colors.space[1],zIndex:1},
+  dot:{width:compact(8),height:compact(8),borderRadius:compact(4),backgroundColor:c.primary},
   minuteText:{fontSize:colors.text.xs,fontWeight:'700',color:c.mutedForeground,backgroundColor:c.card,textAlign:'center'},
-  endpoint:{width:46,alignItems:'center',justifyContent:'center',gap:colors.space[1],zIndex:1,backgroundColor:c.card},
+  endpoint:{width:compact(46),alignItems:'center',justifyContent:'center',gap:colors.space[1],zIndex:1,backgroundColor:c.card},
   endpointTitle:{fontSize:colors.text.xs,fontWeight:'700',letterSpacing:colors.tracking.compact,color:c.mutedForeground,textAlign:'center',backgroundColor:c.card},
-  halfTime:{width:46,alignItems:'center',justifyContent:'center',gap:colors.space[1],zIndex:1,backgroundColor:c.card,borderTopWidth:1,borderBottomWidth:1,borderColor:c.border,paddingVertical:colors.space[1]},
-  event:{gap:colors.space[1],minHeight:36,justifyContent:'center'},
+  halfTime:{width:compact(46),alignItems:'center',justifyContent:'center',gap:colors.space[1],zIndex:1,backgroundColor:c.card,borderTopWidth:1,borderBottomWidth:1,borderColor:c.border,paddingVertical:colors.space[1]},
+  event:{gap:colors.space[1],minHeight:compact(36),justifyContent:'center'},
   home:{alignItems:'flex-end'},away:{alignItems:'flex-start'},
   eventTitle:{fontSize:colors.text.sm,lineHeight:colors.lineHeight.compact,fontWeight:'600',color:c.foreground},
   eventDetail:{fontSize:colors.text.xs,lineHeight:colors.lineHeight.small,color:c.mutedForeground},
@@ -108,10 +108,10 @@ const styles=StyleSheet.create({
   statistics:{gap:colors.space[1]},
   statsHeader:{flexDirection:'row',alignItems:'center',gap:colors.space[2],paddingBottom:colors.space[1]},
   statsTeam:{flex:1,minWidth:0,fontSize:colors.text.xs,fontWeight:'700',color:c.mutedForeground},
-  statsLabelSpacer:{width:92},
-  statsRow:{flexDirection:'row',alignItems:'center',gap:colors.space[2],minHeight:30},
+  statsLabelSpacer:{width:compact(92)},
+  statsRow:{flexDirection:'row',alignItems:'center',gap:colors.space[2],minHeight:compact(30)},
   statsValue:{flex:1,fontSize:colors.text.md,fontWeight:'600',color:c.foreground,fontVariant:['tabular-nums']},
-  statsLabel:{width:92,textAlign:'center',fontSize:colors.text.sm,color:c.mutedForeground},
+  statsLabel:{width:compact(92),textAlign:'center',fontSize:colors.text.sm,color:c.mutedForeground},
   statsHome:{textAlign:'right'},
   statsAway:{textAlign:'left'},
 });

@@ -38,6 +38,8 @@ const styles = StyleSheet.create({
   link: {
     marginTop: theme.space[3],
     paddingVertical: theme.space[3],
+    minHeight: 44,
+    justifyContent: 'center',
   },
   linkText: {
     fontSize: theme.text.md,

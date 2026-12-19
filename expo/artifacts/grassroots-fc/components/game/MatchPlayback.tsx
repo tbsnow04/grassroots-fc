@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
-import colors from '@/constants/colors';
+import colors, { compact } from '@/constants/colors';
 import { chanceBuildUpLines } from '@/game/commentary';
 import {
   getLastPlaybackSpeed, getPlaybackSummary, liveScore, playerEventMarkers,
@@ -297,19 +297,19 @@ const styles=StyleSheet.create({
   topRow:{flexDirection:'row',justifyContent:'space-between',alignItems:'center',gap:colors.space[2]},
   kicker:{fontSize:colors.text.sm,fontWeight:'700',letterSpacing:colors.tracking.display,color:c.mutedForeground},
   subtitle:{fontSize:colors.text.md,color:c.mutedForeground,marginTop:colors.space[1]},
-  clock:{fontSize:colors.text.display,fontWeight:'700',color:c.primary,minWidth:64,textAlign:'right'},
+  clock:{fontSize:colors.text.display,fontWeight:'700',color:c.primary,minWidth:compact(64),textAlign:'right'},
   scoreboard:{backgroundColor:c.card,borderWidth:1,borderColor:c.border,padding:colors.space[3],alignItems:'center',gap:colors.space[1]},
   scoreTeam:{flexDirection:'row',alignItems:'center',justifyContent:'center',gap:colors.space[1]},
   teamName:{fontSize:colors.text.lg,fontWeight:'600',color:c.foreground,textAlign:'center',maxWidth:'100%'},
   score:{fontSize:colors.text.score,fontWeight:'700',color:c.primary,fontVariant:['tabular-nums']},
-  progressTrack:{height:5,backgroundColor:c.border},
-  progressFill:{height:5,backgroundColor:c.primary},
+  progressTrack:{height:compact(5),backgroundColor:c.border},
+  progressFill:{height:compact(5),backgroundColor:c.primary},
   liveArea:{flex:1,gap:colors.space[2],minHeight:0},
   waiting:{fontSize:colors.text.lg,color:c.mutedForeground,textAlign:'center',padding:colors.space[4]},
   buildup:{borderWidth:1,borderColor:c.border,backgroundColor:c.card,padding:colors.space[3],gap:colors.space[1]},
   buildupLabel:{fontSize:colors.text.xs,fontWeight:'700',letterSpacing:colors.tracking.display,color:c.mutedForeground},
   buildupText:{fontSize:colors.text.lg,lineHeight:colors.lineHeight.large,fontWeight:'600',color:c.foreground},
-  liveEventLog:{flex:1,minHeight:70,borderWidth:1,borderColor:c.border,backgroundColor:c.card,padding:colors.space[2],gap:colors.space[1]},
+  liveEventLog:{flex:1,minHeight:compact(70),borderWidth:1,borderColor:c.border,backgroundColor:c.card,padding:colors.space[2],gap:colors.space[1]},
   liveEventScroll:{flex:1},
   liveEventContent:{gap:colors.space[1],paddingBottom:colors.space[1]},
   liveEventItem:{borderTopWidth:1,borderTopColor:c.border,paddingTop:colors.space[1],gap:colors.space[1]},

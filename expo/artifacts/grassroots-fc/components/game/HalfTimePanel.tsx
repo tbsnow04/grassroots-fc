@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
-import colors from '@/constants/colors';
+import colors, { compact } from '@/constants/colors';
 import { available } from '@/game/lineup';
 import { FORMATIONS as FORMATION_SLOTS } from '@/game/lineup';
 import { ownClub } from '@/game/game';
@@ -131,10 +131,10 @@ const c=colors.light;
 const styles=StyleSheet.create({
   scroll:{flex:1,minHeight:0},
   content:{paddingHorizontal:colors.space[3],paddingTop:colors.space[2],paddingBottom:colors.space[4],gap:colors.space[2]},
-  scoreHeader:{height:32,flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:colors.space[2]},
+  scoreHeader:{height:compact(32),flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:colors.space[2]},
   kicker:{flex:1,fontSize:colors.text.sm,fontWeight:'700',letterSpacing:colors.tracking.normal,color:c.mutedForeground},
   score:{fontSize:colors.text.lg,fontWeight:'800',color:c.primary,fontVariant:['tabular-nums']},
-  substitutionHeader:{minHeight:20,flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:colors.space[1]},
+  substitutionHeader:{minHeight:compact(20),flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:colors.space[1]},
   substitutionTitle:{fontSize:colors.text.xs,fontWeight:'800',letterSpacing:colors.tracking.normal,color:c.mutedForeground},
   injuryRule:{flex:1,fontSize:colors.text.xs,color:c.mutedForeground,textAlign:'center'},
   substitutionCount:{fontSize:colors.text.sm,fontWeight:'700',color:c.primary},

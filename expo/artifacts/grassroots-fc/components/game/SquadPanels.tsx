@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
-import { KeyboardAvoidingView, Modal, Platform, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import Animated, { FadeInUp, useReducedMotion } from 'react-native-reanimated';
 import { useGame } from '@/context/GameContext';
-import colors from '@/constants/colors';
+import colors, { compact } from '@/constants/colors';
 import { ownClub } from '@/game/game';
 import { startingXI } from '@/game/lineup';
 import { ATTRIBUTES, playerValue } from '@/game/players';
@@ -27,6 +28,8 @@ export function SquadPanel({view,onViewChange,onOpenPlayer}:{
   view:SquadAvailabilityView;onViewChange:(view:SquadAvailabilityView)=>void;onOpenPlayer:(id:number)=>void;
 }) {
   const {game,act}=useGame();const [selectedPlayerId,setSelectedPlayerId]=useState<number|null>(null);
+  const [positionFilter,setPositionFilter]=useState<'All'|'GK'|'DEF'|'MID'|'FWD'>('All');
+  const reduceMotion=useReducedMotion();
   if(!game) return null;
   const club=ownClub(game),starters=startingXI(club).map(p=>p.id);
   const duplicateIds=duplicateSurnamePlayerIds([...club.squad,...game.academy.players,...game.academy.candidates]);
@@ -48,6 +51,9 @@ export function SquadPanel({view,onViewChange,onOpenPlayer}:{
         {id:`action-profile-${selected.id}`,title:'View profile and stats',onPress:()=>onOpenPlayer(selected.id)},
       ]
     :[];
+  const xi=startingXI(club),xiRating=xi.length?Math.round(xi.reduce((sum,p)=>sum+p.overall,0)/xi.length):0;
+  const ending=club.squad.filter(player=>player.contract.endSeason<=game.season).length;
+  const visiblePlayers=(view==='injuries'?unavailable:club.squad).filter(player=>positionFilter==='All'||player.position===positionFilter);
   return <Panel title={view==='injuries'?'Injuries & suspensions':`Your squad · ${club.squad.length}/${MAX_SQUAD_SIZE}`}>
     <View style={s.row}>
       <Button title="Squad" secondary={view!=='squad'} id="squad-view-roster" onPress={()=>onViewChange('squad')}/>
@@ -62,11 +68,44 @@ export function SquadPanel({view,onViewChange,onOpenPlayer}:{
           onPress={()=>setSelectedPlayerId(player.id)}/>)
         :<Note>No injuries or suspensions.</Note>
       :<>
+        <View style={styles.squadMetrics}>
+          <View style={styles.squadMetric}><Text style={styles.squadMetricValue}>{xiRating}</Text><Text style={styles.metricLabel}>XI rating</Text></View>
+          <View style={styles.squadMetric}><Text style={[styles.squadMetricValue,{color:unavailable.length?colors.light.destructive:colors.light.foreground}]}>{unavailable.length}</Text><Text style={styles.metricLabel}>Unavailable</Text></View>
+          <View style={styles.squadMetric}><Text style={styles.squadMetricValue}>{ending}</Text><Text style={styles.metricLabel}>Contracts ending</Text></View>
+        </View>
+        <View style={styles.positionFilters}>{(['All','GK','DEF','MID','FWD'] as const).map(position=>
+          <Pressable key={position} testID={`squad-filter-${position.toLowerCase()}`} accessibilityRole="button"
+            accessibilityState={{selected:positionFilter===position}} onPress={()=>setPositionFilter(position)}
+            style={[styles.positionFilter,positionFilter===position&&{backgroundColor:colors.light.primary}]}>
+            <Text style={[styles.positionFilterText,positionFilter===position&&{color:colors.light.primaryForeground}]}>{position}</Text>
+          </Pressable>)}
+          <Text style={styles.xiLegend}><Text style={styles.xiDotLegend}>●</Text> XI</Text>
+        </View>
         <Note>Tap a player for details and actions. Potential stays hidden until Scouting is built.</Note>
-        {club.squad.map(player=><CompactPlayerRow key={player.id} id={`compact-squad-player-${player.id}`}
-          name={formatPlayerName(player,duplicateIds)} position={player.position} age={player.age} overall={player.overall}
-          status={`${starters.includes(player.id)?'Starting XI':'Reserve'}${player.injury?` · injured ${player.injury}`:''}${player.ban?` · suspended ${player.ban}`:''}`}
-          onPress={()=>setSelectedPlayerId(player.id)}/>)}
+        {visiblePlayers.map(player=>{
+          const isStarter=starters.includes(player.id);
+          const status=player.injury>0?`Injured · ${player.injury} matches`:player.ban>0?`Suspended · ${player.ban} matches`
+            :player.academyGraduate?'Academy':player.contract.endSeason<=game.season?'Expiring'
+              :player.history.length&&player.history.slice(-3).reduce((a,b)=>a+b,0)/Math.min(3,player.history.length)>=7.2?'In form':'';
+          return <Animated.View key={player.id} entering={reduceMotion?undefined:FadeInUp.delay(Math.min(visiblePlayers.indexOf(player)*22,180)).duration(300)}>
+          <Pressable testID={`compact-squad-player-${player.id}`}
+            accessibilityRole="button" accessibilityLabel={`${formatPlayerName(player,duplicateIds)}, ${player.position}, age ${player.age}, ${player.overall} rating${status?`, ${status}`:''}`}
+            onPress={()=>setSelectedPlayerId(player.id)} style={styles.squadPlayerRow}>
+            <View style={[styles.squadPosition,{backgroundColor:colors.position[player.position]}]}>
+              <Text style={[styles.squadPositionText,{color:colors.positionForeground[player.position]}]}>{player.position}</Text>
+            </View>
+            <View style={styles.squadPlayerCopy}>
+              <View style={styles.playerNameRow}><Text numberOfLines={1} style={styles.squadPlayerName}>{formatPlayerName(player,duplicateIds)}</Text>
+                {isStarter&&<View style={styles.xiMark}/>}</View>
+              <Text numberOfLines={1} style={[styles.squadPlayerMeta,status?{color:player.injury||player.ban?colors.light.destructive:player.contract.endSeason<=game.season?colors.light.yellow:colors.light.primary}:null]}>
+                Age {player.age}{status?` · ${status}`:player.age<19?' · Youth prospect':''}
+              </Text>
+            </View>
+            <View style={[styles.squadRating,player.overall>=75&&{backgroundColor:colors.light.primary}]}>
+              <Text style={[styles.squadRatingText,player.overall>=75&&{color:colors.light.accent}]}>{player.overall}</Text>
+            </View>
+          </Pressable></Animated.View>;
+        })}
       </>}
     <CompactActionSheet visible={!!selected} title={selected?formatPlayerName(selected,duplicateIds):'Player'}
       description={selected?`${selected.position} · age ${selected.age} · ${selected.overall} OVR${selected.injury?` · injury ${selected.injury} match(es)`:''}${selected.ban?` · suspension ${selected.ban} match(es)`:''}`:undefined}
@@ -383,26 +422,45 @@ function TransferTermsForm({bid,player,division,act}:{bid:TransferBid;player:Pla
   </View>;
 }
 function HubMetric({label,value}:{label:string;value:string}) {
-  return <View style={styles.hubMetric}><Text style={s.note}>{label}</Text><Text style={styles.metricValue}>{value}</Text></View>;
+  return <View style={styles.hubMetric}><Text style={s.note}>{label}</Text><Text style={styles.hubMetricValue}>{value}</Text></View>;
 }
 const styles=StyleSheet.create({
+  squadMetrics:{flexDirection:'row',gap:compact(6)},
+  squadMetric:{flex:1,minWidth:0,minHeight:compact(62),justifyContent:'center',paddingHorizontal:compact(10),paddingVertical:compact(7),backgroundColor:colors.light.card,borderWidth:1,borderColor:colors.light.border,borderRadius:compact(14)},
+  squadMetricValue:{fontSize:compact(22),fontWeight:'800',color:colors.light.foreground,fontVariant:['tabular-nums']},
+  metricLabel:{fontSize:compact(11),fontWeight:'600',color:colors.light.mutedForeground},
+  positionFilters:{flexDirection:'row',alignItems:'center',gap:compact(5)},
+  positionFilter:{minWidth:44,minHeight:44,paddingHorizontal:compact(10),justifyContent:'center',alignItems:'center',borderRadius:compact(22),backgroundColor:colors.light.card,borderWidth:1,borderColor:colors.light.border},
+  positionFilterText:{fontSize:compact(12),fontWeight:'700',color:colors.light.foreground},
+  xiLegend:{marginLeft:'auto',fontSize:compact(11),fontWeight:'700',color:colors.light.mutedForeground},
+  xiDotLegend:{color:colors.light.accent,fontSize:compact(12)},
+  xiMark:{width:compact(7),height:compact(7),borderRadius:compact(4),backgroundColor:colors.light.accent},
+  squadPlayerRow:{minHeight:44,flexDirection:'row',alignItems:'center',gap:compact(10),paddingHorizontal:compact(6),borderBottomWidth:StyleSheet.hairlineWidth,borderColor:colors.light.border},
+  squadPosition:{width:compact(38),height:compact(28),borderRadius:compact(8),alignItems:'center',justifyContent:'center'},
+  squadPositionText:{fontSize:compact(10),fontWeight:'800'},
+  squadPlayerCopy:{flex:1,minWidth:0,gap:compact(2)},
+  playerNameRow:{flexDirection:'row',alignItems:'center',gap:compact(7)},
+  squadPlayerName:{flexShrink:1,fontSize:compact(14),fontWeight:'700',color:colors.light.foreground},
+  squadPlayerMeta:{fontSize:compact(11),color:colors.light.mutedForeground},
+  squadRating:{width:compact(42),height:compact(42),borderRadius:compact(12),alignItems:'center',justifyContent:'center',backgroundColor:'#eef0f5'},
+  squadRatingText:{fontSize:compact(16),fontWeight:'800',color:colors.light.primary,fontVariant:['tabular-nums']},
   squadHubIdentity:{flexDirection:'row',alignItems:'center',gap:colors.space[2],paddingHorizontal:colors.space[1]},
   squadHubClubName:{fontSize:colors.text.md,fontWeight:'700',color:colors.light.foreground},
-  transfersHeader:{minHeight:36,flexDirection:'row',alignItems:'center',justifyContent:'space-between'},
+  transfersHeader:{minHeight:compact(36),flexDirection:'row',alignItems:'center',justifyContent:'space-between'},
   transfersTitle:{fontSize:colors.text.lg,fontWeight:'800',color:colors.light.foreground},
   cashLabel:{fontSize:colors.text.sm,color:colors.light.mutedForeground},
   cashValue:{fontWeight:'700',color:colors.light.foreground},
   filterRow:{flexDirection:'row',flexWrap:'wrap',alignItems:'center',gap:colors.space[1]},
   summaryStrip:{flexDirection:'row',gap:colors.space[1]},
   hubMetric:{flex:1,minWidth:0,padding:colors.space[1],borderRadius:colors.radius,backgroundColor:colors.light.secondary},
-  metricValue:{fontWeight:'800',fontSize:colors.text.md,color:colors.light.foreground},
+  hubMetricValue:{fontWeight:'800',fontSize:colors.text.md,color:colors.light.foreground},
   priceBackdrop:{position:'absolute',top:0,right:0,bottom:0,left:0,flex:1,justifyContent:'center',padding:colors.space[3],backgroundColor:colors.light.shadow},
-  priceCard:{width:'100%',maxWidth:420,alignSelf:'center',backgroundColor:colors.light.card,borderRadius:colors.radiusLarge,
+  priceCard:{width:'100%',maxWidth:compact(420),alignSelf:'center',backgroundColor:colors.light.card,borderRadius:colors.radiusLarge,
     padding:colors.space[3],gap:colors.space[2]},
   priceValue:{fontSize:colors.text.xl,fontWeight:'800',textAlign:'center',color:colors.light.foreground},
   windowBanner:{padding:colors.space[2],borderRadius:colors.radiusLarge,backgroundColor:colors.light.accent},
   windowBannerText:{fontSize:colors.text.md,fontWeight:'600',color:colors.light.accentForeground},
-  searchBox:{height:46,flexDirection:'row',alignItems:'center',gap:colors.space[1],paddingHorizontal:colors.space[2],
+  searchBox:{minHeight:44,flexDirection:'row',alignItems:'center',gap:colors.space[1],paddingHorizontal:colors.space[2],
     backgroundColor:colors.light.card,borderWidth:1,borderColor:colors.light.border,borderRadius:colors.radiusLarge},
   searchIcon:{fontSize:colors.text.xl,color:colors.light.mutedForeground},
   searchInput:{flex:1,height:'100%',fontSize:colors.text.md,color:colors.light.foreground},

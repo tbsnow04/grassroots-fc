@@ -4,6 +4,7 @@ import { autoLineup, FORMATIONS } from '../game/lineup';
 import { createGame, ownClub } from '../game/game';
 import { SAVE_KEY } from '../game/save';
 import type { GameState } from '../game/types';
+import { compact } from '../constants/colors';
 import { mkdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 
@@ -82,7 +83,7 @@ for(const viewport of viewportCases) {
     const pitchBox=await pitch.boundingBox();
     expect(pitchBox).not.toBeNull();
     const usableHeight=viewport.height-parseFloat(rootInsets.top)-parseFloat(rootInsets.bottom);
-    const expectedPitchHeight=Math.max(360,Math.min(448,Math.round(usableHeight*.55)));
+    const expectedPitchHeight=Math.max(compact(360),Math.min(compact(448),Math.round(usableHeight*.55)));
     expect(Math.round(pitchBox!.height)).toBe(expectedPitchHeight);
     const scrollBefore=await lineup.evaluate(element=>element.scrollTop);
 
@@ -106,7 +107,7 @@ for(const viewport of viewportCases) {
     const selected=page.locator('[data-testid^="pitch-player-"]').first();
     const selectedId=(await selected.getAttribute('data-testid'))!.replace('pitch-player-','');
     await selected.tap();
-    await expect(page.getByTestId(`pitch-marker-${selectedId}`)).toHaveCSS('border-width','4px');
+    await expect(page.getByTestId(`pitch-marker-${selectedId}`)).toHaveCSS('border-width',`${compact(4)}px`);
     await expect(page.getByText(/^🎓 /).first()).toBeVisible();
     await expect(page.getByText(/^🎓 ⭐ /).first()).toBeVisible();
     const eligibleBench=page.locator('[data-testid^="pitch-bench-"]:not([aria-disabled="true"])');

@@ -16,6 +16,7 @@ test('the seven-step club flow edits the review and starts a saved Division Two 
 
   await expect(page.getByText('FOUND YOUR CLUB · STEP 1 OF 7')).toBeVisible({timeout:20_000});
   await expect(page.getByTestId('creation-town-input')).toHaveValue('Ashbrook');
+  await page.screenshot({path:testInfo.outputPath('creation-town-390x664.png')});
   await page.getByTestId('creation-next-1').click();
 
   await expect(page.getByText('Design your kits')).toBeVisible();
@@ -51,6 +52,7 @@ test('the seven-step club flow edits the review and starts a saved Division Two 
   await page.getByTestId('creation-next-3').click();
 
   await expect(page.getByText(/Choose your ground/)).toBeVisible();
+  await page.screenshot({path:testInfo.outputPath('creation-ground-390x664.png')});
   await page.getByTestId('creation-ground-parkland').click();
   await page.getByTestId('creation-next-4').click();
 
@@ -79,6 +81,7 @@ test('the seven-step club flow edits the review and starts a saved Division Two 
   await page.getByTestId('creation-next-5').click();
 
   await expect(page.getByText('You and your squad')).toBeVisible();
+  await page.screenshot({path:testInfo.outputPath('creation-squad-390x664.png')});
   await page.getByTestId('creation-manager-input').fill('J. Hartley');
   await page.getByTestId('creation-squad-balanced').click();
   await page.getByTestId('creation-next-6').click();

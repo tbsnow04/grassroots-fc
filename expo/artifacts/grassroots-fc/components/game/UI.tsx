@@ -1,10 +1,35 @@
-import React from 'react';
-import { Modal, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import colors from '@/constants/colors';
+import React, { useEffect, useState } from 'react';
+import { Modal, Platform, Pressable, ScrollView, StyleSheet, Text, View, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
+import Animated, { runOnJS, useAnimatedReaction, useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from 'react-native-reanimated';
+import colors, { compact } from '@/constants/colors';
 import { useGame } from '@/context/GameContext';
 import { clubTheme } from './clubTheme';
 const c=colors.light;
 export const money=(n:number) => `${n<0?'-':''}£${Math.abs(Math.round(n)).toLocaleString('en-GB')}`;
+export function AnimatedCount({value,format,style,testID}:{value:number;format?:(value:number)=>string;style?:StyleProp<TextStyle>;testID?:string}) {
+  const reduceMotion=useReducedMotion();
+  const [shown,setShown]=useState(reduceMotion?value:0);
+  const progress=useSharedValue(reduceMotion?1:0);
+  useEffect(()=>{
+    if(reduceMotion){progress.value=1;setShown(value);return;}
+    progress.value=0;
+    progress.value=withTiming(1,{duration:480});
+  },[progress,reduceMotion,value]);
+  useAnimatedReaction(()=>Math.round(progress.value*value),current=>runOnJS(setShown)(current),[value]);
+  return <Text testID={testID} style={style}>{format?format(shown):String(shown)}</Text>;
+}
+export function AnimatedProgress({progress,color,trackColor,style,testID}:{progress:number;color:string;trackColor:string;style?:StyleProp<ViewStyle>;testID?:string}) {
+  const reduceMotion=useReducedMotion();
+  const value=useSharedValue(reduceMotion?Math.max(0,Math.min(1,progress)):0);
+  useEffect(()=>{
+    const target=Math.max(0,Math.min(1,progress));
+    value.value=reduceMotion?target:withTiming(target,{duration:500});
+  },[progress,reduceMotion,value]);
+  const fillStyle=useAnimatedStyle(()=>({width:`${value.value*100}%`}));
+  return <View testID={testID} style={[{height:compact(7),borderRadius:compact(8),backgroundColor:trackColor,overflow:'hidden'},style]}>
+    <Animated.View style={[{height:'100%',backgroundColor:color},fillStyle]}/>
+  </View>;
+}
 export function Button({title,onPress,disabled=false,secondary=false,id}:{title:string;onPress:()=>void;disabled?:boolean;secondary?:boolean;id?:string}) {
   const {game}=useGame();
   const theme=clubTheme(game?.clubs.find(club=>club.id===game.ownClubId));
@@ -22,7 +47,8 @@ export function Panel({title,children}:{title:string;children:React.ReactNode}) 
 export function Line({label,value,onPress}:{label:React.ReactNode;value:React.ReactNode;onPress?:()=>void}) {
   const contents=<><Text style={[s.text,{flex:1}]}>{label}</Text><Text style={s.value}>{value}</Text></>;
   return onPress
-    ?<Pressable accessibilityRole="button" accessibilityHint="Opens player profile" onPress={onPress} style={s.line}>{contents}</Pressable>
+     ?<Pressable accessibilityRole="button" accessibilityHint="Opens player profile" onPress={onPress}
+       style={[s.line,compactStyles.interactiveLine]}>{contents}</Pressable>
     :<View style={s.line}>{contents}</View>;
 }
 export function Note({children}:{children:React.ReactNode}) {return <Text style={s.note}>{children}</Text>;}
@@ -188,7 +214,7 @@ export function CompactActionSheet({visible,title,description,details=[],actions
 }
 export const s=StyleSheet.create({
   panel:{backgroundColor:c.card,borderWidth:1,borderColor:c.border,borderRadius:colors.radius,padding:colors.space[2],gap:colors.space[1],
-    shadowColor:'#26324a',shadowOpacity:.045,shadowRadius:8,shadowOffset:{width:0,height:3},elevation:1},
+    shadowColor:'#26324a',shadowOpacity:.045,shadowRadius:compact(8),shadowOffset:{width:0,height:compact(3)},elevation:1},
   heading:{fontFamily:'Fraunces_600SemiBold',fontSize:colors.text.lg,fontWeight:'600',color:c.foreground},
   text:{fontFamily:'Inter_400Regular',fontSize:colors.text.md,lineHeight:colors.lineHeight.body,color:c.foreground,fontVariant:['tabular-nums']},
   note:{fontFamily:'Inter_400Regular',fontSize:colors.text.sm,lineHeight:colors.lineHeight.compact,color:c.mutedForeground,fontVariant:['tabular-nums']},
@@ -201,59 +227,60 @@ export const s=StyleSheet.create({
   buttonText:{fontFamily:'Inter_600SemiBold',fontSize:colors.text.md,fontWeight:'600',color:c.primaryForeground},
 });
 const compactStyles=StyleSheet.create({
-  segmentTrack:{minHeight:42,flexDirection:'row',alignItems:'center',padding:3,gap:2,
-    backgroundColor:c.secondary,borderRadius:12},
-  segment:{height:36,flex:1,minWidth:0,justifyContent:'center',alignItems:'center',paddingHorizontal:4,borderRadius:10},
+   segmentTrack:{minHeight:44,flexDirection:'row',alignItems:'center',padding:compact(3),gap:compact(2),
+    backgroundColor:c.secondary,borderRadius:compact(12)},
+   segment:{minHeight:44,flex:1,minWidth:0,justifyContent:'center',alignItems:'center',paddingHorizontal:compact(4),borderRadius:compact(10)},
   segmentSelected:{backgroundColor:c.card,borderWidth:1,borderColor:c.border},
   segmentText:{fontFamily:'Inter_500Medium',fontSize:colors.text.sm,color:c.mutedForeground,fontWeight:'500',fontVariant:['tabular-nums']},
   segmentTextSelected:{color:c.primary,fontWeight:'700'},
   segmentPressed:{opacity:.68},
-  pillChip:{minHeight:32,paddingHorizontal:12,justifyContent:'center',alignItems:'center',
+  interactiveLine:{minHeight:44},
+   pillChip:{minHeight:44,paddingHorizontal:compact(10),justifyContent:'center',alignItems:'center',
     borderWidth:1,borderColor:c.border,borderRadius:colors.radiusPill,backgroundColor:c.card},
   pillChipSelected:{backgroundColor:c.primary,borderColor:c.primary},
   pillText:{fontFamily:'Inter_600SemiBold',fontSize:colors.text.sm,color:c.foreground,fontWeight:'600'},
   pillTextSelected:{color:c.primaryForeground},
   playerRow:{
-    minHeight:56,flexDirection:'row',alignItems:'center',gap:colors.space[2],
+     minHeight:44,flexDirection:'row',alignItems:'center',gap:colors.space[2],
     borderBottomWidth:1,borderColor:c.border,paddingHorizontal:colors.space[1],paddingVertical:colors.space[1],
   },
-  hubPlayerRow:{minHeight:66,paddingHorizontal:0,gap:colors.space[1]},
-  marketRow:{minHeight:62,flexDirection:'row',alignItems:'center',gap:colors.space[1],
+   hubPlayerRow:{minHeight:44,paddingHorizontal:0,gap:colors.space[1]},
+   marketRow:{minHeight:44,flexDirection:'row',alignItems:'center',gap:colors.space[1],
     borderBottomWidth:1,borderColor:c.border,paddingHorizontal:colors.space[1],paddingVertical:colors.space[1]},
-  positionBadge:{minWidth:40,height:30,paddingHorizontal:6,borderRadius:9,alignItems:'center',justifyContent:'center'},
-  positionBadgeText:{fontFamily:'Inter_700Bold',fontSize:10,fontWeight:'700'},
-  playerCopy:{flex:1,minWidth:0,gap:2},
+   positionBadge:{minWidth:compact(36),height:compact(28),paddingHorizontal:compact(6),borderRadius:compact(8),alignItems:'center',justifyContent:'center'},
+   positionBadgeText:{fontFamily:'Inter_700Bold',fontSize:compact(10),fontWeight:'700'},
+  playerCopy:{flex:1,minWidth:0,gap:compact(2)},
   playerName:{fontFamily:'Inter_700Bold',fontSize:colors.text.md,fontWeight:'700',color:c.foreground},
   playerMeta:{fontFamily:'Inter_400Regular',fontSize:colors.text.xs,color:c.mutedForeground,fontVariant:['tabular-nums']},
   playerOverall:{fontFamily:'Inter_700Bold',fontSize:colors.text.md,fontWeight:'700',color:c.foreground,fontVariant:['tabular-nums']},
   chevron:{fontSize:colors.text.xl,lineHeight:colors.lineHeight.tight,color:c.mutedForeground},
-  ratingTile:{width:56,height:56,justifyContent:'center',alignItems:'center',borderRadius:colors.radius,
+  ratingTile:{width:compact(56),height:compact(56),justifyContent:'center',alignItems:'center',borderRadius:colors.radius,
     backgroundColor:c.primary},
   ratingTileSmall:{width:44,height:44},
   ratingText:{fontFamily:'Inter_700Bold',fontSize:colors.text.lg,fontWeight:'800',color:c.primaryForeground,fontVariant:['tabular-nums']},
-  hubRight:{width:94,alignItems:'flex-end',gap:3},
+  hubRight:{width:compact(94),alignItems:'flex-end',gap:compact(3)},
   hubValue:{fontFamily:'Inter_700Bold',fontSize:colors.text.md,fontWeight:'800',color:c.foreground,fontVariant:['tabular-nums']},
   hubStatus:{fontFamily:'Inter_700Bold',maxWidth:'100%',fontSize:colors.text.xs,fontWeight:'700',fontVariant:['tabular-nums']},
   overlay:{position:'absolute',top:0,right:0,bottom:0,left:0,flex:1,justifyContent:'flex-end',backgroundColor:c.shadow},
   sheet:{
-    width:'100%',maxWidth:560,maxHeight:'82%',alignSelf:'center',
+    width:'100%',maxWidth:compact(560),maxHeight:'82%',alignSelf:'center',
     backgroundColor:c.card,borderTopLeftRadius:colors.radiusLarge,borderTopRightRadius:colors.radiusLarge,
     paddingHorizontal:colors.space[3],paddingTop:colors.space[1],paddingBottom:colors.space[2],gap:colors.space[1],
   },
-  grabber:{width:36,height:4,alignSelf:'center',borderRadius:colors.radiusPill,backgroundColor:c.border},
-  sheetHeader:{minHeight:52,flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:colors.space[2]},
-  sheetTitleCopy:{flex:1,minWidth:0,gap:2},
+  grabber:{width:compact(36),height:compact(4),alignSelf:'center',borderRadius:colors.radiusPill,backgroundColor:c.border},
+  sheetHeader:{minHeight:compact(52,44),flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:colors.space[2]},
+  sheetTitleCopy:{flex:1,minWidth:0,gap:compact(2)},
   sheetTitle:{fontFamily:'Fraunces_600SemiBold',fontSize:colors.text.lg,fontWeight:'700',color:c.foreground},
-  closeIcon:{width:34,height:34,borderRadius:colors.radiusPill,justifyContent:'center',alignItems:'center',
+  closeIcon:{width:44,height:44,borderRadius:colors.radiusPill,justifyContent:'center',alignItems:'center',
     backgroundColor:c.secondary},
   closeIconText:{fontFamily:'Inter_400Regular',fontSize:colors.text.xl,lineHeight:colors.lineHeight.tight,color:c.foreground},
   sheetScroll:{flexShrink:1,minHeight:0},
   sheetContent:{gap:colors.space[1],paddingBottom:colors.space[1]},
-  detailList:{borderTopWidth:1,borderBottomWidth:1,borderColor:c.border,paddingVertical:colors.space[1],gap:2},
-  detailRow:{minHeight:24,flexDirection:'row',justifyContent:'space-between',alignItems:'center',gap:colors.space[2]},
+  detailList:{borderTopWidth:1,borderBottomWidth:1,borderColor:c.border,paddingVertical:colors.space[1],gap:compact(2)},
+  detailRow:{minHeight:compact(24),flexDirection:'row',justifyContent:'space-between',alignItems:'center',gap:colors.space[2]},
   detailLabel:{fontFamily:'Inter_400Regular',flex:1,fontSize:colors.text.sm,color:c.mutedForeground,fontVariant:['tabular-nums']},
   detailValue:{fontFamily:'Inter_700Bold',fontSize:colors.text.sm,fontWeight:'700',color:c.foreground,textAlign:'right',fontVariant:['tabular-nums']},
-  actionListRow:{minHeight:52,flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:colors.space[2],
+  actionListRow:{minHeight:compact(52,44),flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:colors.space[2],
     paddingHorizontal:colors.space[1],borderBottomWidth:1,borderColor:c.border},
   actionListText:{fontFamily:'Inter_600SemiBold',flexShrink:1,fontSize:colors.text.md,fontWeight:'600',color:c.foreground},
   actionHint:{fontFamily:'Inter_400Regular',flexShrink:0,fontSize:colors.text.sm,color:c.mutedForeground,textAlign:'right',fontVariant:['tabular-nums']},

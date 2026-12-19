@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { assignSlot, autoLineup, available, FORMATIONS } from '../game/lineup';
 import type { Club, Player, Position } from '../game/types';
-import colors from '../constants/colors';
+import colors, { compact } from '../constants/colors';
 import { contrastRatio, lineupPitchHeight, ratingBand, ratingBubbleColor, shirtNumber } from '../components/game/lineupUi';
 
 const player=(id:number,position:Position,overrides:Partial<Player>={}):Player=>({
@@ -65,8 +65,11 @@ test('pitch UI keeps selection states and adapts to short viewports',()=>{
   assert.match(lineup,/pitchHeight=\{pitchHeight\}/);
   assert.match(pitch,/flexBasis:'24%'/);
   assert.match(halftime,/Math\.max\(0,MAX_MATCH_SUBSTITUTIONS-engine\.substitutionsUsed\[side\]-changes\.length\)/);
-  assert.deepEqual([lineupPitchHeight(563),lineupPitchHeight(566),lineupPitchHeight(743)],[360,360,409]);
-  assert.equal(lineupPitchHeight(1200),448);
+  assert.deepEqual(
+    [lineupPitchHeight(563),lineupPitchHeight(566),lineupPitchHeight(743)],
+    [compact(360),Math.round(566*.55),compact(448)],
+  );
+  assert.equal(lineupPitchHeight(1200),compact(448));
 });
 
 test('rating bubbles follow the four OVR bands with readable white text',()=>{

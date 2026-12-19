@@ -12,6 +12,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useColors } from '@/hooks/useColors';
 import { Feather } from '@expo/vector-icons';
 import { reloadAppAsync } from 'expo';
+import { compact } from '@/constants/colors';
 
 export type ErrorFallbackProps = {
   error: Error;
@@ -57,13 +58,13 @@ export function ErrorFallback({ error, resetError }: ErrorFallbackProps) {
           style={({ pressed }) => [
             styles.topButton,
             {
-              top: insets.top + 16,
+              top: insets.top + compact(16),
               backgroundColor: colors.card,
               opacity: pressed ? 0.8 : 1,
             },
           ]}
         >
-          <Feather name="alert-circle" size={20} color={colors.foreground} />
+          <Feather name="alert-circle" size={compact(20)} color={colors.foreground} />
         </Pressable>
       ) : null}
 
@@ -127,7 +128,7 @@ export function ErrorFallback({ error, resetError }: ErrorFallbackProps) {
                     { opacity: pressed ? 0.6 : 1 },
                   ]}
                 >
-                  <Feather name="x" size={24} color={colors.foreground} />
+              <Feather name="x" size={compact(24)} color={colors.foreground} />
                 </Pressable>
               </View>
 
@@ -135,7 +136,7 @@ export function ErrorFallback({ error, resetError }: ErrorFallbackProps) {
                 style={styles.modalScrollView}
                 contentContainerStyle={[
                   styles.modalScrollContent,
-                  { paddingBottom: insets.bottom + 16 },
+                  { paddingBottom: insets.bottom + compact(16) },
                 ]}
                 showsVerticalScrollIndicator
               >
@@ -174,55 +175,56 @@ const styles = StyleSheet.create({
     height: '100%',
     justifyContent: 'center',
     alignItems: 'center',
-    padding: 24,
+    padding: compact(24),
   },
   content: {
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 16,
+    gap: compact(16),
     width: '100%',
-    maxWidth: 600,
+    maxWidth: compact(600),
   },
   title: {
-    fontSize: 28,
+    fontSize: compact(28),
     fontWeight: '700',
     textAlign: 'center',
-    lineHeight: 40,
+    lineHeight: compact(40),
   },
   message: {
-    fontSize: 16,
+    fontSize: compact(16),
     textAlign: 'center',
-    lineHeight: 24,
+    lineHeight: compact(24),
   },
   topButton: {
     position: 'absolute',
-    right: 16,
+    right: compact(16),
     width: 44,
     height: 44,
-    borderRadius: 8,
+    borderRadius: compact(8),
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     zIndex: 10,
   },
   button: {
-    paddingVertical: 16,
-    borderRadius: 8,
-    paddingHorizontal: 24,
-    minWidth: 200,
+    minHeight: 44,
+    paddingVertical: compact(16),
+    borderRadius: compact(8),
+    paddingHorizontal: compact(24),
+    minWidth: compact(200),
     shadowColor: '#000',
     shadowOffset: {
       width: 0,
-      height: 2,
+      height: compact(2),
     },
     shadowOpacity: 0.1,
-    shadowRadius: 4,
+    shadowRadius: compact(4),
     elevation: 3,
   },
   buttonText: {
     fontWeight: '600',
     textAlign: 'center',
-    fontSize: 16,
+    fontSize: compact(16),
   },
   modalOverlay: {
     flex: 1,
@@ -232,20 +234,20 @@ const styles = StyleSheet.create({
   modalContainer: {
     width: '100%',
     height: '90%',
-    borderTopLeftRadius: 16,
-    borderTopRightRadius: 16,
+    borderTopLeftRadius: compact(16),
+    borderTopRightRadius: compact(16),
   },
   modalHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    paddingHorizontal: 16,
-    paddingTop: 16,
-    paddingBottom: 12,
+    paddingHorizontal: compact(16),
+    paddingTop: compact(16),
+    paddingBottom: compact(12),
     borderBottomWidth: 1,
   },
   modalTitle: {
-    fontSize: 20,
+    fontSize: compact(20),
     fontWeight: '600',
   },
   closeButton: {
@@ -258,17 +260,17 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   modalScrollContent: {
-    padding: 16,
+    padding: compact(16),
   },
   errorContainer: {
     width: '100%',
-    borderRadius: 8,
+    borderRadius: compact(8),
     overflow: 'hidden',
-    padding: 16,
+    padding: compact(16),
   },
   errorText: {
-    fontSize: 12,
-    lineHeight: 18,
+    fontSize: compact(12),
+    lineHeight: compact(18),
     width: '100%',
   },
 });

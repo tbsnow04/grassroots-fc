@@ -4,9 +4,11 @@ export type TextScale='xs'|'sm'|'md'|'lg'|'xl'|'display'|'score'|'hero'|'lineup'
 export type SpaceScale=1|2|3|4|5;
 export type LineHeightScale='tight'|'small'|'compact'|'body'|'large'|'display';
 export type TrackingScale='compact'|'normal'|'wide'|'display';
-const text:Record<TextScale,number>={xs:10,sm:12,md:14,lg:18,xl:24,display:28,score:36,hero:40,lineup:22};
-const space:Record<SpaceScale,number>={1:4,2:8,3:12,4:16,5:20};
-const lineHeight:Record<LineHeightScale,number>={tight:11,small:14,compact:17,body:20,large:24,display:28};
+export const UI_SCALE=0.86;
+export const compact=(value:number,min=0)=>Math.max(min,Math.round(value*UI_SCALE));
+const text:Record<TextScale,number>={xs:compact(10),sm:compact(12),md:compact(14),lg:compact(18),xl:compact(24),display:compact(28),score:compact(36),hero:compact(40),lineup:compact(22)};
+const space:Record<SpaceScale,number>={1:compact(4),2:compact(8),3:compact(12),4:compact(16),5:compact(20)};
+const lineHeight:Record<LineHeightScale,number>={tight:compact(11),small:compact(14),compact:compact(17),body:compact(20),large:compact(24),display:compact(28)};
 const tracking:Record<TrackingScale,number>={compact:.3,normal:.5,wide:.8,display:1.1};
 const colors={
   light:{
@@ -28,9 +30,9 @@ const colors={
   fitSurface:{Poor:'#f8e5e3',OK:'#f5efd7',Good:'#e5efe1',Great:'#e1eee6'},
   position:{GK:'#e1ad31',DEF:'#2861b2',MID:'#24764b',FWD:'#bb2939'},
   positionForeground:{GK:'#1c2f5e',DEF:'#ffffff',MID:'#ffffff',FWD:'#ffffff'},
-  radius:16,
-  radiusLarge:18,radiusPill:999,
-  layout:{pitchHeight:448,pitchStripeHeight:32,playerMarkerSize:40,ratingBubbleWidth:22,ratingBubbleHeight:18},
+   radius:compact(16),
+   radiusLarge:compact(18),radiusPill:999,
+   layout:{pitchHeight:compact(448),pitchStripeHeight:compact(32),playerMarkerSize:compact(40),ratingBubbleWidth:compact(22),ratingBubbleHeight:compact(18)},
   text,space,lineHeight,tracking,
 };
 export default colors;

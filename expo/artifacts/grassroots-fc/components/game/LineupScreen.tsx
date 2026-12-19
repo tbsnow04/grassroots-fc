@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import colors from '@/constants/colors';
+import colors, { compact } from '@/constants/colors';
 import { useGame } from '@/context/GameContext';
 import { ownClub } from '@/game/game';
 import { assignSlot, autoLineup, available, FORMATIONS } from '@/game/lineup';
@@ -77,7 +77,7 @@ export function LineupScreen({onBack,onOpenPlayer}:{onBack:()=>void;onOpenPlayer
     <View style={styles.header}>
       <Pressable testID="lineup-back" accessibilityRole="button" accessibilityLabel="Back to previous section"
         onPress={onBack} style={({pressed})=>[styles.back,pressed&&styles.pressed]}>
-        <Feather name="arrow-left" size={20} color={c.foreground}/>
+        <Feather name="arrow-left" size={compact(20)} color={c.foreground}/>
       </Pressable>
       <Text style={styles.title}>Lineup</Text>
       <Text numberOfLines={1} style={styles.nextMatch}>
@@ -96,10 +96,10 @@ export function LineupScreen({onBack,onOpenPlayer}:{onBack:()=>void;onOpenPlayer
 
 const styles=StyleSheet.create({
   root:{flex:1,width:'100%'},
-  content:{flexGrow:1,width:'100%',maxWidth:560,alignSelf:'center',paddingHorizontal:colors.space[3],
+  content:{flexGrow:1,width:'100%',maxWidth:compact(560),alignSelf:'center',paddingHorizontal:colors.space[3],
     paddingTop:0,paddingBottom:colors.space[1],gap:colors.space[2]},
-  header:{height:40,flexDirection:'row',alignItems:'center',gap:colors.space[2]},
-  back:{width:40,height:40,justifyContent:'center',alignItems:'flex-start'},
+  header:{minHeight:44,flexDirection:'row',alignItems:'center',gap:colors.space[2]},
+  back:{minWidth:44,minHeight:44,justifyContent:'center',alignItems:'flex-start'},
   title:{fontSize:colors.text.lineup,fontWeight:'700',color:c.foreground},
   nextMatch:{flex:1,textAlign:'right',fontSize:colors.text.sm,color:c.mutedForeground},
   pressed:{opacity:.65},
