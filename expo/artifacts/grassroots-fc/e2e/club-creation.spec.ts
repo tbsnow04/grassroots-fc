@@ -1,17 +1,25 @@
 import { expect, test } from '@playwright/test';
 
 test('the seven-step club flow edits the review and starts a saved Division Two career',async({page},testInfo)=>{
+  test.setTimeout(90_000);
   await page.setViewportSize({width:390,height:664});
   await page.goto('/',{waitUntil:'domcontentloaded'});
 
-  await expect(page.getByText('FOUND YOUR CLUB · STEP 1 OF 7')).toBeVisible();
+  await expect(page.getByText('FOUND YOUR CLUB · STEP 1 OF 7')).toBeVisible({timeout:20_000});
   await expect(page.getByTestId('creation-town-input')).toHaveValue('Ashbrook');
   await page.getByTestId('creation-next-1').click();
 
   await expect(page.getByText('Design your kits')).toBeVisible();
+  await expect(page.getByTestId('realistic-shirt-canvas')).toBeVisible({timeout:15000});
+  await expect(page.getByTestId('realistic-shortsocks-canvas')).toBeVisible({timeout:15000});
+  await page.screenshot({path:testInfo.outputPath('creation-kit-step-390x664.png')});
   await page.getByTestId('creation-kit-away').click();
   await page.getByTestId('creation-pattern-sash').click();
   await page.screenshot({path:testInfo.outputPath('creation-kits-390x664.png')});
+  await page.getByTestId('creation-pattern-sleeves').click();
+  await expect(page.getByTestId('realistic-shirt-canvas')).toBeVisible({timeout:15000});
+  await page.screenshot({path:testInfo.outputPath('creation-sleeves-390x664.png')});
+  await page.getByTestId('creation-pattern-sash').click();
   await page.getByTestId('creation-next-2').click();
 
   await expect(page.getByText('Design your badge')).toBeVisible();
@@ -58,11 +66,17 @@ test('the seven-step club flow edits the review and starts a saved Division Two 
   await page.getByText('Check your club').evaluate(element=>element.scrollIntoView({block:'start'}));
   await expect(page.getByText('EST. 2026 · DIVISION TWO')).toBeVisible();
   await expect(page.getByTestId('review-rival')).toContainText(`${distanceMatch![1]} miles`);
-  for(const testId of ['creation-review-home-shirt','creation-review-away-shirt']) {
+  for(const testId of [
+    'creation-review-home-shirt',
+    'creation-review-home-shortsocks',
+    'creation-review-away-shirt',
+    'creation-review-away-shortsocks',
+  ]) {
     const shirt=await page.getByTestId(testId).boundingBox();
-    expect(shirt?.width).toBeCloseTo(140,0);
+    expect(shirt?.width).toBeGreaterThan(30);
+    expect(shirt?.height).toBeGreaterThan(60);
   }
-  await page.screenshot({path:testInfo.outputPath('creation-review-390x664.png')});
+  await page.screenshot({path:testInfo.outputPath('creation-final-club-card-390x664.png')});
   await page.getByTestId('review-ground').click();
   await expect(page.getByText(/Choose your ground/)).toBeVisible();
   await page.getByTestId('creation-next-4').click();

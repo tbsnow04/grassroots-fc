@@ -4,3 +4,8 @@
 - [Grassroots Expo branch workflow](fresh-clone-verification.md) — publish through the `expo/` subtree and verify clean clones; never merge placeholder `main`.
 - [Expo web preview routing](expo-web-preview-routing.md) — nested Expo Router previews need static output; single-bundle export produced a blank page with “No routes found.”
 - [Board objective eligibility](board-objective-eligibility.md) — exclude side goals that are impossible with the club's current facilities or demand.
+- [React Native Web modal sizing](react-native-web-modal-sizing.md) — web modals need explicit viewport fill; flex-only content can render as a partial-height sheet.
+- [Contract and roster economics](contract-economics.md) — no-action careers must keep squad age and decade cash change within the user's targets; compare an auto-manager run.
+- [Club identity RNG isolation](club-identity-rng.md) — derive cosmetic identities from separate seeds so identity generation cannot alter match or finance outcomes.
+- [Expo Playwright cold starts](expo-playwright-cold-start.md) — rerun a first-test timeout after Metro warms before treating it as a UI failure.
+- [Realistic kit rendering](realistic-kit-rendering.md) — use Safari/WebKit when the iOS preview is unavailable and preserve native SVG fallback.

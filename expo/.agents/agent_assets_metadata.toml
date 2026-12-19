@@ -378,3 +378,409 @@ mtime_ms = 1796821054509
 storage_uri = "gcs://replit-rams-assets-spock/rams/assets/repl:e4fc93e0-b092-4954-b850-ecd16c5a49a2/d077ea67-0782-4ac8-bd85-1322317008e9/c04b428b-9fb3-4920-bc6a-62fbf446b8e0"
 storage_version_token = "1796821173918976"
 content_type = "text/plain"
+
+[[outputs]]
+id = "sNL0Wq_vYYkx7FscqG70r"
+uri = "file://generated-artifacts/verification/grassroots-expo-7af8e4c/club-390x664.png"
+type = "image"
+title = "Club · 390×664"
+description = "Club screen from the fresh clone at 390×664."
+logical_id = "97b6ba07-ac12-49dd-beca-a0e2b104116d"
+content_hash = "sha256:4a1150678309e570708db36c1556c78e2190f8b6021f43ee3e0ec4b05b3ee7d5"
+size = 57011
+mtime_ms = 1796826601209
+storage_uri = "gcs://replit-rams-assets-spock/rams/assets/repl:e4fc93e0-b092-4954-b850-ecd16c5a49a2/97b6ba07-ac12-49dd-beca-a0e2b104116d/19e66476-fb6b-45f8-8ec6-8af980d8e3f1"
+storage_version_token = "1796826666858066"
+content_type = "image/png"
+
+[[outputs]]
+id = "uz-yMdbAYDa5F6ubQG_pv"
+uri = "file://generated-artifacts/verification/grassroots-expo-7af8e4c/squad-390x664.png"
+type = "image"
+title = "Squad · 390×664"
+description = "Squad screen from the fresh clone at 390×664."
+logical_id = "896f1383-e9eb-499c-93c2-05cea41b9438"
+content_hash = "sha256:56932cbd99bddc0cb8ac6a211c58d586c678d3241822b69769f72245b4cfcbb1"
+size = 52818
+mtime_ms = 1796826601221
+storage_uri = "gcs://replit-rams-assets-spock/rams/assets/repl:e4fc93e0-b092-4954-b850-ecd16c5a49a2/896f1383-e9eb-499c-93c2-05cea41b9438/71be3186-917f-4d8b-a87b-85d78456a463"
+storage_version_token = "1796826667460982"
+content_type = "image/png"
+
+[[outputs]]
+id = "WgOzjM-DWPAEJiP1_jENs"
+uri = "file://generated-artifacts/verification/grassroots-expo-7af8e4c/academy-390x664.png"
+type = "image"
+title = "Academy · 390×664"
+description = "Academy screen from the fresh clone at 390×664."
+logical_id = "c1fdaf7c-773f-4640-8329-ed0a901c728d"
+content_hash = "sha256:927cf0736a6696901efd7c5c82876a246e6458e2b3fd75cf410af89cffc2fba3"
+size = 61264
+mtime_ms = 1796826601234
+storage_uri = "gcs://replit-rams-assets-spock/rams/assets/repl:e4fc93e0-b092-4954-b850-ecd16c5a49a2/c1fdaf7c-773f-4640-8329-ed0a901c728d/309df7c1-074d-4b62-ae2c-b564b5d57d46"
+storage_version_token = "1796826668023715"
+content_type = "image/png"
+
+[[outputs]]
+id = "cLNfuHvalC346b0TGm0Jl"
+uri = "file://generated-artifacts/verification/grassroots-expo-7af8e4c/transfers-390x664.png"
+type = "image"
+title = "Transfers · 390×664"
+description = "Transfers screen from the fresh clone at 390×664."
+logical_id = "bbe9cda6-eb09-4182-98d6-90e9257c877a"
+content_hash = "sha256:8bfbff108c82a162e1f223e868f6eafed68ac4b27add3d791d12bab2e3c9e47f"
+size = 56947
+mtime_ms = 1796826601245
+storage_uri = "gcs://replit-rams-assets-spock/rams/assets/repl:e4fc93e0-b092-4954-b850-ecd16c5a49a2/bbe9cda6-eb09-4182-98d6-90e9257c877a/606b5612-9e98-4aac-af91-ecfbe7c99260"
+storage_version_token = "1796826668596787"
+content_type = "image/png"
+
+[[outputs]]
+id = "Gd2SPDs0fzurl-5-iaom4"
+uri = "file://generated-artifacts/verification/grassroots-expo-7af8e4c/standings-390x664.png"
+type = "image"
+title = "Standings · 390×664"
+description = "Standings screen from the fresh clone at 390×664."
+logical_id = "09663aa4-7aee-4df5-bad1-bd8f78464ebe"
+content_hash = "sha256:a44745b798b8cdf5f6f117d1448afc4c7d8bf4df8b8f9385dbd9ad19b37801a0"
+size = 59417
+mtime_ms = 1796826601258
+storage_uri = "gcs://replit-rams-assets-spock/rams/assets/repl:e4fc93e0-b092-4954-b850-ecd16c5a49a2/09663aa4-7aee-4df5-bad1-bd8f78464ebe/63deaec2-47db-44d4-8d98-1ec5ca6a57e5"
+storage_version_token = "1796826669166729"
+content_type = "image/png"
+
+[[outputs]]
+id = "nfe6NnPJ4Kdf6LnRT2Blq"
+uri = "file://generated-artifacts/verification/grassroots-expo-7af8e4c/squad-actions-390x664.png"
+type = "image"
+title = "Squad actions · 390×664"
+description = "Compact player action sheet from the fresh clone at 390×664."
+logical_id = "f90bb6b5-cd53-4491-9907-b2a297b7a52c"
+content_hash = "sha256:c224f2330a2c241309de4edd488c6cc24ded3eca666e2f3740fb26f73a3a686a"
+size = 45747
+mtime_ms = 1796826601270
+storage_uri = "gcs://replit-rams-assets-spock/rams/assets/repl:e4fc93e0-b092-4954-b850-ecd16c5a49a2/f90bb6b5-cd53-4491-9907-b2a297b7a52c/986f996b-c4d2-4ffa-b442-4e92580a4147"
+storage_version_token = "1796826669725163"
+content_type = "image/png"
+
+[[outputs]]
+id = "azlif9Jc2V-mUyCcoym2y"
+uri = "file://generated-artifacts/playwright-results/management-screens-Squad-H-13a44-file-and-renewal-at-390x664/squad-hub-actions-390x664.png"
+type = "image"
+title = "Squad Hub actions · 390×664"
+description = "Fresh-clone Chromium capture of the Squad Hub player action sheet."
+logical_id = "5edc4fd2-d76c-477a-9cb3-37181341bcc1"
+content_hash = "sha256:853a23b24f2e05e2f09db0b697b42cf78df0e4a9ba31f65d4f1bd95b283e9787"
+size = 45376
+mtime_ms = 1796834151535
+storage_uri = "gcs://replit-rams-assets-spock/rams/assets/repl:e4fc93e0-b092-4954-b850-ecd16c5a49a2/5edc4fd2-d76c-477a-9cb3-37181341bcc1/a4c4cd55-6dba-412e-ada8-5a7fb42fc476"
+storage_version_token = "1796834253464042"
+content_type = "image/png"
+
+[[outputs]]
+id = "ekdHUExh7LCKQrmDzq9Ub"
+uri = "file://generated-artifacts/playwright-results/management-screens-Squad-H-13a44-file-and-renewal-at-390x664/player-profile-390x664.png"
+type = "image"
+title = "Player profile · 390×664"
+description = "Fresh-clone Chromium capture of the full-screen player profile."
+logical_id = "f8e3dbab-356a-4c29-a607-f221cc5b0df2"
+content_hash = "sha256:304d2ecc93ba318a45a36746c07d62a1fb97cd00c96981481610fa7f8dcfa922"
+size = 43763
+mtime_ms = 1796834151545
+storage_uri = "gcs://replit-rams-assets-spock/rams/assets/repl:e4fc93e0-b092-4954-b850-ecd16c5a49a2/f8e3dbab-356a-4c29-a607-f221cc5b0df2/1732f3e6-db4e-4263-9fc7-13d6d05c374a"
+storage_version_token = "1796834254097191"
+content_type = "image/png"
+
+[[outputs]]
+id = "KYTK9Zi4ytUJmjVhS_udN"
+uri = "file://generated-artifacts/playwright-results/management-screens-Squad-H-13a44-file-and-renewal-at-390x664/contract-renewal-390x664.png"
+type = "image"
+title = "Contract renewal · 390×664"
+description = "Fresh-clone Chromium capture of the full-screen contract offer."
+logical_id = "e1fb4019-a3d6-489b-a676-83584e87e2fe"
+content_hash = "sha256:0dd2ed60e9da1a0890f49cda76eadace5412fce7a170fbd6f399fc3885980754"
+size = 50320
+mtime_ms = 1796834151559
+storage_uri = "gcs://replit-rams-assets-spock/rams/assets/repl:e4fc93e0-b092-4954-b850-ecd16c5a49a2/e1fb4019-a3d6-489b-a676-83584e87e2fe/1074473c-a7d9-4c97-a084-9fda81642758"
+storage_version_token = "1796834254674807"
+content_type = "image/png"
+
+[[outputs]]
+id = "dvRaJDyP9Zysi-7DgvezK"
+uri = "file://generated-artifacts/grassroots-fc-postpush/repo/expo/generated-artifacts/playwright-results/management-screens-Squad-H-13a44-file-and-renewal-at-390x664/squad-hub-390x664.png"
+type = "image"
+title = "Squad Hub · 390×664"
+description = "Fresh-clone screenshot of the updated Squad Hub."
+logical_id = "b730e470-f869-468b-bb98-1f5b14dd83d4"
+content_hash = "sha256:4cb3790f564f489c363df8678118ea7bafaf4b517cc31f5b55dd992ce127b9fd"
+size = 55379
+mtime_ms = 1796907350141
+storage_uri = "gcs://replit-rams-assets-spock/rams/assets/repl:e4fc93e0-b092-4954-b850-ecd16c5a49a2/b730e470-f869-468b-bb98-1f5b14dd83d4/d2b96f6e-2f3e-4a4c-a112-90a8f82df6ea"
+storage_version_token = "1796907402884192"
+content_type = "image/png"
+
+[[outputs]]
+id = "9J3Nx4r719xJ4jm1oC4XS"
+uri = "file://generated-artifacts/grassroots-fc-postpush/repo/expo/generated-artifacts/playwright-results/management-screens-Squad-H-13a44-file-and-renewal-at-390x664/squad-hub-actions-390x664.png"
+type = "image"
+title = "Player actions · 390×664"
+description = "Fresh-clone screenshot of the player action sheet."
+logical_id = "17db33af-deb9-4adb-b820-afa001c7a053"
+content_hash = "sha256:1aaff635f59bda63367d76bba8a173f58c5e46706c23b9d3dec3724797fe0764"
+size = 48221
+mtime_ms = 1796907350397
+storage_uri = "gcs://replit-rams-assets-spock/rams/assets/repl:e4fc93e0-b092-4954-b850-ecd16c5a49a2/17db33af-deb9-4adb-b820-afa001c7a053/dffec90d-eb90-4cac-bc90-f96ba05dcae9"
+storage_version_token = "1796907403508463"
+content_type = "image/png"
+
+[[outputs]]
+id = "FOUuQqyvBbzjOou0bWwIO"
+uri = "file://generated-artifacts/grassroots-fc-postpush/repo/expo/generated-artifacts/playwright-results/management-screens-Squad-H-13a44-file-and-renewal-at-390x664/player-profile-390x664.png"
+type = "image"
+title = "Player profile · 390×664"
+description = "Fresh-clone screenshot of the player profile."
+logical_id = "7229cc27-c860-40b2-a99e-d47deffa1a05"
+content_hash = "sha256:ff4e4da4bff080e014396dc02de0b2a78bb7832f6bc9f07dbaddb748b850fc48"
+size = 48531
+mtime_ms = 1796907350589
+storage_uri = "gcs://replit-rams-assets-spock/rams/assets/repl:e4fc93e0-b092-4954-b850-ecd16c5a49a2/7229cc27-c860-40b2-a99e-d47deffa1a05/b9fa5f49-d38f-4de7-828e-c4699156d4a0"
+storage_version_token = "1796907404078423"
+content_type = "image/png"
+
+[[outputs]]
+id = "6DfYHtATEdNewZgkEy2SQ"
+uri = "file://generated-artifacts/grassroots-fc-postpush/repo/expo/generated-artifacts/playwright-results/management-screens-Squad-H-13a44-file-and-renewal-at-390x664/contract-renewal-390x664.png"
+type = "image"
+title = "Contract renewal · 390×664"
+description = "Fresh-clone screenshot showing the 14-matchweek wage estimate."
+logical_id = "209b1126-69ca-49e4-81d4-30552b355f47"
+content_hash = "sha256:6e8528b4a25ee44139563f5fcf339be4407de28f3bb58e0cd76a671ba43026f2"
+size = 52192
+mtime_ms = 1796907350761
+storage_uri = "gcs://replit-rams-assets-spock/rams/assets/repl:e4fc93e0-b092-4954-b850-ecd16c5a49a2/209b1126-69ca-49e4-81d4-30552b355f47/679597de-264a-4a64-9395-7c683c43e210"
+storage_version_token = "1796907404642587"
+content_type = "image/png"
+
+[[outputs]]
+id = "owvjI4MvKjRFov8w1RmaJ"
+uri = "file://generated-artifacts/grassroots-fc-screenshots/club-top-safe-area-390x664.png"
+type = "image"
+title = "Club header at 390×664"
+description = "The first screen shows the header aligned at the top without the former large blank strip."
+logical_id = "3d664026-6686-46a6-8ca6-4054509d617a"
+content_hash = "sha256:c1b6d014dc8434260f1c3644bac1947e24ad60147d853526d6d6ee5826c4b6e4"
+size = 55187
+mtime_ms = 1796913686389
+storage_uri = "gcs://replit-rams-assets-spock/rams/assets/repl:e4fc93e0-b092-4954-b850-ecd16c5a49a2/3d664026-6686-46a6-8ca6-4054509d617a/5292225f-307b-4135-81ae-1b44665b9651"
+storage_version_token = "1796913711645361"
+content_type = "image/png"
+
+[[outputs]]
+id = "jTE8Bxl4Hq1X5j40wtGDF"
+uri = "file://generated-artifacts/grassroots-fc-screenshots/market-390x664.png"
+type = "image"
+title = "Transfer market at 390×664"
+description = "Market filters and player rows from the post-push browser run."
+logical_id = "b2d5003b-4f4e-4bfa-a1d4-d4ff8b303fc8"
+content_hash = "sha256:34bd3426d516ccc3668c62cf27d885edbf4b6498363420c5c04b4b556bd08f11"
+size = 58346
+mtime_ms = 1796913664937
+storage_uri = "gcs://replit-rams-assets-spock/rams/assets/repl:e4fc93e0-b092-4954-b850-ecd16c5a49a2/b2d5003b-4f4e-4bfa-a1d4-d4ff8b303fc8/c719d885-2f38-4db7-82f7-87575f1bc972"
+storage_version_token = "1796913712212167"
+content_type = "image/png"
+
+[[outputs]]
+id = "ibam3ekn4e4uOzS1DiPZM"
+uri = "file://generated-artifacts/grassroots-fc-screenshots/player-offer-390x664.png"
+type = "image"
+title = "Player offer at 390×664"
+description = "Player details, offer controls, and submit action."
+logical_id = "75c4629d-a148-4d25-a730-53cfc4b14274"
+content_hash = "sha256:8a65731a4dfd3892d3bfb2b715f678bf9e62be6ecd357d513600ab9c5f4aae88"
+size = 46251
+mtime_ms = 1796913664945
+storage_uri = "gcs://replit-rams-assets-spock/rams/assets/repl:e4fc93e0-b092-4954-b850-ecd16c5a49a2/75c4629d-a148-4d25-a730-53cfc4b14274/239804cf-8819-477a-bf3d-a8ac3edef464"
+storage_version_token = "1796913712770591"
+content_type = "image/png"
+
+[[outputs]]
+id = "QWfkRLBaoEjZwifl_wjCJ"
+uri = "file://generated-artifacts/grassroots-fc-screenshots/offers-390x664.png"
+type = "image"
+title = "Offers at 390×664"
+description = "Incoming bid and outgoing counter-offer in the Offers tab."
+logical_id = "ed84fb08-9084-48b1-8d0c-955cd627df80"
+content_hash = "sha256:9cd3c93eaff159df7c3dcab6ed7dabcc252132d9227331bc6a28dea6eb9119ff"
+size = 58524
+mtime_ms = 1796913664957
+storage_uri = "gcs://replit-rams-assets-spock/rams/assets/repl:e4fc93e0-b092-4954-b850-ecd16c5a49a2/ed84fb08-9084-48b1-8d0c-955cd627df80/411361c8-b251-40fd-b1b5-3574f8372b80"
+storage_version_token = "1796913713387086"
+content_type = "image/png"
+
+[[outputs]]
+id = "W0jr9STY9r0hOZUC4SGQZ"
+uri = "file://generated-artifacts/grassroots-fc-screenshots/squad-hub-390x664.png"
+type = "image"
+title = "Squad Hub at 390×664"
+description = "Compact squad rows and filter chips."
+logical_id = "ef086d98-eea9-4552-bc42-1ca2a6c75be9"
+content_hash = "sha256:a8fa8afc2e13f9ff13d5a98446c4890638d94bb38735a5413659a6e5a30d0d33"
+size = 56781
+mtime_ms = 1796913664969
+storage_uri = "gcs://replit-rams-assets-spock/rams/assets/repl:e4fc93e0-b092-4954-b850-ecd16c5a49a2/ef086d98-eea9-4552-bc42-1ca2a6c75be9/5b89f984-147b-48a0-bfb2-f63f101ac9f7"
+storage_version_token = "1796913713955548"
+content_type = "image/png"
+
+[[outputs]]
+id = "Mff27e52J7koAi2QMfY0l"
+uri = "file://generated-artifacts/grassroots-fc-screenshots/squad-hub-actions-390x664.png"
+type = "image"
+title = "Player actions at 390×664"
+description = "Action sheet with plain list rows and quick sale in red."
+logical_id = "dfb1329a-ba13-46cd-a2c2-c567f012252b"
+content_hash = "sha256:18c2409f44be131ff6f3c6e877d02881947ffef483ecdb0595ef7d7d9b90c341"
+size = 45741
+mtime_ms = 1796913664981
+storage_uri = "gcs://replit-rams-assets-spock/rams/assets/repl:e4fc93e0-b092-4954-b850-ecd16c5a49a2/dfb1329a-ba13-46cd-a2c2-c567f012252b/dd9fdf82-3766-42a6-87bf-935adac70c0e"
+storage_version_token = "1796913714507668"
+content_type = "image/png"
+
+[[outputs]]
+id = "pXmIxO8BqzwJf1h1K9YOK"
+uri = "file://generated-artifacts/grassroots-fc-screenshots/player-profile-390x664.png"
+type = "image"
+title = "Player profile at 390×664"
+description = "Profile header, attribute bars, stats tabs, and the three-column grid."
+logical_id = "34fa771c-de1e-455a-8265-2e65115ca567"
+content_hash = "sha256:ff4e4da4bff080e014396dc02de0b2a78bb7832f6bc9f07dbaddb748b850fc48"
+size = 48531
+mtime_ms = 1796913664993
+storage_uri = "gcs://replit-rams-assets-spock/rams/assets/repl:e4fc93e0-b092-4954-b850-ecd16c5a49a2/34fa771c-de1e-455a-8265-2e65115ca567/105c133a-af6c-4fa5-a28b-8ea07f46f8df"
+storage_version_token = "1796913715061967"
+content_type = "image/png"
+
+[[outputs]]
+id = "_Zd234luWFz28aZs3f3S1"
+uri = "file://generated-artifacts/grassroots-fc-screenshots/contract-renewal-390x664.png"
+type = "image"
+title = "Contract renewal at 390×664"
+description = "The seasonal wage estimate uses 14 matchweeks."
+logical_id = "5e586123-69aa-4f7b-9408-ad2c8a01741a"
+content_hash = "sha256:c25512c9bd645c891162a662fb789daeb5ec3773ab0131c9230729d41282abf0"
+size = 52058
+mtime_ms = 1796913665005
+storage_uri = "gcs://replit-rams-assets-spock/rams/assets/repl:e4fc93e0-b092-4954-b850-ecd16c5a49a2/5e586123-69aa-4f7b-9408-ad2c8a01741a/0b9c029c-bf78-4852-82ab-5c7f6a424c16"
+storage_version_token = "1796913715610009"
+content_type = "image/png"
+
+[[outputs]]
+id = "W1lD4McMCBJBouMrs56JS"
+uri = "file://generated-artifacts/playwright-results/club-creation-the-seven-st-bca46-a-saved-Division-Two-career/creation-badge-roundel-390x664.png"
+type = "image"
+title = "Badge designer — web preview"
+description = "Expo web preview capture at 390×664, Step 3 of 7. This is not a native iOS screenshot."
+logical_id = "251e1e67-561b-4039-b0ad-b58b873de96f"
+content_hash = "sha256:e700f345b7d2f118df492c98ff21d7607bae1b150cc706b75a793668413f6f21"
+size = 63579
+mtime_ms = 1797364939021
+storage_uri = "gcs://replit-rams-assets-spock/rams/assets/repl:e4fc93e0-b092-4954-b850-ecd16c5a49a2/251e1e67-561b-4039-b0ad-b58b873de96f/19881cc0-f351-4781-aebe-9fe2891ebdd7"
+storage_version_token = "1797365708227884"
+content_type = "image/png"
+
+[[outputs]]
+id = "lF0tRADWKYayrQOPehR95"
+uri = "file://generated-artifacts/playwright-results/club-creation-the-seven-st-bca46-a-saved-Division-Two-career/creation-review-390x664.png"
+type = "image"
+title = "Club review — web preview"
+description = "Expo web preview capture at 390×664, Step 7 of 7. This is not a native iOS screenshot."
+logical_id = "62012cf2-a795-40bb-aa4e-d545d19ddcac"
+content_hash = "sha256:1539dbd27525bbaeac38c325a990dc9932d882993f654d7feb1e94cf0fdbf2de"
+size = 60572
+mtime_ms = 1797364940633
+storage_uri = "gcs://replit-rams-assets-spock/rams/assets/repl:e4fc93e0-b092-4954-b850-ecd16c5a49a2/62012cf2-a795-40bb-aa4e-d545d19ddcac/4cd0fda8-a4bd-42de-9468-f7e57059c5ba"
+storage_version_token = "1797365708789123"
+content_type = "image/png"
+
+[[outputs]]
+id = "NwS83qVnbFjAWdLrp3YKE"
+uri = "file://generated-artifacts/playwright-results/club-creation-the-seven-st-bca46-a-saved-Division-Two-career/league-table-badge-390x664.png"
+type = "image"
+title = "League table — web preview"
+description = "Expo web preview capture at 390×664. This is not a native iOS screenshot."
+logical_id = "3b543537-e468-4c30-8a56-f56e41bccebc"
+content_hash = "sha256:e03fb84f1b0c316ed67c97ec7e9eef14b664eb3293c94c10d581ae411fa5fd48"
+size = 60625
+mtime_ms = 1797364943098
+storage_uri = "gcs://replit-rams-assets-spock/rams/assets/repl:e4fc93e0-b092-4954-b850-ecd16c5a49a2/3b543537-e468-4c30-8a56-f56e41bccebc/13b86f04-cd47-4696-93bd-6b816653a764"
+storage_version_token = "1797365709349194"
+content_type = "image/png"
+
+[[outputs]]
+id = "lmF4ZKC9lv6gbTUSFLENO"
+uri = "file://generated-artifacts/playwright-results/season-review-the-four-ste-9fb79--and-reopens-after-rollover/season-review-step-1-390x664.png"
+type = "image"
+title = "Season review — final table"
+description = "Captured from the 390×664 browser preview."
+logical_id = "6d6e48e8-3e0a-42b2-aecd-811b0448e31f"
+content_hash = "sha256:9a35395da73e7969b92114c578654bde09990ffd9cca857db3bd90f636eee40b"
+size = 38741
+mtime_ms = 1797621515774
+storage_uri = "gcs://replit-rams-assets-spock/rams/assets/repl:e4fc93e0-b092-4954-b850-ecd16c5a49a2/6d6e48e8-3e0a-42b2-aecd-811b0448e31f/f52c88a0-834a-4428-8b1a-9c7d651131f9"
+storage_version_token = "1797622234397698"
+content_type = "image/png"
+
+[[outputs]]
+id = "WKCnBg981XiLEIzvNIHfV"
+uri = "file://generated-artifacts/playwright-results/season-review-the-four-ste-9fb79--and-reopens-after-rollover/season-review-step-2-390x664.png"
+type = "image"
+title = "Season review — board and money"
+description = "Captured from the 390×664 browser preview."
+logical_id = "4e3c6294-3a43-49bc-941c-48b78cf5b13d"
+content_hash = "sha256:b4a3147c11a6e63928c366b287674a228238fc7268f177dc7ad42e9c746ef93e"
+size = 47125
+mtime_ms = 1797621515966
+storage_uri = "gcs://replit-rams-assets-spock/rams/assets/repl:e4fc93e0-b092-4954-b850-ecd16c5a49a2/4e3c6294-3a43-49bc-941c-48b78cf5b13d/9652685f-f07d-4399-97bb-4d170a58a0d0"
+storage_version_token = "1797622234958619"
+content_type = "image/png"
+
+[[outputs]]
+id = "Ezau2H3NqMxkoIlonNPIW"
+uri = "file://generated-artifacts/playwright-results/season-review-the-four-ste-9fb79--and-reopens-after-rollover/season-review-step-3-390x664.png"
+type = "image"
+title = "Season review — awards and development"
+description = "Captured from the 390×664 browser preview."
+logical_id = "beabf04e-d1f8-48c8-a5ae-af04217b677f"
+content_hash = "sha256:42bf8ecb37ef0dc22bf6b2a4c43eb96df774c092542e7c81513c177a997428de"
+size = 47359
+mtime_ms = 1797621516098
+storage_uri = "gcs://replit-rams-assets-spock/rams/assets/repl:e4fc93e0-b092-4954-b850-ecd16c5a49a2/beabf04e-d1f8-48c8-a5ae-af04217b677f/d38e6ccf-f670-4800-a0dd-87b8f31cbc7b"
+storage_version_token = "1797622235553349"
+content_type = "image/png"
+
+[[outputs]]
+id = "cbn3vIgUIVqlIDhcA_x0M"
+uri = "file://generated-artifacts/playwright-results/season-review-the-four-ste-9fb79--and-reopens-after-rollover/season-review-step-4-390x664.png"
+type = "image"
+title = "Season review — contracts and next season"
+description = "Captured from the 390×664 browser preview."
+logical_id = "a96c3f10-41e3-4a63-8203-3d7f1ac0be37"
+content_hash = "sha256:121d1b4912dcf0a65328bfd66e74c9d20f2a449d12b3196e5bb24917fea5ff10"
+size = 42202
+mtime_ms = 1797621516362
+storage_uri = "gcs://replit-rams-assets-spock/rams/assets/repl:e4fc93e0-b092-4954-b850-ecd16c5a49a2/a96c3f10-41e3-4a63-8203-3d7f1ac0be37/ba80669c-4f78-404d-913d-a60e64957baa"
+storage_version_token = "1797622236099031"
+content_type = "image/png"
+
+[[outputs]]
+id = "KhBVXQkRzjNrnc8sUNchC"
+uri = "file://generated-artifacts/playwright-results/club-creation-the-seven-st-bca46-a-saved-Division-Two-career/creation-realistic-shirt-390x664.png"
+type = "image"
+title = "Ashbrook realistic shirt — web preview"
+description = "Skia-rendered home shirt at 390×664 from the club-creation flow."
+logical_id = "5da39680-b60f-4b53-9469-8fc73e0f275e"
+content_hash = "sha256:3d5237a65a1325c5eff077cbabf2ee59cb887e2805b08b3cd2ef940cea4e5ee6"
+size = 62783
+mtime_ms = 1797648108074
+storage_uri = "gcs://replit-rams-assets-spock/rams/assets/repl:e4fc93e0-b092-4954-b850-ecd16c5a49a2/5da39680-b60f-4b53-9469-8fc73e0f275e/1f8df7c3-9d3f-44c1-90c2-b5d0a3201d54"
+storage_version_token = "1797648639409154"
+content_type = "image/png"

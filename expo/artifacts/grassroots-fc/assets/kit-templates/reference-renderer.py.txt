@@ -1,0 +1,99 @@
+import json, numpy as np
+from PIL import Image, ImageDraw, ImageFilter
+S=1024
+def hexrgb(h): h=h.lstrip('#'); return tuple(int(h[i:i+2],16) for i in (0,2,4))
+def load(f):
+    im=Image.open(f).convert('RGB'); a=np.asarray(im).astype(float)
+    bg=np.median(a[:20,:20].reshape(-1,3),0)
+    lumb=a.mean(2); bgl=bg.mean()
+    raw=((np.abs(a-bg).sum(2)>40)&(lumb>bgl+12))
+    m=Image.fromarray((raw*255).astype(np.uint8)).filter(ImageFilter.MaxFilter(7)).filter(ImageFilter.MinFilter(7))
+    # fill enclosed holes
+    inv=Image.eval(m,lambda v:255-v); ImageDraw.floodfill(inv,(0,0),0)
+    m=Image.fromarray(np.maximum(np.asarray(m),np.asarray(inv)))
+    lum=np.asarray(im.convert('L')).astype(float); mk=np.asarray(m)>0
+    ref=np.percentile(lum[mk],85); sh=np.clip(1+(lum/ref-1)*1.6,0.3,1.2)
+    return sh, np.asarray(m.filter(ImageFilter.GaussianBlur(1))).astype(float)/255
+def poly(pts):
+    m=Image.new('L',(S,S),0); ImageDraw.Draw(m).polygon(pts,fill=255); return np.asarray(m.filter(ImageFilter.GaussianBlur(1.2))).astype(float)/255
+def ell(b):
+    m=Image.new('L',(S,S),0); ImageDraw.Draw(m).ellipse(b,fill=255); return np.asarray(m.filter(ImageFilter.GaussianBlur(1.2))).astype(float)/255
+CUFF=np.maximum(poly([(168,412),(312,452),(306,478),(160,438)]),poly([(856,412),(712,452),(718,478),(864,438)]))
+SLEEVE=np.maximum(poly([(140,190),(300,185),(322,300),(314,490),(140,490)]),poly([(884,190),(724,185),(702,300),(710,490),(884,490)]))
+def neck(kind):
+    if kind=='crew':
+        o=ell([414,102,622,204]); i=ell([430,110,606,190])
+    elif kind=='v':
+        o=poly([(424,107),(470,99),(555,99),(603,107),(512,220)]); i=poly([(437,124),(470,117),(555,117),(590,124),(512,201)])
+    else:
+        o=poly([(408,200),(424,92),(442,86),(582,86),(600,92),(634,200),(562,184),(522,236),(502,236),(462,184)])
+        i=poly([(442,106),(582,106),(578,168),(542,178),(512,214),(482,178),(446,168)])
+    return np.clip(o-i,0,1), i
+def pattern(k,c1,c2):
+    p=Image.new('RGB',(S,S),c1); d=ImageDraw.Draw(p)
+    if k=='stripes':
+        for x in range(160,880,104): d.rectangle([x+52,0,x+103,S],fill=c2)
+    if k=='thin':
+        for x in range(170,880,56): d.rectangle([x,0,x+18,S],fill=c2)
+    if k=='pinstripes':
+        for x in range(180,880,36): d.rectangle([x,0,x+4,S],fill=c2)
+    if k=='hoops':
+        for y in range(250,S,130): d.rectangle([0,y,S,y+65],fill=c2)
+    if k=='band': d.rectangle([0,430,S,540],fill=c2)
+    if k=='halves': d.rectangle([512,0,S,S],fill=c2)
+    if k=='quarters': d.rectangle([512,0,S,470],fill=c2); d.rectangle([0,470,512,S],fill=c2)
+    if k=='sash': d.polygon([(330,100),(470,100),(800,930),(660,930)],fill=c2)
+    if k=='chevron': d.polygon([(170,330),(512,560),(854,330),(854,440),(512,670),(170,440)],fill=c2)
+    a=np.asarray(p).astype(float)
+    if k=='sleeves': a=a*(1-SLEEVE[...,None])+np.array(c2)*SLEEVE[...,None]
+    return a
+def shirt(kit,badge_png,files):
+    f={'crew':'crew.png','v':'vneck.png','polo':'collar.png'}[kit['collar']]
+    sh,m=files[f]
+    main,sec,trim=hexrgb(kit['main']),hexrgb(kit['second']),hexrgb(kit['trim'])
+    col=pattern(kit['pattern'],main,sec)
+    band,inside=neck(kit['collar'])
+    col=col*(1-inside[...,None])+np.array(main)*inside[...,None]
+    tr=np.maximum(band,CUFF)
+    col=col*(1-tr[...,None])+np.array(trim)*tr[...,None]
+    out=np.clip(col*sh[...,None],0,255)
+    # badge on chest (wearer's left = viewer's right)
+    b=Image.open(badge_png).convert('RGBA'); bw=86; b=b.resize((bw,int(bw*b.height/b.width)),Image.LANCZOS)
+    bx,by=592,262; ba=np.asarray(b).astype(float); h,w=ba.shape[:2]
+    reg=out[by:by+h,bx:bx+w]; al=ba[...,3:4]/255*0.97
+    s=sh[by:by+h,bx:bx+w,None]; s=0.75+0.25*np.clip(s,0,1.1)
+    out[by:by+h,bx:bx+w]=reg*(1-al)+np.clip(ba[...,:3]*s,0,255)*al
+    return out.astype(np.uint8), m
+def shortsocks(kit,files):
+    sh,m=files['shortsocks.png']
+    yy=np.arange(S)[:,None]*np.ones((1,S))
+    shorts_c=np.array(hexrgb(kit['shorts'])); socks_c=np.array(hexrgb(kit['socks'])); band_c=np.array(hexrgb(kit['sockBand'])); trim=np.array(hexrgb(kit['trim']))
+    col=np.where((yy<500)[...,None],shorts_c,socks_c).astype(float)
+    side=np.maximum(poly([(336,140),(352,140),(346,450),(330,450)]),poly([(674,140),(690,140),(696,450),(680,450)]))
+    col=col*(1-side[...,None])+trim*side[...,None]
+    sb=((yy>=582)&(yy<=598)).astype(float)
+    col=col*(1-sb[...,None])+band_c*sb[...,None]
+    return np.clip(col*sh[...,None],0,255).astype(np.uint8), m
+files={f:load(f) for f in ['crew.png','vneck.png','collar.png','shortsocks.png']}
+clubs=json.load(open('clubs.json'))
+cards=[]
+for i,c in enumerate(clubs):
+    s,sm=shirt(c['kit'],f'badge{i}.png',files); ss,ssm=shortsocks(c['kit'],files)
+    bgc=(247,248,245)
+    A=Image.new('RGB',(S,S),bgc); A.paste(Image.fromarray(s),(0,0),Image.fromarray((sm*255).astype(np.uint8)))
+    B=Image.new('RGB',(S,S),bgc); B.paste(Image.fromarray(ss),(0,0),Image.fromarray((ssm*255).astype(np.uint8)))
+    A=A.crop((140,70,884,940)).resize((372,435),Image.LANCZOS)
+    B=B.crop((300,60,724,990)).resize((150,329),Image.LANCZOS)
+    card=Image.new('RGB',(540,450),bgc); card.paste(A,(0,8)); card.paste(B,(384,60))
+    old=Image.open(f'old{i}.png').convert('RGB'); old=old.resize((int(old.width*450/old.height*0.82),int(450*0.82)))
+    o=Image.new('RGB',(330,450),(255,255,255)); o.paste(old,((330-old.width)//2,40))
+    row=Image.new('RGB',(880,450),'white'); row.paste(o,(0,0)); row.paste(card,(340,0))
+    d=ImageDraw.Draw(row); d.text((10,8),c['name']+' - before',fill=(60,60,60)); d.text((350,8),'after',fill=(60,60,60))
+    cards.append(row)
+    card.save(f'new{i}.png')
+sheet=Image.new('RGB',(880*2+20,450*4+30),'white')
+for i,r in enumerate(cards): sheet.paste(r,((i%2)*900,(i//2)*460))
+sheet.save('kits_before_after.png')
+g=Image.new('RGB',(540*4+30,450*2+10),(247,248,245))
+for i in range(8): g.paste(Image.open(f'new{i}.png'),((i%4)*550,(i//4)*460))
+g.save('kits_new_gallery.png')

@@ -12,7 +12,7 @@ import { DIVISIONS } from '@/game/league';
 import {
   BACKGROUND_LABELS, BADGE_BACKGROUNDS, BADGE_SHAPES, COLLAR_LABELS, COLLARS,
   COLOURS, PATTERN_LABELS, PATTERNS, SYMBOLS, SYMBOL_CATEGORY_LABELS,
-  badgeSvg, shirtSvg, shortsSvg, socksSvg, symbolSvg,
+  badgeSvg, shirtSvg, symbolSvg,
 } from '@/game/clubIdentity';
 import type { Badge, Collar, ColourId, Kit, SymbolCategory } from '@/game/clubIdentity';
 import {
@@ -23,6 +23,7 @@ import {
 import type { ClubSetup } from '@/game/clubCreation';
 import type { Club, GroundStyle, StartingSquad } from '@/game/types';
 import { ClubBadge } from './ClubBadge';
+import { RealisticKitPreview } from './RealisticKitPreview';
 import { Button, Note, PillChip, money, s } from './UI';
 
 const c=colors.light;
@@ -64,12 +65,6 @@ function SectionChips<T extends string>({values,selected,onSelect,idPrefix,label
   onSelect:(value:T)=>void;idPrefix:string;label:(value:T)=>string}) {
   return <View style={styles.chipWrap}>{values.map(value=><PillChip key={value} id={`${idPrefix}-${value.toLowerCase().replaceAll(' ','-')}`}
     title={label(value)} selected={selected===value} onPress={()=>onSelect(value)}/>)}</View>;
-}
-function ShirtPreview({kit,badge,small=false,review=false,testID}:{
-  kit:Kit;badge:Badge;small?:boolean;review?:boolean;testID?:string;
-}) {
-  return <SvgXml testID={testID} xml={shirtSvg(kit,{badge,sponsor:!small&&!review})}
-    width={small?46:review?140:'100%'} height={small?42:review?119:236}/>;
 }
 function GroundIllustration({style}:{style:GroundStyle}) {
   const grass=COLOURS.green,sky=COLOURS.sky,navy=COLOURS.navy,brick=COLOURS.claret,metal=COLOURS.black;
@@ -257,10 +252,22 @@ export function ClubCreationWizard({onCreate,onSaveIdentity,onCancel,canCancel=f
             <Text style={[styles.segmentText,kitSide===value&&styles.segmentTextSelected]}>{value}</Text>
           </Pressable>)}</View>
           <View style={styles.kitStage}>
-            <View style={styles.shirtLarge}><ShirtPreview kit={currentKit} badge={identity.badge}/></View>
+            <View style={styles.shirtLarge}>
+              <RealisticKitPreview
+                kit={currentKit}
+                badge={identity.badge}
+                piece="shirt"
+                sponsorText="SPONSOR"
+                testID={`creation-${kitSide.toLowerCase()}-shirt-preview`}
+              />
+            </View>
             <View style={styles.kitSideDetails}>
-              <SvgXml xml={shortsSvg(currentKit)} width={90} height={58}/>
-              <SvgXml xml={socksSvg(currentKit)} width={70} height={76}/>
+              <RealisticKitPreview
+                kit={currentKit}
+                badge={identity.badge}
+                piece="shortsocks"
+                testID={`creation-${kitSide.toLowerCase()}-shortsocks-preview`}
+              />
             </View>
           </View>
           <Text style={styles.kitCaption}>{clubName} · {kitSide} · {currentKit.main===COLOURS.navy?'navy and amber stripes':`${kitSide.toLocaleLowerCase()} colours`}</Text>
@@ -449,12 +456,48 @@ export function ClubCreationWizard({onCreate,onSaveIdentity,onCancel,canCancel=f
               </View>
             </View>
             <View style={styles.kitReview}>
-              <View style={styles.kitReviewItem}><ShirtPreview testID="creation-review-home-shirt"
-                kit={draft.identity.home} badge={badge} review/>
-                <Text style={styles.kitReviewLabel}>Home</Text></View>
-              <View style={styles.kitReviewItem}><ShirtPreview testID="creation-review-away-shirt"
-                kit={draft.identity.away} badge={badge} review/>
-                <Text style={styles.kitReviewLabel}>Away</Text></View>
+              <View style={styles.kitReviewItem} testID="creation-review-home-kit">
+                <View style={styles.reviewKitArt}>
+                  <View style={styles.reviewKitShirt}>
+                    <RealisticKitPreview
+                      testID="creation-review-home-shirt"
+                      kit={draft.identity.home}
+                      badge={badge}
+                      piece="shirt"
+                    />
+                  </View>
+                  <View style={styles.reviewKitShortsocks}>
+                    <RealisticKitPreview
+                      testID="creation-review-home-shortsocks"
+                      kit={draft.identity.home}
+                      badge={badge}
+                      piece="shortsocks"
+                    />
+                  </View>
+                </View>
+                <Text style={styles.kitReviewLabel}>Home</Text>
+              </View>
+              <View style={styles.kitReviewItem} testID="creation-review-away-kit">
+                <View style={styles.reviewKitArt}>
+                  <View style={styles.reviewKitShirt}>
+                    <RealisticKitPreview
+                      testID="creation-review-away-shirt"
+                      kit={draft.identity.away}
+                      badge={badge}
+                      piece="shirt"
+                    />
+                  </View>
+                  <View style={styles.reviewKitShortsocks}>
+                    <RealisticKitPreview
+                      testID="creation-review-away-shortsocks"
+                      kit={draft.identity.away}
+                      badge={badge}
+                      piece="shortsocks"
+                    />
+                  </View>
+                </View>
+                <Text style={styles.kitReviewLabel}>Away</Text>
+              </View>
             </View>
           </IdentityStripeCard>
           <View style={styles.reviewRows}>
@@ -597,7 +640,7 @@ const styles=StyleSheet.create({
   kitStage:{minHeight:220,flexDirection:'row',alignItems:'center',justifyContent:'space-around',padding:colors.space[2],
     backgroundColor:c.muted,borderWidth:1,borderColor:c.border,borderRadius:colors.radiusLarge},
   shirtLarge:{flex:1,height:210,justifyContent:'center',alignItems:'center'},
-  kitSideDetails:{width:94,alignItems:'center',justifyContent:'center',gap:colors.space[1]},
+  kitSideDetails:{width:94,height:210,alignItems:'center',justifyContent:'center',gap:colors.space[1]},
   kitCaption:{fontSize:colors.text.sm,color:c.mutedForeground},
   patternGrid:{flexDirection:'row',flexWrap:'wrap',gap:colors.space[1]},
   patternCell:{width:'15.5%',minWidth:50,minHeight:66,alignItems:'center',justifyContent:'center',
@@ -663,7 +706,10 @@ const styles=StyleSheet.create({
   reviewHeroText:{flex:1,gap:3},
   kitReview:{flexDirection:'row',justifyContent:'center',gap:colors.space[5],backgroundColor:c.muted,
     borderRadius:colors.radius},
-  kitReviewItem:{alignItems:'center',gap:2,minWidth:140},
+  kitReviewItem:{alignItems:'center',gap:2,flex:1,minWidth:140},
+  reviewKitArt:{width:'100%',height:120,flexDirection:'row',alignItems:'center',justifyContent:'center',gap:2},
+  reviewKitShirt:{width:'70%',height:'100%'},
+  reviewKitShortsocks:{width:'28%',height:'88%'},
   kitReviewLabel:{fontSize:colors.text.sm,color:c.mutedForeground},
   reviewRows:{borderWidth:1,borderColor:c.border,borderRadius:colors.radiusLarge,overflow:'hidden',backgroundColor:c.card},
   symbolGridTitleRow:{flexDirection:'row',alignItems:'center',justifyContent:'space-between'},

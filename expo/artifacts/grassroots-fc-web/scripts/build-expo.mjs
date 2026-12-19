@@ -27,7 +27,11 @@ try {
     recursive: true,
     filter(source) {
       const name = path.basename(source);
-      return !['node_modules', '.expo', '.git', 'dist', 'web-build', 'coverage'].includes(name);
+      const relativePath = path.relative(expoDir, source);
+      return (
+        !['node_modules', '.expo', '.git', 'dist', 'web-build', 'coverage'].includes(name) &&
+        relativePath !== path.join('public', 'canvaskit.wasm')
+      );
     },
   });
 
@@ -59,6 +63,19 @@ try {
       stdio: 'inherit',
       env: { ...process.env, NODE_ENV: 'production' },
     },
+  );
+  execFileSync(
+    path.join(tempProjectDir, 'node_modules/.bin/setup-skia-web'),
+    ['public'],
+    {
+      cwd: tempProjectDir,
+      stdio: 'inherit',
+      env: { ...process.env, NODE_ENV: 'production' },
+    },
+  );
+  await cp(
+    path.join(tempProjectDir, 'public/canvaskit.wasm'),
+    path.join(outputDir, 'canvaskit.wasm'),
   );
   console.log(`Web export ready in ${outputDir}`);
 } finally {

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
-  BADGE_BACKGROUNDS, BADGE_SHAPES, COLLARS,
+  BADGE_BACKGROUNDS, BADGE_SHAPES, COLLAR_LABELS, COLLARS,
   PATTERNS, SYMBOLS, badgeSvg, randomIdentity, shirtSvg, shortsSvg, socksSvg,
 } from '../game/clubIdentity';
 import {
@@ -32,6 +32,9 @@ test('every kit pattern and collar produces valid kit artwork',()=>{
       assert.doesNotMatch(svg,/undefined|NaN/);
     }
   }
+  assert.equal(COLLAR_LABELS.polo,'Collar');
+  const poloShirt=shirtSvg({...DEFAULT_HOME_KIT,collar:'polo'});
+  assert.doesNotMatch(poloShirt,/<circle\b|<rect x="97" y="29"/);
 });
 
 test('every badge shape, background, and symbol combination renders valid artwork',()=>{

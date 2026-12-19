@@ -17,7 +17,7 @@ export type Pattern = typeof PATTERNS[number];
 export const PATTERN_LABELS: Record<Pattern,string> = { plain:'Plain', stripes:'Stripes', thin:'Thin stripes', hoops:'Hoops', band:'Band', halves:'Halves', quarters:'Quarters', sash:'Sash', pinstripes:'Pinstripe', chevron:'Chevron', sleeves:'Sleeves' };
 export const COLLARS = ['crew','v','polo'] as const;
 export type Collar = typeof COLLARS[number];
-export const COLLAR_LABELS: Record<Collar,string> = { crew:'Crew', v:'V-neck', polo:'Polo' };
+export const COLLAR_LABELS: Record<Collar,string> = { crew:'Crew', v:'V-neck', polo:'Collar' };
 
 export const BADGE_SHAPES = ['crest','shield','round','roundel','heritage'] as const;
 export type BadgeShape = typeof BADGE_SHAPES[number];
@@ -133,7 +133,7 @@ export function shirtSvg(k: Kit, opts: { badge?: Badge; sponsor?: boolean } = {}
   const id = nid('k'); const t = k.trim;
   let collar: string;
   if (k.collar === 'v') collar = `<polygon points="84,22 100,42 116,22" fill="#000" opacity=".28"/><polyline points="81,21 100,45 119,21" fill="none" stroke="${t}" stroke-width="5" stroke-linejoin="round"/>`;
-  else if (k.collar === 'polo') collar = `<path d="M85 23 Q100 33 115 23 Q100 28 85 23 Z" fill="#000" opacity=".3"/><rect x="97" y="29" width="6" height="22" fill="${t}"/><circle cx="100" cy="37" r="1.4" fill="#000" opacity=".4"/><circle cx="100" cy="45" r="1.4" fill="#000" opacity=".4"/><polygon points="79,19 100,29 92,41 72,28" fill="${t}" stroke="#000" stroke-opacity=".25"/><polygon points="121,19 100,29 108,41 128,28" fill="${t}" stroke="#000" stroke-opacity=".25"/>`;
+  else if (k.collar === 'polo') collar = `<path d="M85 23 Q100 33 115 23 Q100 28 85 23 Z" fill="#000" opacity=".3"/><polygon points="79,19 100,29 92,41 72,28" fill="${t}" stroke="#000" stroke-opacity=".25"/><polygon points="121,19 100,29 108,41 128,28" fill="${t}" stroke="#000" stroke-opacity=".25"/>`;
   else collar = `<path d="M85 23 Q100 33 115 23 Q100 28 85 23 Z" fill="#000" opacity=".3"/><path d="M81 21 Q100 39 119 21" fill="none" stroke="${t}" stroke-width="6" stroke-linecap="round"/>`;
   const bx = k.collar === 'polo' ? 114 : 112;
   const chest = opts.badge ? `<g transform="translate(${bx} 52) scale(${16 / 120})">${badgeInner(opts.badge, true)}</g>` : '';
