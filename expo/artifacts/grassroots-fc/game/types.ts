@@ -201,7 +201,10 @@ export interface SeasonReview {
   startingCash:number;
   cashChange:number;
   endingCash:number;
-  awards:{playerOfSeason:SeasonAward|null;topScorer:SeasonAward|null;youngPlayer:SeasonAward|null};
+  awards:{
+    playerOfSeason:SeasonAward|null;topScorer:SeasonAward|null;youngPlayer:SeasonAward|null;
+    yourPlayerOfSeason:SeasonAward|null;
+  };
   development:SeasonDevelopment[];
   retirements:string[];
   expiringContracts:ExpiringContractReview[];

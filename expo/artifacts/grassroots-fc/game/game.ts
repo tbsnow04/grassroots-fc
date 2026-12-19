@@ -1,4 +1,7 @@
-import type { Club, GameState, HalfTimeChoices, LegacyGameState, LegacyPlayer, MatchResult, PreMatchChoices, Random, SeasonReview, SeasonTotals } from './types';
+import type {
+  Club, GameState, HalfTimeChoices, LegacyGameState, LegacyPlayer, MatchResult, PlayerSeasonStats,
+  PreMatchChoices, Random, SeasonAward, SeasonReview, SeasonTotals,
+} from './types';
 import { gameRandom, seededRandom, clamp, choose, integer } from './random';
 import { agePlayer, averageAge, potentialRangeWidth } from './players';
 import { autoLineup, available, FORMATIONS } from './lineup';
@@ -292,26 +295,36 @@ function boardQuote(oldDivision:number,newDivision:number,nextObjectiveTitle:str
 }
 export function calculateSeasonAwards(game:GameState,division=game.division) {
   const divisionByClub=new Map(game.clubs.map(club=>[club.id,club.division]));
-  const players=game.clubs.flatMap(club=>club.squad).map(player=>{
-    const lines=player.seasonStats.filter(line=>line.season===game.season&&divisionByClub.get(line.clubId)===division);
-    if(!lines.length)return null;
+  const allPlayers=game.clubs.flatMap(club=>club.squad);
+  const awardFor=(player:typeof allPlayers[number],lines:PlayerSeasonStats[],clubName:string):SeasonAward=>{
     const appearances=lines.reduce((sum,line)=>sum+line.appearances,0);
     const goals=lines.reduce((sum,line)=>sum+line.goals,0);
     const ratingTotal=lines.reduce((sum,line)=>sum+line.ratingTotal,0);
-    const award={
-      playerId:player.id,playerName:player.name,clubName:game.clubs.find(club=>club.squad.some(item=>item.id===player.id))?.name??lines[0]!.clubName,
+    return {
+      playerId:player.id,playerName:player.name,clubName,
       age:player.age,overall:player.overall,appearances,goals,
       averageRating:appearances?Math.round(ratingTotal/appearances*10)/10:0,
     };
-    return award;
-  }).filter((item):item is NonNullable<typeof item>=>item!==null);
-  const byRating=(a:typeof players[number],b:typeof players[number])=>
+  };
+  const players=allPlayers.map(player=>{
+    const lines=player.seasonStats.filter(line=>line.season===game.season&&divisionByClub.get(line.clubId)===division);
+    if(!lines.length)return null;
+    const clubName=game.clubs.find(club=>club.squad.some(item=>item.id===player.id))?.name??lines[0]!.clubName;
+    return awardFor(player,lines,clubName);
+  }).filter((item):item is SeasonAward=>item!==null);
+  const own=ownClub(game);
+  const ownPlayers=own.squad.map(player=>{
+    const lines=player.seasonStats.filter(line=>line.season===game.season&&line.clubId===own.id);
+    return lines.length?awardFor(player,lines,own.name):null;
+  }).filter((item):item is SeasonAward=>item!==null);
+  const byRating=(a:SeasonAward,b:SeasonAward)=>
     b.averageRating-a.averageRating||b.appearances-a.appearances||b.goals-a.goals||a.playerId-b.playerId;
   const playerOfSeason=[...players].filter(player=>player.appearances>=7).sort(byRating)[0]??null;
   const topScorer=[...players].filter(player=>player.appearances>0&&player.goals>0)
     .sort((a,b)=>b.goals-a.goals||byRating(a,b))[0]??null;
   const youngPlayer=[...players].filter(player=>player.age<=21&&player.appearances>=5).sort(byRating)[0]??null;
-  return {playerOfSeason,topScorer,youngPlayer};
+  const yourPlayerOfSeason=[...ownPlayers].filter(player=>player.appearances>=7).sort(byRating)[0]??null;
+  return {playerOfSeason,topScorer,youngPlayer,yourPlayerOfSeason};
 }
 export function finalizeSeasonReview(game:GameState):void {
   if(game.seasonReviewPending)throw new Error('This season already has an open review.');

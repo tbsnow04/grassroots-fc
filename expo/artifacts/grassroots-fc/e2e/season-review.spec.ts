@@ -33,11 +33,14 @@ test('the four-step season review fits a 390×664 viewport and reopens after rol
   await page.getByTestId('season-review-next').click();
   await expect(page.getByText('SEASON 1 REVIEW · 2 OF 4')).toBeVisible();
   await expect(page.getByText('Season money')).toBeVisible();
+  await expect(page.getByText('Club Store',{exact:true})).toHaveCount(0);
+  await expect(page.getByText('Finished 6th · needed 1st')).toBeVisible();
   await page.screenshot({path:testInfo.outputPath('season-review-step-2-390x664.png')});
 
   await page.getByTestId('season-review-next').click();
   await expect(page.getByText('SEASON 1 REVIEW · 3 OF 4')).toBeVisible();
-  await expect(page.getByText('Player of the Season')).toBeVisible();
+  await expect(page.getByText('Clean sweep: Player of the Season, Top scorer, Young Player')).toBeVisible();
+  await expect(page.getByText('Your Player of the Season')).toBeVisible();
   await page.screenshot({path:testInfo.outputPath('season-review-step-3-390x664.png')});
 
   await page.getByTestId('season-review-next').click();

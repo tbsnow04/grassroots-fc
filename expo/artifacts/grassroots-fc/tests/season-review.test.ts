@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { calculateSeasonAwards, createGame, finalizeSeasonReview, ownClub, playRound, startNextSeason } from '../game/game';
 import { parseSave } from '../game/save';
 import { renewalDemand, submitRenewalOffer } from '../game/contracts';
+import { groupSeasonAwards, objectiveResultText, seasonAwardGroupTitle } from '../game/seasonReviewDisplay';
 import type { Player, PlayerSeasonStats } from '../game/types';
 
 function statsFor(
@@ -37,6 +38,29 @@ test('season awards honor appearance limits and resolve equal ratings consistent
   assert.equal(awards.playerOfSeason?.playerId,playerA.id);
   assert.equal(awards.topScorer?.playerId,scorerA.id);
   assert.equal(awards.youngPlayer?.playerId,youngA.id);
+  assert.equal(awards.yourPlayerOfSeason?.playerId,playerA.id,
+    'own award uses the best own-club average with at least seven appearances, not a six-appearance 10.0');
+
+  const cleanSweep=groupSeasonAwards({
+    playerOfSeason:awards.playerOfSeason,topScorer:awards.playerOfSeason,youngPlayer:awards.playerOfSeason,
+  });
+  assert.equal(cleanSweep.length,1);
+  assert.deepEqual(cleanSweep[0]!.titles,['Player of the Season','Top scorer','Young Player']);
+  assert.equal(seasonAwardGroupTitle(cleanSweep[0]!.titles),
+    'Clean sweep: Player of the Season, Top scorer, Young Player');
+  assert.equal(groupSeasonAwards(awards).length,3,'distinct award winners retain separate cards');
+});
+
+test('season review renders position goals in words and keeps count goals numeric',()=>{
+  assert.equal(objectiveResultText({
+    kind:'position',title:'Win the league title',progress:6,target:1,
+  },6),'Finished 6th · needed 1st');
+  assert.equal(objectiveResultText({
+    kind:'position',title:'Avoid the bottom two',progress:4,target:6,
+  },4),'Finished 4th · needed top 6');
+  assert.equal(objectiveResultText({
+    kind:'clean_sheets',title:'Keep 4 clean sheets',progress:4,target:4,
+  }),'Keep 4 clean sheets · 4/4');
 });
 
 test('contracts remain available during the saved review and renewal lasts through next season',()=>{
@@ -54,6 +78,10 @@ test('contracts remain available during the saved review and renewal lasts throu
   assert.ok(own.squad.some(player=>player.id===expiringId));
   assert.ok(game.preContracts.some(entry=>entry.playerId===expiringId));
   assert.equal(parseSave(JSON.stringify(game)).seasonReviewPending,true);
+  const legacyReview=JSON.parse(JSON.stringify(game));
+  delete legacyReview.lastSeasonReview.awards.yourPlayerOfSeason;
+  assert.equal(parseSave(JSON.stringify(legacyReview)).lastSeasonReview?.awards.yourPlayerOfSeason,null,
+    'saved reviews without the own-club award remain loadable');
 
   game.rng=1;
   const demand=renewalDemand(expiring,game.division);

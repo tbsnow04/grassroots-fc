@@ -4,6 +4,8 @@ import { Ionicons } from '@expo/vector-icons';
 import colors from '@/constants/colors';
 import { DIVISIONS } from '@/game/league';
 import { academyCapacity } from '@/game/academy';
+import { hasFacility } from '@/game/progression';
+import { groupSeasonAwards, objectiveResultText, seasonAwardGroupTitle } from '@/game/seasonReviewDisplay';
 import type { GameState, SeasonReview } from '@/game/types';
 import { ownClub } from '@/game/game';
 import { Button, Line, money, Note, Panel, s } from './UI';
@@ -88,6 +90,7 @@ export function SeasonReviewScreen({
   const steps=[`Season ${review.season} complete`,'Board and money','Awards and development',
     `Before season ${review.season+1}`];
   const objective=review.objectiveReview;
+  const awardGroups=groupSeasonAwards(review.awards);
   const title=steps[step]!;
   const statusFor=(id:number)=>currentStatus.get(id)??'pending';
   const actionButtons=(
@@ -167,7 +170,7 @@ export function SeasonReviewScreen({
               accessibilityLabel={objective.main.completed?'Met':'Missed'}/>
             <Text style={styles.objectiveText}>Main goal · {objective.main.completed?'Met':'Missed'}</Text>
           </View>
-          <Text style={s.text}>{objective.main.title} · {objective.main.progress}/{objective.main.target}</Text>
+          <Text style={s.text}>{objectiveResultText(objective.main,review.position)}</Text>
           <Note>Reward {money(objective.mainCashReward)} · fans {objective.mainFanChange>0?'+':''}{objective.mainFanChange}</Note>
           <View style={styles.rule}/>
           <View style={styles.objectiveTitle}>
@@ -176,14 +179,14 @@ export function SeasonReviewScreen({
               accessibilityLabel={objective.side.completed?'Met':'Missed'}/>
             <Text style={styles.objectiveText}>Side goal · {objective.side.completed?'Met':'Missed'}</Text>
           </View>
-          <Text style={s.text}>{objective.side.title} · {objective.side.progress}/{objective.side.target}</Text>
+          <Text style={s.text}>{objectiveResultText(objective.side,review.position)}</Text>
           <Note>Reward {money(objective.sideCashReward)} · fans {objective.sideFanChange>0?'+':''}{objective.sideFanChange}</Note>
         </Panel>
         <Panel title="Board message"><Text style={s.text}>{review.boardQuote}</Text></Panel>
         <Panel title="Season money">
           <Line label="Tickets and allocations" value={money(tickets)}/>
           <Line label="Sponsors" value={money(sponsors)}/>
-          <Line label="Club Store" value={money(store)}/>
+          {hasFacility(game,'megastore')&&<Line label="Club Store" value={money(store)}/>}
           <Line label="Total income" value={money(income)}/>
           <Line label="Wages" value={`−${money(wages)}`}/>
           <Line label="Transfer income" value={money(transfersIn)}/>
@@ -198,12 +201,11 @@ export function SeasonReviewScreen({
       </>}
       {step===2&&<>
         <View style={styles.awardGrid}>
-          <AwardCard title="Player of the Season" award={review.awards.playerOfSeason}
-            detail={`${review.awards.playerOfSeason?.averageRating.toFixed(1)??'–'} average rating · ${review.awards.playerOfSeason?.appearances??0} appearances`}/>
-          <AwardCard title="Top scorer" award={review.awards.topScorer}
-            detail={`${review.awards.topScorer?.goals??0} goals`}/>
-          <AwardCard title="Young Player" award={review.awards.youngPlayer}
-            detail={`${review.awards.youngPlayer?.averageRating.toFixed(1)??'–'} average rating · ${review.awards.youngPlayer?.appearances??0} appearances`}/>
+          {awardGroups.map(group=><AwardCard key={group.award.playerId}
+            title={seasonAwardGroupTitle(group.titles)} award={group.award}
+            detail={`${group.award.averageRating.toFixed(1)} average rating · ${group.award.appearances} appearances · ${group.award.goals} goals`}/>)}
+          <AwardCard title="Your Player of the Season" award={review.awards.yourPlayerOfSeason}
+            detail={`${review.awards.yourPlayerOfSeason?.averageRating.toFixed(1)??'–'} average rating · ${review.awards.yourPlayerOfSeason?.appearances??0} appearances`}/>
         </View>
         <Panel title="Your squad this summer">
           {review.development.length

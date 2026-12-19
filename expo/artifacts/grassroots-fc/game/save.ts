@@ -257,6 +257,7 @@ const seasonReview=z.object({
   startingCash:z.number(),cashChange:z.number(),endingCash:z.number(),
   awards:z.object({
     playerOfSeason:seasonAward.nullable(),topScorer:seasonAward.nullable(),youngPlayer:seasonAward.nullable(),
+    yourPlayerOfSeason:seasonAward.nullable().default(null),
   }),
   development:z.object({playerId:nonnegative,playerName:z.string(),before:z.number().min(1).max(99),after:z.number().min(1).max(99)})
     .array().max(6),
@@ -430,7 +431,7 @@ function upgradeV6World(data:any):any {
       boardQuote:'The full season review will be available after the next completed season.',
       nextObjectiveTitle:'',ledger:upgraded.ledger.filter((entry:any)=>entry.season===lastSummary.season),
       startingCash:lastSummary.cash,cashChange:0,endingCash:lastSummary.cash,
-      awards:{playerOfSeason:null,topScorer:null,youngPlayer:null},development:[],retirements:[],
+      awards:{playerOfSeason:null,topScorer:null,youngPlayer:null,yourPlayerOfSeason:null},development:[],retirements:[],
       expiringContracts:[],academyCandidates:0,academySpaces:0,incomingBids:0,
       transferWindowLabel:'Previous season summary',migrated:true,
     };
