@@ -1,9 +1,10 @@
 import React, { memo, useCallback, useEffect, useState } from 'react';
 import type { ErrorInfo, ReactNode } from 'react';
-import { Platform, StyleSheet, View, type LayoutChangeEvent } from 'react-native';
+import { Image, Platform, StyleSheet, View, type LayoutChangeEvent } from 'react-native';
 import { SvgXml } from 'react-native-svg';
 import {
   shirtSvg,
+  isBadgeEmblemSymbol,
   shortsSvg,
   socksSvg,
   type Badge,
@@ -14,6 +15,7 @@ import { shouldUseSvgFallback } from './rendererFallback';
 import { ensureSkiaRuntime } from './skiaRuntime';
 import { AppText as Text } from './AppText';
 import { compact } from '@/constants/colors';
+import { badgeEmblemImageSource } from './emblemAssets';
 
 type KitPiece = 'shirt' | 'shortsocks';
 type Frame = { width: number; height: number };
@@ -188,13 +190,17 @@ function SvgKitFallback({
   testID: string;
 }) {
   if (piece === 'shirt') {
+    const emblem = isBadgeEmblemSymbol(badge.symbol) ? badgeEmblemImageSource(badge.symbol) : undefined;
     return (
-      <SvgXml
-        testID={testID}
-        xml={shirtSvg(kit, { badge, sponsor })}
-        width="100%"
-        height="100%"
-      />
+      <View testID={testID} style={styles.fallbackShirt}>
+        <SvgXml xml={shirtSvg(kit, { badge, sponsor })} width="100%" height="100%" />
+        {emblem && <Image
+          pointerEvents="none"
+          source={emblem}
+          resizeMode="contain"
+          style={[styles.fallbackEmblem,{tintColor:badge.metal}]}
+        />}
+      </View>
     );
   }
 
@@ -232,6 +238,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  fallbackShirt: { width: '100%', height: '100%', position: 'relative' },
+  fallbackEmblem: { position: 'absolute', left: '60%', top: '33%', width: '5%', height: '6%' },
   placeholderOverlay: {
     ...StyleSheet.absoluteFill,
     alignItems: 'center',

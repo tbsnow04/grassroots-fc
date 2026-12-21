@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
+import { Feather } from '@expo/vector-icons';
 import Animated, { FadeInUp, SlideInLeft, SlideInRight, ZoomIn, useAnimatedStyle, useReducedMotion, useSharedValue, withSequence, withTiming } from 'react-native-reanimated';
 import { useGame } from '@/context/GameContext';
 import { buildFacility, ownClub } from '@/game/game';
@@ -103,26 +104,30 @@ export function ClubPanel({onPlayMatch,onViewLatestMatch,onOpenAcademy,onOpenInj
       <View style={styles.clubTileGrid}>
         <Animated.View entering={reduceMotion?undefined:FadeInUp.delay(120).duration(280)} style={styles.clubTileWrap}>
           <Pressable testID="club-tile-finances" accessibilityRole="button" onPress={onOpenFinances} style={styles.clubTile}>
-            <Text style={styles.clubTileIcon}>£</Text><Text style={styles.clubTileLabel}>Finances</Text>
+            <View style={styles.clubTileIcon}><Feather name="dollar-sign" size={compact(17)} color={colors.light.accent}/></View>
+            <Text style={styles.clubTileLabel}>Finances</Text>
             <Text style={styles.clubTileValue}>{money(game.totals.operatingNet)}</Text><Text style={styles.clubTileNote}>Operating net</Text>
           </Pressable>
         </Animated.View>
         <Animated.View entering={reduceMotion?undefined:FadeInUp.delay(160).duration(280)} style={styles.clubTileWrap}>
           <Pressable testID="club-tile-facilities" accessibilityRole="button" onPress={onOpenGround} style={styles.clubTile}>
-            <Text style={styles.clubTileIcon}>F</Text><Text style={styles.clubTileLabel}>Facilities</Text>
+            <View style={styles.clubTileIcon}><Feather name="home" size={compact(17)} color={colors.light.accent}/></View>
+            <Text style={styles.clubTileLabel}>Facilities</Text>
             <Text style={styles.clubTileValue}>{game.facilities.length} built</Text><Text style={styles.clubTileNote}>Club development</Text>
           </Pressable>
         </Animated.View>
         <Animated.View entering={reduceMotion?undefined:FadeInUp.delay(200).duration(280)} style={styles.clubTileWrap}>
           <View style={styles.clubTile}>
-            <Text style={styles.clubTileIcon}>B</Text><Text style={styles.clubTileLabel}>Board objectives</Text>
+            <View style={styles.clubTileIcon}><Feather name="flag" size={compact(17)} color={colors.light.accent}/></View>
+            <Text style={styles.clubTileLabel}>Board objectives</Text>
             <Text style={styles.clubTileValue}>{game.objectives.main.completed?'On track':'In progress'}</Text>
             <Text numberOfLines={2} style={styles.clubTileNote}>{game.objectives.main.title}</Text>
           </View>
         </Animated.View>
         <Animated.View entering={reduceMotion?undefined:FadeInUp.delay(240).duration(280)} style={styles.clubTileWrap}>
           <Pressable testID="club-edit-identity" accessibilityRole="button" onPress={onEditIdentity} style={styles.clubTile}>
-            <Text style={styles.clubTileIcon}>K</Text><Text style={styles.clubTileLabel}>Kits and badge</Text>
+            <View style={styles.clubTileIcon}><Feather name="shield" size={compact(17)} color={colors.light.accent}/></View>
+            <Text style={styles.clubTileLabel}>Kits and badge</Text>
             <Text numberOfLines={1} style={styles.clubTileValue}>{club.name}</Text><Text style={styles.clubTileNote}>Edit club identity</Text>
           </Pressable>
         </Animated.View>
@@ -437,7 +442,7 @@ const styles=StyleSheet.create({
   clubTileGrid:{flexDirection:'row',flexWrap:'wrap',gap:compact(8)},
   clubTileWrap:{width:'48.5%'},
   clubTile:{width:'100%',minHeight:compact(106),padding:compact(10),borderRadius:compact(16),borderWidth:1,borderColor:colors.light.border,backgroundColor:colors.light.card},
-  clubTileIcon:{width:compact(30),height:compact(30),overflow:'hidden',textAlign:'center',textAlignVertical:'center',borderRadius:compact(10),backgroundColor:colors.light.primary,color:colors.light.accent,fontSize:compact(19),fontWeight:'700'},
+  clubTileIcon:{width:compact(30),height:compact(30),alignItems:'center',justifyContent:'center',borderRadius:compact(10),backgroundColor:colors.light.primary},
   clubTileLabel:{fontSize:compact(11),color:colors.light.mutedForeground,marginTop:compact(5)},
   clubTileValue:{fontSize:compact(17),fontWeight:'800',color:colors.light.foreground,fontVariant:['tabular-nums']},
   clubTileNote:{fontSize:compact(10),color:colors.light.mutedForeground},

@@ -56,13 +56,15 @@ export const AI_CLUB_LOCATIONS:Array<{town:string;region:ClubRegion}>= [
 export const DEFAULT_HOME_KIT:Kit={
   pattern:'stripes',main:COLOURS.navy,second:COLOURS.amber,trim:COLOURS.amber,
   collar:'polo',shorts:COLOURS.navy,socks:COLOURS.navy,sockBand:COLOURS.amber,
+  shortsFollowShirt:true,socksFollowShirt:true,
 };
 export const DEFAULT_AWAY_KIT:Kit={
   pattern:'sash',main:COLOURS.white,second:COLOURS.navy,trim:COLOURS.amber,
-  collar:'v',shorts:COLOURS.navy,socks:COLOURS.white,sockBand:COLOURS.navy,
+  collar:'v',shorts:COLOURS.white,socks:COLOURS.white,sockBand:COLOURS.navy,
+  shortsFollowShirt:true,socksFollowShirt:true,
 };
 export const DEFAULT_BADGE:Badge={
-  shape:'crest',symbol:'castle',background:'plain',field:COLOURS.navy,
+  shape:'crest',symbol:'emblem-castle',background:'plain',field:COLOURS.navy,
   second:COLOURS.amber,metal:COLOURS.amber,name:'ASHBROOK TOWN',est:'2026',
 };
 export function badgeEstText(shape:BadgeShape,year='2026'):string {

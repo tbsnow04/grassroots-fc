@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
-  BADGE_BACKGROUNDS, BADGE_SHAPES, COLLAR_LABELS, COLLARS,
-  PATTERNS, SYMBOLS, badgeSvg, randomIdentity, shirtSvg, shortsSvg, socksSvg,
+  BADGE_BACKGROUNDS, BADGE_EMBLEMS, BADGE_SHAPES, COLLAR_LABELS, COLLARS,
+  PATTERNS, SYMBOLS, badgeSvg, isSupportedBadgeSymbol, randomIdentity, shirtSvg, shortsSvg, socksSvg,
 } from '../game/clubIdentity';
 import {
   AI_CLUB_LOCATIONS, CLUB_REGIONS, DEFAULT_BADGE, DEFAULT_HOME_KIT, ENGLISH_TOWNS, STARTING_SQUADS,
@@ -37,12 +37,46 @@ test('every kit pattern and collar produces valid kit artwork',()=>{
   assert.doesNotMatch(poloShirt,/<circle\b|<rect x="97" y="29"/);
 });
 
+test('new kit patterns are represented in the compact SVG renderer',()=>{
+  const addedPatterns=['centre-stripe','checks','diagonal-stripes','thin-hoops','shoulder-yoke','side-panels','gradient-fade'] as const;
+  for(const pattern of addedPatterns) {
+    const svg=shirtSvg({...DEFAULT_HOME_KIT,pattern});
+    assert.match(svg,/fill="#e8a93a"/,`${pattern} is missing the second-colour shapes`);
+    assert.doesNotMatch(svg,/undefined|NaN/);
+  }
+  assert.match(shirtSvg({...DEFAULT_HOME_KIT,pattern:'gradient-fade'}),/<linearGradient\b/);
+});
+
 test('every badge shape, background, and symbol combination renders valid artwork',()=>{
-  for(const shape of BADGE_SHAPES)for(const background of BADGE_BACKGROUNDS)for(const symbol of SYMBOLS) {
+  for(const shape of BADGE_SHAPES)for(const background of BADGE_BACKGROUNDS)
+    for(const symbol of [...SYMBOLS,...BADGE_EMBLEMS]) {
     const svg=badgeSvg({...DEFAULT_BADGE,shape,background,symbol:symbol.id});
     assert.ok(svg.length>100,`${shape}/${background}/${symbol.id} produced empty artwork`);
     assert.doesNotMatch(svg,/undefined|NaN/);
     assert.doesNotMatch(svg,/<textPath\b/i,`${shape}/${background}/${symbol.id} used textPath`);
+  }
+});
+
+test('new badge emblems are grouped and legacy game symbols remain accepted',()=>{
+  assert.equal(BADGE_EMBLEMS.length,69);
+  assert.deepEqual(new Set(BADGE_EMBLEMS.map(emblem=>emblem.category)),new Set(['animals','places','symbols']));
+  assert.equal(isSupportedBadgeSymbol('emblem-lion-rampant'),true);
+  assert.equal(isSupportedBadgeSymbol('castle'),true);
+  assert.equal(isSupportedBadgeSymbol('unknown-symbol'),false);
+  const setup=defaultClubSetup();
+  setup.identity.badge.symbol='emblem-lion-rampant';
+  const game=createGame(8812,setup);
+  assert.equal(parseSave(JSON.stringify(game)).clubs
+    .find(club=>club.id===game.ownClubId)?.identity?.badge.symbol,'emblem-lion-rampant');
+});
+
+test('new kits match lower colours to the shirt until those colours are edited',()=>{
+  for(const kit of [DEFAULT_HOME_KIT,defaultClubSetup().identity.away]) {
+    assert.equal(kit.shorts,kit.main);
+    assert.equal(kit.socks,kit.main);
+    assert.equal(kit.sockBand,kit.second);
+    assert.equal(kit.shortsFollowShirt,true);
+    assert.equal(kit.socksFollowShirt,true);
   }
 });
 

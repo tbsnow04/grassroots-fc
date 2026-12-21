@@ -25,6 +25,14 @@ test('realistic kit plans use the supplied pattern and collar templates', () => 
   );
   assert.equal(sleevesPlan.patternShapes[0]?.image, 'shirt-sleeves.png');
 
+  for (const pattern of [
+    'centre-stripe','checks','diagonal-stripes','thin-hoops','shoulder-yoke','side-panels','gradient-fade',
+  ] as const) {
+    const shapes = KIT_TEMPLATE_SPEC.patterns[pattern];
+    assert.ok(shapes.length > 0, `${pattern} has no template shapes`);
+  }
+  assert.deepEqual(KIT_TEMPLATE_SPEC.patterns['gradient-fade'][0]?.gradient, [0, 0, 1024, 1024]);
+
   for (const collar of COLLARS) {
     const plan = getKitRenderPlan({ ...DEFAULT_HOME_KIT, collar }, DEFAULT_BADGE);
     assert.equal(plan.collarPrefix, KIT_TEMPLATE_SPEC.collarFiles[collar]);

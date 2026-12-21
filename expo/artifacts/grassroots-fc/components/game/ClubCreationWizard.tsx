@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import {
-  KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Switch, TextInput, View,
+  Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Switch, TextInput, View,
 } from 'react-native';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -10,11 +10,11 @@ import colors, { compact } from '@/constants/colors';
 import { createGame } from '@/game/game';
 import { DIVISIONS } from '@/game/league';
 import {
-  BACKGROUND_LABELS, BADGE_BACKGROUNDS, BADGE_SHAPES, COLLAR_LABELS, COLLARS,
-  COLOURS, PATTERN_LABELS, PATTERNS, SYMBOLS, SYMBOL_CATEGORY_LABELS,
-  badgeSvg, shirtSvg, symbolSvg,
+  BACKGROUND_LABELS, BADGE_BACKGROUNDS, BADGE_EMBLEM_CATEGORIES, BADGE_EMBLEM_CATEGORY_LABELS,
+  BADGE_EMBLEMS, BADGE_SHAPES, COLLAR_LABELS, COLLARS, COLOURS, PATTERN_LABELS, PATTERNS,
+  shirtSvg,
 } from '@/game/clubIdentity';
-import type { Badge, Collar, ColourId, Kit, SymbolCategory } from '@/game/clubIdentity';
+import type { Badge, BadgeEmblemCategory, Collar, ColourId, Kit } from '@/game/clubIdentity';
 import {
   CLUB_ENDINGS, CLUB_REGIONS,
   ENGLISH_TOWNS, GROUND_STYLES, STARTING_SQUADS, clubNameFor, derbyNameFor,
@@ -23,7 +23,9 @@ import {
 import type { ClubSetup } from '@/game/clubCreation';
 import type { Club, GroundStyle, StartingSquad } from '@/game/types';
 import { AppText as Text } from './AppText';
+import { BadgeArtwork } from './BadgeArtwork';
 import { ClubBadge } from './ClubBadge';
+import { badgeEmblemImageSource } from './emblemAssets';
 import { RealisticKitPreview } from './RealisticKitPreview';
 import { Button, Note, PillChip, money, s } from './UI';
 
@@ -32,9 +34,21 @@ const colorEntries=Object.entries(COLOURS) as [ColourId,string][];
 const contrastColor=(value:string,against:string)=>value===against
   ?against===COLOURS.white?COLOURS.navy:COLOURS.white
   :value;
-const quickSymbols=['castle','lion','fox','deer','eagle-emblem','oak','galleon'];
-const CATEGORY_FILTERS=['All','animals','town','nature','trades'] as const;
-type CategoryFilter=typeof CATEGORY_FILTERS[number];
+type ShirtColourKey='main'|'second'|'trim';
+function kitWithShirtColour(kit:Kit,key:ShirtColourKey,value:string):Kit {
+  const next={...kit,[key]:value};
+  if(key==='main') {
+    if(kit.shortsFollowShirt)next.shorts=value;
+    if(kit.socksFollowShirt)next.socks=value;
+  }
+  if(key==='second')next.sockBand=value;
+  return next;
+}
+const quickEmblems=['lion-rampant','castle','stag','fox','oak-tree','anchor']
+  .map(name=>BADGE_EMBLEMS.find(emblem=>emblem.name===name)!)
+  .filter(Boolean);
+const EMBLEM_FILTERS=['All',...BADGE_EMBLEM_CATEGORIES] as const;
+type EmblemFilter=typeof EMBLEM_FILTERS[number];
 
 function freshDraft():ClubSetup {
   return defaultClubSetup();
@@ -46,20 +60,22 @@ function Label({children}:{children:React.ReactNode}) {
 function ColorSwatches({selected,onSelect,idPrefix}:{selected:string;onSelect:(value:string)=>void;idPrefix:string}) {
   return <View style={styles.swatches}>
     {colorEntries.map(([key,value])=><Pressable key={key} testID={`${idPrefix}-${key}`} hitSlop={13}
-      accessibilityRole="button" accessibilityLabel={`${key} colour`}
-      accessibilityState={{selected:selected===value}} onPress={()=>onSelect(value)}
+      accessibilityRole="radio" accessibilityLabel={`${key} colour${selected===value?', selected':''}`}
+      accessibilityState={{selected:selected===value,checked:selected===value}} onPress={()=>onSelect(value)}
       style={[styles.swatch,{backgroundColor:value,borderColor:selected===value?c.primary:c.border,
         borderWidth:selected===value?3:1}]}/>)}
   </View>;
 }
-function MiniSymbol({symbol,selected,onPress,id}:{symbol:string;selected?:boolean;onPress?:()=>void;id?:string}) {
-  const item=SYMBOLS.find(candidate=>candidate.id===symbol);
-  const xml=`<svg viewBox="-28 -28 56 56" xmlns="http://www.w3.org/2000/svg">${symbolSvg(symbol,COLOURS.amber,COLOURS.navy)}</svg>`;
+function EmblemTile({emblem,selected,onPress,id,color=COLOURS.navy}:{
+  emblem:(typeof BADGE_EMBLEMS)[number];selected?:boolean;onPress?:()=>void;id?:string;color?:string;
+}) {
+  const source=badgeEmblemImageSource(emblem.id);
   return <Pressable testID={id} disabled={!onPress} accessibilityRole={onPress?'button':undefined}
-    accessibilityLabel={item?.label??symbol} accessibilityState={selected===undefined?undefined:{selected}}
+    accessibilityLabel={emblem.label} accessibilityState={selected===undefined?undefined:{selected}}
     onPress={onPress} style={[styles.symbolCell,selected&&styles.selectedCell]}>
-     <View style={styles.symbolArt}><SvgXml xml={xml} width={compact(30)} height={compact(30)}/></View>
-    <Text numberOfLines={1} style={styles.symbolLabel}>{item?.label??symbol}</Text>
+     <View style={styles.symbolArt}>{source&&<Image source={source} resizeMode="contain"
+       style={[styles.emblemTileImage,{tintColor:color}]}/>}</View>
+    <Text numberOfLines={1} style={styles.symbolLabel}>{emblem.label}</Text>
   </Pressable>;
 }
 function SectionChips<T extends string>({values,selected,onSelect,idPrefix,label}:{values:readonly T[];selected:T;
@@ -137,7 +153,8 @@ export function ClubCreationWizard({onCreate,onSaveIdentity,onCancel,canCancel=f
   const [kitSide,setKitSide]=useState<'Home'|'Away'>('Home');
   const [badgeColorTarget,setBadgeColorTarget]=useState<'field'|'second'|'metal'>('field');
   const [symbolGrid,setSymbolGrid]=useState(false);
-  const [symbolCategory,setSymbolCategory]=useState<CategoryFilter>('All');
+  const [symbolCategory,setSymbolCategory]=useState<EmblemFilter>('All');
+  const [homeKitColorsEdited,setHomeKitColorsEdited]=useState(mode==='edit'||Boolean(initialIdentity));
   const clubName=displayName??clubNameFor(draft.town,draft.ending);
   const badge={...draft.identity.badge,name:clubName.toLocaleUpperCase('en-GB')};
   const identity={...draft.identity,badge};
@@ -161,34 +178,51 @@ export function ClubCreationWizard({onCreate,onSaveIdentity,onCancel,canCancel=f
     &&(!query||town.name.toLocaleLowerCase('en-GB').includes(query))).slice(0,5);
   const matchingNicknames=nicknameSuggestions(draft.town);
   const customNickname=!matchingNicknames.includes(draft.nickname);
-  const filteredSymbols=symbolCategory==='All'?SYMBOLS:SYMBOLS.filter(symbol=>symbol.category===symbolCategory);
+  const filteredEmblems=symbolCategory==='All'
+    ?BADGE_EMBLEMS
+    :BADGE_EMBLEMS.filter(emblem=>emblem.category===symbolCategory);
+  const initializeHomeKitFromBadge=()=>{
+    if(homeKitColorsEdited)return;
+    setDraft(current=>{
+      const {field,second,metal}=current.identity.badge;
+      const home={...current.identity.home,main:field,second,trim:metal,shorts:field,socks:field,
+        sockBand:second,shortsFollowShirt:true,socksFollowShirt:true};
+      const away={...current.identity.away};
+      if(away.main===home.main) {
+        away.main=contrastColor(away.main,home.main);
+        if(away.shortsFollowShirt)away.shorts=away.main;
+        if(away.socksFollowShirt)away.socks=away.main;
+      }
+      return {...current,identity:{...current.identity,home,away}};
+    });
+  };
   const scroll=(
     <ScrollView style={styles.body} contentContainerStyle={styles.bodyContent} keyboardShouldPersistTaps="handled"
       keyboardDismissMode="interactive" showsVerticalScrollIndicator={false}>
       {symbolGrid?<>
         <View style={styles.symbolGridTitleRow}>
-          <Text style={styles.screenTitle}>Choose a symbol</Text>
-           <Pressable testID="creation-symbol-grid-close" accessibilityRole="button" accessibilityLabel="Back to badge design"
+          <Text style={styles.screenTitle}>Choose an emblem</Text>
+           <Pressable testID="creation-emblem-grid-close" accessibilityRole="button" accessibilityLabel="Back to badge design"
              onPress={()=>setSymbolGrid(false)} style={styles.touchLink}><Text style={styles.closeText}>×</Text></Pressable>
         </View>
-        <View style={styles.chipWrap}>{CATEGORY_FILTERS.map(category=><PillChip key={category}
-          title={category==='All'?'All':SYMBOL_CATEGORY_LABELS[category as SymbolCategory]}
-          id={`creation-symbol-category-${category}`} selected={symbolCategory===category}
+        <View style={styles.chipWrap}>{EMBLEM_FILTERS.map(category=><PillChip key={category}
+          title={category==='All'?'All':BADGE_EMBLEM_CATEGORY_LABELS[category as BadgeEmblemCategory]}
+          id={`creation-emblem-category-${category}`} selected={symbolCategory===category}
           onPress={()=>setSymbolCategory(category)}/>)}</View>
-        {CATEGORY_FILTERS.filter(category=>category==='All'||symbolCategory==='All'||symbolCategory===category)
-          .filter(category=>category!=='All').map(category=>{
-            const rows=SYMBOLS.filter(symbol=>symbol.category===category&&filteredSymbols.includes(symbol));
+        {EMBLEM_FILTERS.filter(category=>category!=='All'&&(symbolCategory==='All'||symbolCategory===category))
+          .map(category=>{
+            const rows=filteredEmblems.filter(emblem=>emblem.category===category);
             return rows.length?<View key={category} style={styles.symbolGroup}>
-              <View style={styles.symbolGroupHead}><Text style={styles.label}>{SYMBOL_CATEGORY_LABELS[category]}</Text>
+              <View style={styles.symbolGroupHead}><Text style={styles.label}>{BADGE_EMBLEM_CATEGORY_LABELS[category as BadgeEmblemCategory]}</Text>
                 <Text style={s.note}>{rows.length}</Text></View>
-              <View style={styles.symbolGrid}>{rows.map(symbol=><MiniSymbol key={symbol.id} symbol={symbol.id}
-                selected={badge.symbol===symbol.id} id={`creation-symbol-${symbol.id}`}
+              <View style={styles.symbolGrid}>{rows.map(emblem=><EmblemTile key={emblem.id} emblem={emblem}
+                selected={badge.symbol===emblem.id} color={badge.metal} id={`creation-emblem-${emblem.name}`}
                 onPress={()=>{setDraft(current=>({...current,identity:{...current.identity,badge:{
-                  ...current.identity.badge,symbol:symbol.id,
+                  ...current.identity.badge,symbol:emblem.id,
                 }}}));setSymbolGrid(false);}}/>)}</View>
             </View>:null;
         })}
-        <Note>Every symbol works with every badge shape and colour.</Note>
+        <Note>Every emblem can be tinted and works with every badge shape and colour.</Note>
       </>:<>
         {step===1&&<View style={styles.stepContent}>
           <Text style={styles.screenTitle}>Name your club</Text>
@@ -246,7 +280,7 @@ export function ClubCreationWizard({onCreate,onSaveIdentity,onCancel,canCancel=f
           </IdentityStripeCard>
         </View>}
 
-        {step===2&&<View style={styles.stepContent}>
+        {step===3&&<View style={styles.stepContent}>
           <Text style={styles.screenTitle}>Design your kits</Text>
           <View style={styles.segmentTrack}>{(['Home','Away'] as const).map(value=><Pressable key={value}
             testID={`creation-kit-${value.toLowerCase()}`} accessibilityRole="tab" accessibilityState={{selected:kitSide===value}}
@@ -285,16 +319,51 @@ export function ClubCreationWizard({onCreate,onSaveIdentity,onCancel,canCancel=f
           {(['main','second','trim'] as const).map(key=><View key={key} style={styles.colorRow}>
             <Text style={styles.colorLabel}>{key[0]!.toUpperCase()+key.slice(1)}</Text>
             <ColorSwatches idPrefix={`creation-kit-${kitSide.toLowerCase()}-${key}`}
-              selected={currentKit[key]} onSelect={value=>setDraft(prev=>{
-                const home={...prev.identity.home},away={...prev.identity.away};
-                if(currentKitKey==='home') {
-                  home[key]=value;
-                  if(key==='main')away.main=contrastColor(away.main,home.main);
-                } else {
-                  away[key]=key==='main'?contrastColor(value,home.main):value;
-                }
-                return {...prev,identity:{...prev.identity,home,away}};
-              })}/>
+              selected={currentKit[key]} onSelect={value=>{
+                if(currentKitKey==='home')setHomeKitColorsEdited(true);
+                setDraft(prev=>{
+                  let home=prev.identity.home,away=prev.identity.away;
+                  if(currentKitKey==='home') {
+                    home=kitWithShirtColour(home,key,value);
+                    if(key==='main')away=kitWithShirtColour(away,'main',contrastColor(away.main,home.main));
+                  } else {
+                    const effective=key==='main'?contrastColor(value,home.main):value;
+                    away=kitWithShirtColour(away,key,effective);
+                  }
+                  return {...prev,identity:{...prev.identity,home,away}};
+                });
+              }}/>
+          </View>)}
+          <View style={styles.lowerKitHeading}>
+            <Label>Shorts and socks</Label>
+            <Pressable
+              testID={`creation-kit-${kitSide.toLowerCase()}-match-shirt`}
+              accessibilityRole="button"
+              accessibilityLabel={`Match ${kitSide.toLowerCase()} shorts and socks to the shirt`}
+              onPress={()=>{
+                if(currentKitKey==='home')setHomeKitColorsEdited(true);
+                setDraft(prev=>{
+                  const matched={...prev.identity[currentKitKey],shorts:prev.identity[currentKitKey].main,
+                    socks:prev.identity[currentKitKey].main,sockBand:prev.identity[currentKitKey].second,
+                    shortsFollowShirt:true,socksFollowShirt:true};
+                  return {...prev,identity:{...prev.identity,[currentKitKey]:matched}};
+                });
+              }}
+              style={styles.matchShirtButton}
+            >
+              <Text style={styles.matchShirtText}>Match shirt</Text>
+            </Pressable>
+          </View>
+          {(['shorts','socks'] as const).map(key=><View key={key} style={styles.colorRow}>
+            <Text style={styles.colorLabel}>{key[0]!.toUpperCase()+key.slice(1)}</Text>
+            <ColorSwatches idPrefix={`creation-kit-${kitSide.toLowerCase()}-${key}`}
+              selected={currentKit[key]} onSelect={value=>{
+                if(currentKitKey==='home')setHomeKitColorsEdited(true);
+                setDraft(prev=>({...prev,identity:{...prev.identity,[currentKitKey]:{
+                  ...prev.identity[currentKitKey],[key]:value,
+                  ...(key==='shorts'?{shortsFollowShirt:false}:{socksFollowShirt:false}),
+                }}}));
+              }}/>
           </View>)}
           <Note>The away shirt keeps a different main colour from your home shirt.</Note>
           <Label>Collar</Label>
@@ -304,10 +373,11 @@ export function ClubCreationWizard({onCreate,onSaveIdentity,onCancel,canCancel=f
             }}))}/>
         </View>}
 
-        {step===3&&<View style={styles.stepContent}>
+        {step===2&&<View style={styles.stepContent}>
           <Text style={styles.screenTitle}>Design your badge</Text>
-          <Text style={styles.intro}>Built from your kit colours. Tap a colour below to swap it.</Text>
-          <View style={styles.badgeStage}><SvgXml xml={badgeSvg(badge)} width={compact(174)} height={compact(203)}/></View>
+          <Text style={styles.intro}>Choose your badge first. Your home shirt starts with these colours.</Text>
+          <View style={styles.badgeStage}><BadgeArtwork badge={badge} width={compact(174)} height={compact(203)}
+            testID="creation-badge-preview"/></View>
           <Label>Shape</Label>
           <View style={styles.badgeShapeRow}>{BADGE_SHAPES.map(shape=>{
             const shapeBadge={...badge,shape};
@@ -319,18 +389,18 @@ export function ClubCreationWizard({onCreate,onSaveIdentity,onCancel,canCancel=f
                 return {...prev,identity:{...prev.identity,badge:nextBadge}};
               })}
               style={[styles.shapeCard,badge.shape===shape&&styles.selectedCell]}>
-              <SvgXml xml={badgeSvg(shapeBadge,true)} width={compact(42)} height={compact(50)}/>
+              <BadgeArtwork badge={shapeBadge} small width={compact(42)} height={compact(50)}/>
               <Text style={styles.shapeLabel}>{shape[0]!.toUpperCase()+shape.slice(1)}</Text>
             </Pressable>;
           })}</View>
           <View style={styles.symbolHeader}><Label>Symbol</Label>
-             <Pressable testID="creation-open-symbol-grid" accessibilityRole="button" onPress={()=>setSymbolGrid(true)} style={styles.touchLink}>
-              <Text style={styles.linkText}>All {SYMBOLS.length} symbols</Text>
+             <Pressable testID="creation-open-emblem-grid" accessibilityRole="button" onPress={()=>setSymbolGrid(true)} style={styles.touchLink}>
+              <Text style={styles.linkText}>All {BADGE_EMBLEMS.length} emblems</Text>
             </Pressable>
           </View>
-          <View style={styles.quickSymbols}>{quickSymbols.map(symbol=><MiniSymbol key={symbol} symbol={symbol}
-            id={`creation-quick-symbol-${symbol}`} selected={badge.symbol===symbol}
-            onPress={()=>setDraft(prev=>({...prev,identity:{...prev.identity,badge:{...prev.identity.badge,symbol}}}))}/>)}</View>
+          <View style={styles.quickSymbols}>{quickEmblems.map(emblem=><EmblemTile key={emblem.id} emblem={emblem}
+            id={`creation-quick-emblem-${emblem.name}`} selected={badge.symbol===emblem.id} color={badge.metal}
+            onPress={()=>setDraft(prev=>({...prev,identity:{...prev.identity,badge:{...prev.identity.badge,symbol:emblem.id}}}))}/>)}</View>
           <Label>Background</Label>
           <View style={styles.chipWrap}>{BADGE_BACKGROUNDS.map(background=><PillChip key={background}
             title={BACKGROUND_LABELS[background]} selected={badge.background===background}
@@ -504,7 +574,7 @@ export function ClubCreationWizard({onCreate,onSaveIdentity,onCancel,canCancel=f
           </IdentityStripeCard>
           <View style={styles.reviewRows}>
             <ReviewRow label="Ground" value={`The Rec · ${draft.groundStyle}`} onPress={()=>setStep(4)} testID="review-ground"/>
-            <ReviewRow label="Local rival" value={`${selectedRival?.name??'Choose a rival'} · ${draft.rivalDistanceMiles} miles`}
+            <ReviewRow label="Local rival" value={`${selectedRival?.name??'Choose a rival'} · ${selectedRival?rivalryDistance(draft.town,selectedRival.id):0} miles`}
               onPress={openRivalStep} testID="review-rival"/>
             <ReviewRow label="Manager" value={draft.managerName} onPress={()=>setStep(6)} testID="review-manager"/>
             <ReviewRow label="Squad" value={squadReview(draft.startingSquad)} onPress={()=>setStep(6)} testID="review-squad"/>
@@ -527,13 +597,13 @@ export function ClubCreationWizard({onCreate,onSaveIdentity,onCancel,canCancel=f
     <View style={[styles.header,{paddingTop:Platform.OS==='web'?'env(safe-area-inset-top, 0px)':insets.top}]}>
       {(step>1||canCancel)&&<Pressable testID="creation-back" accessibilityRole="button"
         accessibilityLabel={mode==='edit'&&step===2?'Cancel club look':step>1?'Back to previous step':'Cancel club creation'}
-        onPress={()=>mode==='edit'?(step>2?setStep(2):onCancel()):step>1?setStep(step-1):onCancel()}
+        onPress={()=>mode==='edit'?(step>2?setStep(2):onCancel()):step===6?openRivalStep():step>1?setStep(step-1):onCancel()}
         style={styles.backButton}>
         <Text style={styles.backArrow}>‹</Text>
       </Pressable>}
       <View style={{flex:1}}>
         <Text style={styles.stepLabel}>{symbolGrid
-          ?`${mode==='edit'?'EDIT CLUB LOOK':'FOUND YOUR CLUB'} · BADGE SYMBOLS`
+          ?`${mode==='edit'?'EDIT CLUB LOOK':'FOUND YOUR CLUB'} · BADGE EMBLEMS`
           :mode==='edit'?`EDIT CLUB LOOK · STEP ${step===2?1:2} OF 2`:`FOUND YOUR CLUB · STEP ${step} OF 7`}</Text>
       </View>
     </View>
@@ -541,24 +611,19 @@ export function ClubCreationWizard({onCreate,onSaveIdentity,onCancel,canCancel=f
     {!symbolGrid&&<View style={[styles.footer,{paddingBottom:Math.max(insets.bottom,10)}]}>
       {mode==='edit'
         ?step===2
-          ?<Button title="Next: your badge" id="identity-edit-next-kits" onPress={()=>setStep(3)}/>
+          ?<Button title="Next: your kits" id="identity-edit-next-kits" onPress={()=>setStep(3)}/>
           :<Button title="Save club look" id="identity-edit-save" onPress={()=>onSaveIdentity?.({
             ...draft.identity,badge,
           })}/>
         :step<7
-        ?<Button title={`Next: ${['','your kits','your badge','your ground','local rival','you and your squad','check your club'][step]}`}
+        ?<Button title={`Next: ${['','your badge','your kits','your ground','local rival','you and your squad','check your club'][step]}`}
           id={`creation-next-${step}`} disabled={step===6&&!draft.managerName.trim()}
           onPress={()=>{
             if(step===4) {
               openRivalStep();
               return;
             }
-            if(step===2) {
-              const nextBadge={...draft.identity.badge,field:draft.identity.home.main,
-                second:draft.identity.home.second,metal:draft.identity.home.trim,
-                name:clubName.toLocaleUpperCase('en-GB')};
-              setDraft(current=>({...current,identity:{...current.identity,badge:nextBadge}}));
-            }
+            if(step===2)initializeHomeKitFromBadge();
             if(step===5&&!candidates.some(club=>club.id===draft.rivalId)) {
               const first=candidates[0];
               if(first)setDraft(current=>({...current,rivalId:first.id,
@@ -568,7 +633,7 @@ export function ClubCreationWizard({onCreate,onSaveIdentity,onCancel,canCancel=f
           }}/>
         :<Button title={`Found ${clubName}`} id="creation-found-club"
           onPress={()=>onCreate?.({...draft,identity:{...draft.identity,badge},rivalId:selectedRival?.id??draft.rivalId,
-            rivalDistanceMiles:selectedRival?rivalryDistance(draft.town,selectedRival.id):draft.rivalDistanceMiles,
+            rivalDistanceMiles:selectedRival?rivalryDistance(draft.town,selectedRival.id):0,
             derbyName:selectedRival?derbyNameFor(candidates.indexOf(selectedRival)):draft.derbyName})}/>}
       {(mode==='edit'||canCancel)&&<Pressable testID={mode==='edit'?'identity-edit-cancel':'creation-cancel'}
         accessibilityRole="button" onPress={onCancel} style={styles.touchLink}>
@@ -654,6 +719,10 @@ const styles=StyleSheet.create({
   colorLabel:{width:compact(46),fontSize:colors.text.sm,color:c.mutedForeground},
   swatches:{flex:1,flexDirection:'row',justifyContent:'space-between',alignItems:'center',gap:compact(3)},
   swatch:{width:compact(22),height:compact(22),borderRadius:colors.radiusPill},
+  lowerKitHeading:{flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:colors.space[1]},
+  matchShirtButton:{minHeight:44,minWidth:compact(96),alignItems:'center',justifyContent:'center',
+    paddingHorizontal:colors.space[2],borderRadius:colors.radius,backgroundColor:c.secondary},
+  matchShirtText:{fontSize:colors.text.sm,fontWeight:'700',color:c.primary},
   badgeStage:{height:compact(218),alignItems:'center',justifyContent:'center',backgroundColor:c.muted,
     borderWidth:1,borderColor:c.border,borderRadius:colors.radiusLarge},
   badgeShapeRow:{flexDirection:'row',justifyContent:'space-between',gap:compact(4)},
@@ -666,6 +735,7 @@ const styles=StyleSheet.create({
   symbolCell:{width:'13.7%',minHeight:44,alignItems:'center',justifyContent:'center',backgroundColor:c.card,
     borderWidth:1,borderColor:c.border,borderRadius:colors.radius,padding:compact(2)},
   symbolArt:{width:compact(36),height:compact(36),alignItems:'center',justifyContent:'center'},
+  emblemTileImage:{width:compact(30),height:compact(30)},
   symbolLabel:{fontSize:compact(9),color:c.foreground},
   wordingCard:{backgroundColor:c.card,borderWidth:1,borderColor:c.border,borderRadius:colors.radiusLarge,overflow:'hidden'},
   reviewRow:{minHeight:44,flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:colors.space[2],

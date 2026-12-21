@@ -3,6 +3,7 @@ import {
   Canvas,
   Group,
   Image as SkiaImage,
+  LinearGradient,
   Mask,
   Path,
   Rect,
@@ -10,14 +11,16 @@ import {
   Text as SkiaText,
   useFont,
   useImage,
+  vec,
 } from '@shopify/react-native-skia';
 import { Inter_700Bold } from '@expo-google-fonts/inter';
-import { StyleSheet, View } from 'react-native';
+import { Image as NativeImage, StyleSheet, View, type ImageSourcePropType } from 'react-native';
 import { G, Svg, SvgXml } from 'react-native-svg';
-import type { Badge, Kit } from '@/game/clubIdentity';
+import { isBadgeEmblemSymbol, type Badge, type Kit } from '@/game/clubIdentity';
 import { getKitRenderPlan, KIT_TEMPLATE_SIZE, KIT_TEMPLATE_SPEC } from './kitRenderPlan';
 import type { KitRenderPlan, PatternShape } from './kitRenderPlan';
 import type { RendererProps } from './RealisticKitPreview';
+import { badgeEmblemImageSource } from './emblemAssets';
 
 const collarSources = {
   crew: {
@@ -66,12 +69,14 @@ function TemplateViewport({
   crop,
   children,
   badgeOverlay,
+  badgeEmblem,
   testID,
 }: {
   frame: { width: number; height: number };
   crop: [number, number, number, number];
   children: React.ReactNode;
   badgeOverlay?: React.ReactNode;
+  badgeEmblem?: { source: ImageSourcePropType; color: string; x: number; y: number; size: number };
   testID: string;
 }) {
   const [cropX, cropY, cropWidth, cropHeight] = crop;
@@ -111,6 +116,21 @@ function TemplateViewport({
             {badgeOverlay}
           </Svg>
         )}
+        {badgeEmblem && (
+          <NativeImage
+            pointerEvents="none"
+            source={badgeEmblem.source}
+            resizeMode="contain"
+            style={{
+              position: 'absolute',
+              left: badgeEmblem.x * scale,
+              top: badgeEmblem.y * scale,
+              width: badgeEmblem.size * scale,
+              height: badgeEmblem.size * scale,
+              tintColor: badgeEmblem.color,
+            }}
+          />
+        )}
       </View>
     </View>
   );
@@ -143,7 +163,25 @@ function tintMask(image: ReturnType<typeof useImage>, color: string) {
   );
 }
 
-function patternElement(shape: PatternShape, index: number, color: string, sleevesMask: ReturnType<typeof useImage>) {
+function patternElement(
+  shape: PatternShape,
+  index: number,
+  color: string,
+  mainColor: string,
+  sleevesMask: ReturnType<typeof useImage>,
+) {
+  if (shape.gradient) {
+    const [x, y, width, height] = shape.gradient;
+    return (
+      <Rect key={`gradient-${index}`} x={x} y={y} width={width} height={height}>
+        <LinearGradient
+          start={vec(x + width / 2, y)}
+          end={vec(x + width / 2, y + height)}
+          colors={[mainColor, color]}
+        />
+      </Rect>
+    );
+  }
   if (shape.rect) {
     const [x, y, width, height] = shape.rect;
     return <Rect key={`rect-${index}`} x={x} y={y} width={width} height={height} color={color} />;
@@ -175,6 +213,7 @@ function useArtworkTimeout(ready: boolean, onError: (error: Error) => void) {
 
 function SkiaShirtCanvasComponent({
   kit,
+  badge,
   plan,
   frame,
   onError,
@@ -200,8 +239,8 @@ function SkiaShirtCanvasComponent({
   }, [onReady, ready]);
 
   const patternLayers = useMemo(
-    () => plan.patternShapes.map((shape, index) => patternElement(shape, index, kit.second, sleevesMask)),
-    [kit.second, plan, sleevesMask],
+    () => plan.patternShapes.map((shape, index) => patternElement(shape, index, kit.second, kit.main, sleevesMask)),
+    [kit.main, kit.second, plan, sleevesMask],
   );
   const sponsorMetrics = sponsorFont?.measureText(plan.sponsorText);
   const sponsorWidth = Math.min(
@@ -219,6 +258,14 @@ function SkiaShirtCanvasComponent({
       />
     </G>
   );
+  const emblemSource = isBadgeEmblemSymbol(badge.symbol) ? badgeEmblemImageSource(badge.symbol) : undefined;
+  const badgeEmblem = emblemSource ? {
+    source: emblemSource,
+    color: badge.metal,
+    x: KIT_TEMPLATE_SPEC.badge.x + KIT_TEMPLATE_SPEC.badge.width * 0.25,
+    y: KIT_TEMPLATE_SPEC.badge.y + KIT_TEMPLATE_SPEC.badge.width * (70 / 120 - 0.25),
+    size: KIT_TEMPLATE_SPEC.badge.width * 0.5,
+  } : undefined;
 
   if (!ready || !shirtMask || !shade || !highlight || !neckInside || !neckband || !cuffs) {
     return <View testID={`${testID}-loading`} style={styles.loading} />;
@@ -229,6 +276,7 @@ function SkiaShirtCanvasComponent({
       frame={frame}
       crop={KIT_TEMPLATE_SPEC.crop.shirt}
       badgeOverlay={badgeOverlay}
+      badgeEmblem={badgeEmblem}
       testID={testID}
     >
       <Mask

@@ -19,21 +19,72 @@ test('the seven-step club flow edits the review and starts a saved Division Two 
   await page.screenshot({path:testInfo.outputPath('creation-town-390x664.png')});
   await page.getByTestId('creation-next-1').click();
 
+  await expect(page.getByText('Design your badge')).toBeVisible();
+  await page.screenshot({path:testInfo.outputPath('creation-badge-emblems-390x664.png')});
+  await page.getByTestId('creation-quick-emblem-lion-rampant').click();
+  await page.screenshot({path:testInfo.outputPath('creation-badge-lion-rampant-390x664.png')});
+  await page.getByTestId('creation-open-emblem-grid').click();
+  await page.getByTestId('creation-emblem-category-animals').click();
+  await expect(page.getByTestId('creation-emblem-lion-head')).toBeVisible();
+  await page.getByTestId('creation-emblem-category-places').click();
+  await expect(page.getByTestId('creation-emblem-city-gate')).toBeVisible();
+  await page.getByTestId('creation-emblem-category-symbols').click();
+  await page.getByTestId('creation-emblem-compass-star').click();
+  await page.screenshot({path:testInfo.outputPath('creation-badge-compass-star-390x664.png')});
+  await page.getByTestId('creation-badge-color-target-field').click();
+  await page.getByTestId('creation-badge-color-field-royal').click();
+  await page.getByTestId('creation-badge-color-target-second').click();
+  await page.getByTestId('creation-badge-color-second-amber').click();
+  await page.getByTestId('creation-badge-color-target-metal').click();
+  await page.getByTestId('creation-badge-color-metal-white').click();
+  await page.getByTestId('creation-badge-preview').scrollIntoViewIfNeeded();
+  await page.screenshot({path:testInfo.outputPath('creation-badge-colours-390x664.png')});
+  await page.getByTestId('creation-next-2').click();
+
   await expect(page.getByText('Design your kits')).toBeVisible();
+  await expect(page.getByTestId('creation-kit-home-main-royal')).toHaveAttribute('aria-label','royal colour, selected');
+  await expect(page.getByTestId('creation-kit-home-second-amber')).toHaveAttribute('aria-label','amber colour, selected');
+  await expect(page.getByTestId('creation-kit-home-trim-white')).toHaveAttribute('aria-label','white colour, selected');
   await expect(page.getByTestId('creation-home-shirt-preview-svg-fallback')).toBeVisible({timeout:15000});
   await expect.poll(()=>canvasKitRequested).toBe(true);
+  await page.getByTestId('creation-home-shirt-preview').scrollIntoViewIfNeeded();
   await page.screenshot({path:testInfo.outputPath('creation-kit-loading-placeholder-390x664.png')});
   releaseCanvasKit();
   await expect(page.getByTestId('realistic-shirt-canvas')).toBeVisible({timeout:15000});
   await expect(page.getByTestId('realistic-shortsocks-canvas')).toBeVisible({timeout:15000});
+  await page.screenshot({path:testInfo.outputPath('creation-kit-after-badge-colours-390x664.png')});
+  for(const pattern of [
+    'centre-stripe','checks','diagonal-stripes','thin-hoops','shoulder-yoke','side-panels','gradient-fade',
+  ] as const) {
+    const tile=page.getByTestId(`creation-pattern-${pattern}`);
+    await tile.scrollIntoViewIfNeeded();
+    await tile.click();
+    await page.getByTestId('creation-home-shirt-preview').scrollIntoViewIfNeeded();
+    await expect(page.getByTestId('realistic-shirt-canvas')).toBeVisible();
+    await page.screenshot({path:testInfo.outputPath(`creation-pattern-${pattern}-390x664.png`)});
+  }
+  await page.getByTestId('creation-kit-home-shorts-black').scrollIntoViewIfNeeded();
+  await page.getByTestId('creation-kit-home-shorts-black').click();
+  await page.getByTestId('creation-kit-home-main-navy').click();
+  await expect(page.getByTestId('creation-kit-home-shorts-black')).toHaveAttribute('aria-label','black colour, selected');
+  await expect(page.getByTestId('creation-kit-home-socks-navy')).toHaveAttribute('aria-label','navy colour, selected');
+  await page.getByTestId('creation-kit-home-match-shirt').click();
+  await expect(page.getByTestId('creation-kit-home-shorts-navy')).toHaveAttribute('aria-label','navy colour, selected');
+  await expect(page.getByTestId('creation-kit-home-socks-navy')).toHaveAttribute('aria-label','navy colour, selected');
+  await page.getByTestId('creation-kit-home-main-royal').click();
+  await expect(page.getByTestId('creation-kit-home-shorts-royal')).toHaveAttribute('aria-label','royal colour, selected');
+  await expect(page.getByTestId('creation-kit-home-socks-royal')).toHaveAttribute('aria-label','royal colour, selected');
   for(const pattern of ['stripes','halves','quarters','sash'] as const) {
+    await page.getByTestId(`creation-pattern-${pattern}`).scrollIntoViewIfNeeded();
     if(pattern!=='stripes')await page.getByTestId(`creation-pattern-${pattern}`).click();
+    await page.getByTestId('creation-home-shirt-preview').scrollIntoViewIfNeeded();
     await expect(page.getByTestId('realistic-shirt-canvas')).toBeVisible();
     await page.screenshot({path:testInfo.outputPath(`creation-sponsor-${pattern}-390x664.png`)});
   }
   await page.screenshot({path:testInfo.outputPath('creation-kit-step-390x664.png')});
   await page.getByTestId('creation-kit-away').click();
   await expect(page.getByTestId('realistic-shirt-canvas')).toBeVisible({timeout:15000});
+  await page.getByTestId('creation-away-shirt-preview').scrollIntoViewIfNeeded();
   await page.screenshot({path:testInfo.outputPath('creation-sponsor-white-away-390x664.png')});
   await page.getByTestId('creation-pattern-sash').click();
   await page.screenshot({path:testInfo.outputPath('creation-kits-390x664.png')});
@@ -41,14 +92,6 @@ test('the seven-step club flow edits the review and starts a saved Division Two 
   await expect(page.getByTestId('realistic-shirt-canvas')).toBeVisible({timeout:15000});
   await page.screenshot({path:testInfo.outputPath('creation-sleeves-390x664.png')});
   await page.getByTestId('creation-pattern-sash').click();
-  await page.getByTestId('creation-next-2').click();
-
-  await expect(page.getByText('Design your badge')).toBeVisible();
-  await page.getByTestId('creation-open-symbol-grid').click();
-  await expect(page.getByText('Choose a symbol')).toBeVisible();
-  await page.getByTestId('creation-symbol-lion').click();
-  await page.getByTestId('creation-badge-shape-roundel').click();
-  await page.screenshot({path:testInfo.outputPath('creation-badge-roundel-390x664.png')});
   await page.getByTestId('creation-next-3').click();
 
   await expect(page.getByText(/Choose your ground/)).toBeVisible();
@@ -132,7 +175,7 @@ test('the seven-step club flow edits the review and starts a saved Division Two 
   await page.getByTestId('nav-league').evaluate(element=>element.scrollIntoView({block:'nearest',inline:'center'}));
   const ownClubRow=page.locator('[data-testid^="league-club-row-"]').filter({hasText:'Ashbrook Town'});
   await expect(ownClubRow).toBeVisible();
-  await expect(ownClubRow.locator('svg')).toHaveCount(1);
+  await expect(ownClubRow.getByRole('img').first()).toBeVisible();
   await page.screenshot({path:testInfo.outputPath('league-table-badge-390x664.png')});
   await page.getByTestId('nav-squad').click();
   await page.getByTestId('nav-transfers').click();
@@ -142,11 +185,11 @@ test('the seven-step club flow edits the review and starts a saved Division Two 
   await page.screenshot({path:testInfo.outputPath('squad-hub-club-badge-390x664.png')});
   await page.getByTestId('nav-club').click();
   await page.getByTestId('club-edit-identity').click();
-  await expect(page.getByText('Design your kits')).toBeVisible();
-  await page.getByTestId('creation-pattern-plain').click();
-  await page.getByTestId('identity-edit-next-kits').click();
   await expect(page.getByText('Design your badge')).toBeVisible();
   await page.getByTestId('creation-badge-shape-shield').click();
+  await page.getByTestId('identity-edit-next-kits').click();
+  await expect(page.getByText('Design your kits')).toBeVisible();
+  await page.getByTestId('creation-pattern-plain').click();
   await page.getByTestId('identity-edit-save').click();
   await expect(page.getByTestId('nav-club')).toBeVisible();
 });

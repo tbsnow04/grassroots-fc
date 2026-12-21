@@ -12,6 +12,7 @@ const lineupControlsSource=readFileSync(new URL('../components/game/LineupContro
 const pitchSource=readFileSync(new URL('../components/game/PitchBoard.tsx',import.meta.url),'utf8');
 const colorsSource=readFileSync(new URL('../constants/colors.ts',import.meta.url),'utf8');
 const clubSource=readFileSync(new URL('../components/game/ClubPanels.tsx',import.meta.url),'utf8');
+const creationSource=readFileSync(new URL('../components/game/ClubCreationWizard.tsx',import.meta.url),'utf8');
 const seasonReviewSource=readFileSync(new URL('../components/game/SeasonReviewScreen.tsx',import.meta.url),'utf8');
 const academySource=readFileSync(new URL('../components/game/AcademyPanel.tsx',import.meta.url),'utf8');
 const playerBadgesSource=readFileSync(new URL('../components/game/playerBadges.ts',import.meta.url),'utf8');
@@ -212,4 +213,22 @@ test('Ground screen shows only current and next stadium steps with independent f
   assert.match(clubSource,/FACILITIES\.map/);
   assert.match(clubSource,/facility-build-\$\{facility\.id\}/);
   assert.match(clubSource,/Build next stadium step/);
+});
+
+test('Club tiles use Feather line icons instead of letter placeholders',()=>{
+  for(const icon of ['dollar-sign','home','flag','shield']) {
+    assert.match(clubSource,new RegExp(`<Feather name="${icon}"`));
+  }
+  assert.doesNotMatch(clubSource,/<Text style=\{styles\.clubTileIcon\}>[£FBK]<\/Text>/);
+});
+
+test('club creation puts badge before kits and exposes only the new emblem picker',()=>{
+  assert.match(creationSource,/\{step===2&&<View style=\{styles\.stepContent\}>\s*<Text style=\{styles\.screenTitle\}>Design your badge/);
+  assert.match(creationSource,/\{step===3&&<View style=\{styles\.stepContent\}>\s*<Text style=\{styles\.screenTitle\}>Design your kits/);
+  assert.match(creationSource,/BADGE_EMBLEMS/);
+  assert.match(creationSource,/BADGE_EMBLEM_CATEGORIES/);
+  assert.match(creationSource,/initializeHomeKitFromBadge/);
+  assert.match(creationSource,/shortsFollowShirt:false/);
+  assert.match(creationSource,/socksFollowShirt:false/);
+  assert.doesNotMatch(creationSource,/\bSYMBOLS\b/);
 });

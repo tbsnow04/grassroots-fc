@@ -10,6 +10,7 @@ export type PatternShape = {
   rect?: [number, number, number, number];
   poly?: [number, number][];
   image?: string;
+  gradient?: [number, number, number, number];
 };
 
 type KitTemplateSpec = {

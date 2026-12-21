@@ -10,7 +10,7 @@ import { MAX_MATCH_SUBSTITUTIONS } from './constants';
 import { createPlayerContract } from './contracts';
 import { playerValue } from './players';
 import { rebuildTransferMarket } from './transferMarket';
-import { BADGE_BACKGROUNDS, BADGE_SHAPES, COLLARS, PATTERNS, SYMBOLS, randomIdentity } from './clubIdentity';
+import { BADGE_BACKGROUNDS, BADGE_SHAPES, COLLARS, PATTERNS, isSupportedBadgeSymbol, randomIdentity } from './clubIdentity';
 import { AI_CLUB_LOCATIONS, badgeEstText, NATIONAL_LEAGUE_CLUBS } from './clubCreation';
 import { seededRandom } from './random';
 import { assignClubIdentity, generateClub } from './world';
@@ -133,6 +133,7 @@ const currentClub=currentClubV4.extend({squad:player.array().min(1).max(30)});
 const identityKit=z.object({
   pattern:z.enum(PATTERNS),main:z.string(),second:z.string(),trim:z.string(),
   collar:z.enum(COLLARS),shorts:z.string(),socks:z.string(),sockBand:z.string(),
+  shortsFollowShirt:z.boolean().optional(),socksFollowShirt:z.boolean().optional(),
 });
 const identityBadge=z.object({
   shape:z.enum(BADGE_SHAPES),symbol:z.string(),background:z.enum(BADGE_BACKGROUNDS),
@@ -522,7 +523,7 @@ export function parseSave(raw:string):GameState {
   const ownClub=game.clubs.find(club=>club.id===game.ownClubId)!;
   const ownRival=ownClub.rivalId?game.clubs.find(club=>club.id===ownClub.rivalId):undefined;
   const identityFieldsValid=game.clubs.every(club=>club.town.trim().length>0&&
-    SYMBOLS.some(symbol=>symbol.id===club.identity.badge.symbol));
+    isSupportedBadgeSymbol(club.identity.badge.symbol));
   const rivalryValid=!ownClub.rivalId||(Boolean(ownRival)&&ownRival!.id!==ownClub.id&&
     ownRival!.region===ownClub.region&&Boolean(ownClub.derbyName)&&
     ownClub.rivalDistanceMiles!==undefined&&ownClub.rivalDistanceMiles>=0);
