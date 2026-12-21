@@ -37,6 +37,18 @@ test('the seven-step club flow edits the review and starts a saved Division Two 
   await page.getByTestId('creation-badge-color-second-amber').click();
   await page.getByTestId('creation-badge-color-target-metal').click();
   await page.getByTestId('creation-badge-color-metal-white').click();
+  await page.getByTestId('creation-badge-color-target-field').click();
+  await page.getByTestId('creation-badge-color-field-white').click();
+  await page.getByTestId('creation-open-emblem-grid').click();
+  await page.getByTestId('creation-emblem-category-animals').click();
+  const lightEmblemArt=page.getByTestId('creation-emblem-lion-head-art');
+  await expect(lightEmblemArt).toHaveCSS('background-color','rgb(28, 47, 94)');
+  await page.getByTestId('creation-emblem-category-symbols').click();
+  await expect(page.getByTestId('creation-emblem-compass-star')).toHaveCSS('border-width','3px');
+  await page.screenshot({path:testInfo.outputPath('creation-emblem-light-metal-390x664.png')});
+  await page.getByTestId('creation-emblem-grid-close').click();
+  await page.getByTestId('creation-badge-color-target-field').click();
+  await page.getByTestId('creation-badge-color-field-royal').click();
   await page.getByTestId('creation-badge-preview').scrollIntoViewIfNeeded();
   await page.screenshot({path:testInfo.outputPath('creation-badge-colours-390x664.png')});
   await page.getByTestId('creation-next-2').click();

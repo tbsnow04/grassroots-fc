@@ -4,7 +4,7 @@ The latest four-division results are actual seeded outputs, not hand-entered tar
 
 ## Current four-division verification
 
-The app typecheck passed. The full unit suite passed **189/189**, and all **13/13 Playwright tests** passed against a clean Expo web static export at mobile viewports. Season-review and club-creation screenshots are saved under ignored `generated-artifacts/playwright-results/`.
+The app typecheck passed. The full unit suite passed **191/191**, and all **13/13 Playwright tests** passed against a clean Expo web static export at mobile viewports. Season-review and club-creation screenshots are saved under ignored `generated-artifacts/playwright-results/`.
 
 The four-step review pauses after round 14, processes contract exits and recruitment only when the player starts the next season, and can be reopened from the Club tab. Its steps cover final tables, objectives and ledger, awards and development, ending contracts, Academy and transfer window. The four Season Review mockup images were not present in the uploaded files, so the layout follows the written brief and existing app style rather than a pixel comparison.
 
@@ -13,6 +13,8 @@ The four-step review pauses after round 14, processes contract exits and recruit
 The creation flow now selects the badge before the kits. It seeds the home shirt from badge field/second/metal colours, keeps shorts and socks matched until edited, and provides a Match shirt action. The picker bundles all **69** 256×256 tintable emblems in Animals, Places and Symbols groups. Existing game-icon symbols remain accepted and render from older saves, but do not appear in the picker. Seven new patterns render in both the Skia and compact SVG renderers. Club tiles use Feather line icons.
 
 The clean web export ran `setup-skia-web public` before Expo export. All 13 browser tests passed; the new badge and kit screenshots, including all seven added patterns, are in `generated-artifacts/club-creation-screenshots.zip`.
+
+Badge-picker emblem tiles use the badge field when it contrasts with the metal colour, otherwise they choose a contrasting neutral. The selected emblem has a stronger border and fill. Gradient fade stays solid through the upper half and blends over the next 30% using OKLCH stops shared by the SVG and Skia renderers.
 
 The 50-world starting-contract check assigned remaining lengths across the five seasons as **6,400 / 6,400 / 6,400 / 4,800 / 4,800**. No club had more than **5/18 players (27.8%)** ending together. Players aged 30+ averaged **1.31 years** remaining; good players aged 23 or younger averaged **4.35 years**.
 

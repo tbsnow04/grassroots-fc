@@ -8,6 +8,7 @@ import { G, Path, Rect, Svg, SvgXml, Circle } from 'react-native-svg';
 import { Ionicons } from '@expo/vector-icons';
 import colors, { compact } from '@/constants/colors';
 import { createGame } from '@/game/game';
+import { emblemTileBackground } from '@/game/colorMath';
 import { DIVISIONS } from '@/game/league';
 import {
   BACKGROUND_LABELS, BADGE_BACKGROUNDS, BADGE_EMBLEM_CATEGORIES, BADGE_EMBLEM_CATEGORY_LABELS,
@@ -66,14 +67,16 @@ function ColorSwatches({selected,onSelect,idPrefix}:{selected:string;onSelect:(v
         borderWidth:selected===value?3:1}]}/>)}
   </View>;
 }
-function EmblemTile({emblem,selected,onPress,id,color=COLOURS.navy}:{
-  emblem:(typeof BADGE_EMBLEMS)[number];selected?:boolean;onPress?:()=>void;id?:string;color?:string;
+function EmblemTile({emblem,selected,onPress,id,color=COLOURS.navy,field=COLOURS.white}:{
+  emblem:(typeof BADGE_EMBLEMS)[number];selected?:boolean;onPress?:()=>void;id?:string;color?:string;field?:string;
 }) {
   const source=badgeEmblemImageSource(emblem.id);
+  const tileBackground=emblemTileBackground(field,color,COLOURS.navy,COLOURS.white);
   return <Pressable testID={id} disabled={!onPress} accessibilityRole={onPress?'button':undefined}
     accessibilityLabel={emblem.label} accessibilityState={selected===undefined?undefined:{selected}}
     onPress={onPress} style={[styles.symbolCell,selected&&styles.selectedCell]}>
-     <View style={styles.symbolArt}>{source&&<Image source={source} resizeMode="contain"
+     <View testID={id?`${id}-art`:undefined} style={[styles.symbolArt,{backgroundColor:tileBackground}]}>
+       {source&&<Image source={source} resizeMode="contain"
        style={[styles.emblemTileImage,{tintColor:color}]}/>}</View>
     <Text numberOfLines={1} style={styles.symbolLabel}>{emblem.label}</Text>
   </Pressable>;
@@ -216,7 +219,7 @@ export function ClubCreationWizard({onCreate,onSaveIdentity,onCancel,canCancel=f
               <View style={styles.symbolGroupHead}><Text style={styles.label}>{BADGE_EMBLEM_CATEGORY_LABELS[category as BadgeEmblemCategory]}</Text>
                 <Text style={s.note}>{rows.length}</Text></View>
               <View style={styles.symbolGrid}>{rows.map(emblem=><EmblemTile key={emblem.id} emblem={emblem}
-                selected={badge.symbol===emblem.id} color={badge.metal} id={`creation-emblem-${emblem.name}`}
+                selected={badge.symbol===emblem.id} color={badge.metal} field={badge.field} id={`creation-emblem-${emblem.name}`}
                 onPress={()=>{setDraft(current=>({...current,identity:{...current.identity,badge:{
                   ...current.identity.badge,symbol:emblem.id,
                 }}}));setSymbolGrid(false);}}/>)}</View>
@@ -399,7 +402,7 @@ export function ClubCreationWizard({onCreate,onSaveIdentity,onCancel,canCancel=f
             </Pressable>
           </View>
           <View style={styles.quickSymbols}>{quickEmblems.map(emblem=><EmblemTile key={emblem.id} emblem={emblem}
-            id={`creation-quick-emblem-${emblem.name}`} selected={badge.symbol===emblem.id} color={badge.metal}
+            id={`creation-quick-emblem-${emblem.name}`} selected={badge.symbol===emblem.id} color={badge.metal} field={badge.field}
             onPress={()=>setDraft(prev=>({...prev,identity:{...prev.identity,badge:{...prev.identity.badge,symbol:emblem.id}}}))}/>)}</View>
           <Label>Background</Label>
           <View style={styles.chipWrap}>{BADGE_BACKGROUNDS.map(background=><PillChip key={background}
@@ -729,7 +732,7 @@ const styles=StyleSheet.create({
   shapeCard:{flex:1,minHeight:compact(78,44),alignItems:'center',justifyContent:'center',backgroundColor:c.card,
     borderWidth:1,borderColor:c.border,borderRadius:colors.radius,paddingVertical:colors.space[1]},
   shapeLabel:{fontSize:compact(10),color:c.foreground},
-  selectedCell:{borderColor:c.primary,borderWidth:2},
+  selectedCell:{borderColor:c.primary,borderWidth:3,backgroundColor:c.secondary},
   symbolHeader:{flexDirection:'row',alignItems:'center',justifyContent:'space-between'},
   quickSymbols:{flexDirection:'row',justifyContent:'space-between',gap:compact(4)},
   symbolCell:{width:'13.7%',minHeight:44,alignItems:'center',justifyContent:'center',backgroundColor:c.card,

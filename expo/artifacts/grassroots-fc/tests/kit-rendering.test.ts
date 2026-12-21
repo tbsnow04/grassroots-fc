@@ -7,6 +7,7 @@ import {
 import { COLLARS, COLOURS, PATTERNS } from '../game/clubIdentity';
 import { getKitRenderPlan, KIT_TEMPLATE_SPEC, sponsorInkForMain } from '../components/game/kitRenderPlan';
 import { shouldUseSvgFallback } from '../components/game/rendererFallback';
+import { emblemTileBackground, oklabChroma, oklabGradientStops } from '../game/colorMath';
 
 test('realistic kit plans use the supplied pattern and collar templates', () => {
   for (const pattern of PATTERNS) {
@@ -32,11 +33,31 @@ test('realistic kit plans use the supplied pattern and collar templates', () => 
     assert.ok(shapes.length > 0, `${pattern} has no template shapes`);
   }
   assert.deepEqual(KIT_TEMPLATE_SPEC.patterns['gradient-fade'][0]?.gradient, [0, 0, 1024, 1024]);
+  assert.deepEqual(KIT_TEMPLATE_SPEC.patterns['gradient-fade'][0]?.gradientBand, [0.5, 0.8]);
 
   for (const collar of COLLARS) {
     const plan = getKitRenderPlan({ ...DEFAULT_HOME_KIT, collar }, DEFAULT_BADGE);
     assert.equal(plan.collarPrefix, KIT_TEMPLATE_SPEC.collarFiles[collar]);
   }
+});
+
+test('gradient fade keeps a solid main section and blends through OKLab stops', () => {
+  const stops = oklabGradientStops('#1c2f5e', '#e8a93a');
+  assert.equal(stops[0]?.position, 0);
+  assert.equal(stops[1]?.position, 0.5);
+  assert.equal(stops[1]?.color, '#1c2f5e');
+  assert.equal(stops.at(-2)?.position, 0.8);
+  assert.equal(stops.at(-2)?.color, '#e8a93a');
+  assert.equal(stops.at(-1)?.position, 1);
+  assert.equal(stops.length, 15);
+  assert.ok(stops.slice(2, -2).every(stop => stop.position > 0.5 && stop.position < 0.8));
+  assert.ok(oklabChroma(stops[Math.floor(stops.length / 2)]!.color) > 0.1);
+});
+
+test('emblem picker tile background preserves field colour or chooses a contrasting neutral', () => {
+  assert.equal(emblemTileBackground('#1c2f5e', '#f6f5f0', '#1c2f5e', '#f6f5f0'), '#1c2f5e');
+  assert.equal(emblemTileBackground('#f6f5f0', '#ffffff', '#1c2f5e', '#f6f5f0'), '#1c2f5e');
+  assert.equal(emblemTileBackground('#1c2f5e', '#1c2f5e', '#1c2f5e', '#f6f5f0'), '#f6f5f0');
 });
 
 test('render plans are cached by complete kit, badge, and sponsor settings', () => {

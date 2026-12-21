@@ -5,13 +5,17 @@ import {
   type Kit,
   type Pattern,
 } from '@/game/clubIdentity';
+import { oklabGradientStops } from '@/game/colorMath';
 
 export type PatternShape = {
   rect?: [number, number, number, number];
   poly?: [number, number][];
   image?: string;
   gradient?: [number, number, number, number];
+  gradientBand?: [number, number];
 };
+
+export { oklabGradientStops };
 
 type KitTemplateSpec = {
   patterns: Record<Pattern, PatternShape[]>;

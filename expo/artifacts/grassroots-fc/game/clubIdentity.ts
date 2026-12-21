@@ -5,6 +5,7 @@
 // CREDIT REQUIRED: most badge symbols are from Game-icons.net (https://game-icons.net),
 // licensed CC BY 3.0. Show "Symbols by Game-icons.net (CC BY 3.0)" on a credits/about screen.
 // castle, rose, anchor, star, ship and hammers are original drawings (no credit needed).
+import { oklabGradientStops } from './colorMath';
 
 export const COLOURS = {
   navy: '#1c2f5e', royal: '#1f4fb5', sky: '#79b4e2', claret: '#76203d', red: '#c41f2f',
@@ -164,7 +165,12 @@ function pattern(p: Pattern, a: string, b: string): string {
   if (['centre-stripe','checks','diagonal-stripes','thin-hoops','shoulder-yoke','side-panels','gradient-fade'].includes(p)) {
     const kitSpec = require('../assets/kit-templates/kit-spec.json') as {
       crop: { shirt: [number, number, number, number] };
-      patterns: Record<string, { rect?: [number,number,number,number]; poly?: [number,number][]; gradient?: [number,number,number,number] }[]>;
+      patterns: Record<string, {
+        rect?: [number,number,number,number];
+        poly?: [number,number][];
+        gradient?: [number,number,number,number];
+        gradientBand?: [number,number];
+      }[]>;
     };
     const [cropX,cropY,cropWidth,cropHeight] = kitSpec.crop.shirt;
     const scaleX = 200 / cropWidth, scaleY = 170 / cropHeight;
@@ -180,7 +186,11 @@ function pattern(p: Pattern, a: string, b: string): string {
         s += `<polygon points="${shape.poly.map(([x,y])=>`${x},${y}`).join(' ')}" fill="${b}"/>`;
       } else if (shape.gradient) {
         const [x,y,width,height] = shape.gradient;
-        s += `<defs><linearGradient id="${gradientId}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient></defs>`;
+        const stops = shape.gradientBand
+          ? oklabGradientStops(a, b, shape.gradientBand)
+          : [{ position: 0, color: a }, { position: 1, color: b }];
+        s += `<defs><linearGradient id="${gradientId}" x1="0" y1="0" x2="0" y2="1">${stops
+          .map(stop => `<stop offset="${stop.position * 100}%" stop-color="${stop.color}"/>`).join('')}</linearGradient></defs>`;
         s += `<rect x="${x}" y="${y}" width="${width}" height="${height}" fill="url(#${gradientId})"/>`;
       }
     }
