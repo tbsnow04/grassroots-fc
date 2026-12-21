@@ -44,6 +44,16 @@ test('new kit patterns are represented in the compact SVG renderer',()=>{
     assert.match(svg,/fill="#e8a93a"/,`${pattern} is missing the second-colour shapes`);
     assert.doesNotMatch(svg,/undefined|NaN/);
   }
+  const matrix=shirtSvg({...DEFAULT_HOME_KIT,pattern:'centre-stripe'})
+    .match(/transform="matrix\(([^)]*)\)"/)?.[1].split(/\s+/).map(Number);
+  assert.ok(matrix,'new pattern shapes should map from the 1024-space shirt crop');
+  const [scaleX,skewY,skewX,scaleY,translateX,translateY]=matrix;
+  assert.ok(Math.abs(translateX+scaleX*140)<1e-9);
+  assert.ok(Math.abs(translateX+scaleX*884-200)<1e-9);
+  assert.ok(Math.abs(translateY+scaleY*70)<1e-9);
+  assert.ok(Math.abs(translateY+scaleY*940-170)<1e-9);
+  assert.equal(skewX,0);
+  assert.equal(skewY,0);
   assert.match(shirtSvg({...DEFAULT_HOME_KIT,pattern:'gradient-fade'}),/<linearGradient\b/);
 });
 

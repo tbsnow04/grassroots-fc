@@ -162,11 +162,16 @@ const BODY = 'M82 22 L60 28 L30 48 L42 76 L60 66 L60 150 Q100 157 140 150 L140 6
 function pattern(p: Pattern, a: string, b: string): string {
   let s = `<rect width="200" height="170" fill="${a}"/>`;
   if (['centre-stripe','checks','diagonal-stripes','thin-hoops','shoulder-yoke','side-panels','gradient-fade'].includes(p)) {
-    const spec = (require('../assets/kit-templates/kit-spec.json') as {
+    const kitSpec = require('../assets/kit-templates/kit-spec.json') as {
+      crop: { shirt: [number, number, number, number] };
       patterns: Record<string, { rect?: [number,number,number,number]; poly?: [number,number][]; gradient?: [number,number,number,number] }[]>;
-    }).patterns[p] ?? [];
+    };
+    const [cropX,cropY,cropWidth,cropHeight] = kitSpec.crop.shirt;
+    const scaleX = 200 / cropWidth, scaleY = 170 / cropHeight;
+    const translateX = -cropX * scaleX, translateY = -cropY * scaleY;
+    const spec = kitSpec.patterns[p] ?? [];
     const gradientId = nid('kg');
-    s += `<g transform="scale(${200 / 1024} ${170 / 1024})">`;
+    s += `<g transform="matrix(${scaleX} 0 0 ${scaleY} ${translateX} ${translateY})">`;
     for (const shape of spec) {
       if (shape.rect) {
         const [x,y,width,height] = shape.rect;
