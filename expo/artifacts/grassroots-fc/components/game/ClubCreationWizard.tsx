@@ -28,6 +28,7 @@ import { BadgeArtwork } from './BadgeArtwork';
 import { ClubBadge } from './ClubBadge';
 import { badgeEmblemImageSource } from './emblemAssets';
 import { RealisticKitPreview } from './RealisticKitPreview';
+import { stadiumImage } from './stadiumAssets';
 import { Button, Note, PillChip, money, s } from './UI';
 
 const c=colors.light;
@@ -434,12 +435,35 @@ export function ClubCreationWizard({onCreate,onSaveIdentity,onCancel,canCancel=f
         {step===4&&<View style={styles.stepContent}>
           <Text style={styles.screenTitle}>Choose your ground’s style</Text>
           <Text style={styles.intro}>Your ground keeps this character as it grows from a park pitch into a great stadium.</Text>
+          <View testID="creation-ground-preview" style={styles.groundPreview}>
+            <Image testID="creation-ground-preview-stage5" source={stadiumImage(draft.groundStyle,5)}
+              resizeMode="cover" style={styles.groundPreviewLarge}
+              accessibilityLabel={`${draft.groundStyle} ground at stage five`}/>
+            <View style={styles.groundPreviewShade}/>
+            <View style={styles.groundPreviewCaption}>
+              <Text style={styles.groundPreviewKicker}>A GLIMPSE OF THE FUTURE</Text>
+              <Text style={styles.groundPreviewName}>{draft.groundName||'Your ground'}</Text>
+              <Text style={styles.groundPreviewMeta}>{draft.groundStyle} · stage 5</Text>
+            </View>
+            <View style={styles.groundInsetFrame}>
+              <Image testID="creation-ground-preview-stage1" source={stadiumImage(draft.groundStyle,1)}
+                resizeMode="cover" style={styles.groundInsetImage}
+                accessibilityLabel={`${draft.groundStyle} ground at stage one`}/>
+              <Text style={styles.groundInsetLabel}>FIRST SEASON</Text>
+            </View>
+          </View>
+          <Label>Ground name</Label>
+          <TextInput testID="creation-ground-name-input" value={draft.groundName}
+            onChangeText={groundName=>setDraft(current=>({...current,groundName}))}
+            maxLength={30} placeholder="Name your ground" returnKeyType="done"
+            accessibilityLabel="Ground name" style={styles.input}/>
           <View style={styles.groundChoices}>{GROUND_STYLES.map(style=><Pressable key={style}
             testID={`creation-ground-${style.toLowerCase()}`} accessibilityRole="button"
             accessibilityState={{selected:draft.groundStyle===style}}
             onPress={()=>setDraft(current=>({...current,groundStyle:style}))}
             style={[styles.groundCard,draft.groundStyle===style&&styles.groundCardSelected]}>
-            <GroundIllustration style={style}/>
+            <Image source={stadiumImage(style,5)} resizeMode="cover" style={styles.groundChoiceImage}
+              accessibilityLabel={`${style} stadium preview`}/>
             <View style={styles.groundText}><Text style={styles.groundTitle}>{style}</Text>
               <Text style={styles.groundDescription}>{groundDescription(style)}</Text></View>
             <View style={[styles.radio,draft.groundStyle===style&&styles.radioSelected]}>
@@ -656,6 +680,8 @@ function groundDescription(style:GroundStyle):string {
     case 'Modern':return 'Glass and a sweeping white roof. Built to impress.';
     case 'Coastal':return 'Low white stands by the sea, flags snapping in the wind.';
     case 'Parkland':return 'Tree-lined, a grass bank and a timber stand. A ground in a park.';
+    case 'City':return 'A towering city skyline sits behind the ground.';
+    case 'Hills':return 'A hillside setting wraps around the terraces.';
   }
 }
 function squadDescription(squad:StartingSquad):string {
@@ -745,10 +771,25 @@ const styles=StyleSheet.create({
     paddingHorizontal:colors.space[2],borderBottomWidth:1,borderColor:c.border},
   reviewLabel:{fontSize:colors.text.md,color:c.mutedForeground},
   reviewValue:{flex:1,fontSize:colors.text.md,fontWeight:'600',color:c.foreground,textAlign:'right'},
+  groundPreview:{height:compact(206),minHeight:180,position:'relative',overflow:'hidden',borderRadius:colors.radiusLarge,
+    backgroundColor:c.primary,borderWidth:1,borderColor:c.border},
+  groundPreviewLarge:{position:'absolute',top:0,right:0,bottom:0,left:0,width:'100%',height:'100%'},
+  groundPreviewShade:{position:'absolute',top:0,right:0,bottom:0,left:0,backgroundColor:'rgba(15,29,54,.3)'},
+  groundPreviewCaption:{position:'absolute',left:compact(12),right:compact(88),bottom:compact(12),gap:compact(2)},
+  groundPreviewKicker:{fontSize:compact(9),fontWeight:'800',letterSpacing:1,color:'#f1d28b'},
+  groundPreviewName:{fontFamily:'Fraunces_600SemiBold',fontSize:compact(22),fontWeight:'600',color:'#ffffff'},
+  groundPreviewMeta:{fontSize:compact(10),fontWeight:'700',color:'rgba(255,255,255,.9)'},
+  groundInsetFrame:{position:'absolute',right:compact(10),top:compact(10),width:compact(80),height:compact(72),
+    padding:compact(3),backgroundColor:c.card,borderRadius:compact(9),borderWidth:1,borderColor:'rgba(255,255,255,.8)'},
+  groundInsetImage:{width:'100%',height:'100%',borderRadius:compact(6)},
+  groundInsetLabel:{position:'absolute',left:compact(3),right:compact(3),bottom:compact(3),paddingVertical:compact(2),
+    backgroundColor:'rgba(24,42,73,.86)',borderBottomLeftRadius:compact(5),borderBottomRightRadius:compact(5),
+    color:'#ffffff',fontSize:compact(7),fontWeight:'800',letterSpacing:.5,textAlign:'center'},
   groundChoices:{gap:colors.space[2]},
   groundCard:{minHeight:compact(78,44),flexDirection:'row',alignItems:'center',gap:colors.space[2],padding:colors.space[2],
     backgroundColor:c.card,borderWidth:1,borderColor:c.border,borderRadius:colors.radiusLarge},
   groundCardSelected:{borderColor:c.primary,borderWidth:2},
+  groundChoiceImage:{width:compact(112),height:compact(60),borderRadius:compact(8),backgroundColor:c.secondary},
   groundText:{flex:1,gap:compact(2)},
   groundTitle:{fontSize:colors.text.lg,fontWeight:'700',color:c.foreground},
   groundDescription:{fontSize:colors.text.sm,lineHeight:colors.lineHeight.compact,color:c.mutedForeground},

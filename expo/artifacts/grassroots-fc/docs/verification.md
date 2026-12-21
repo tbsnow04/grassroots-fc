@@ -4,9 +4,24 @@ The latest four-division results are actual seeded outputs, not hand-entered tar
 
 ## Current four-division verification
 
-The app typecheck passed. The full unit suite passed **191/191**, and all **13/13 Playwright tests** passed against a clean Expo web static export at mobile viewports. Season-review and club-creation screenshots are saved under ignored `generated-artifacts/playwright-results/`.
+The app typecheck passed. The full unit suite passed **195/195**, and all **15/15 Playwright tests** passed against a freshly exported Expo web build at **390×664**. The responsive lineup checks also passed at 375×667, 390×550 and 390×844. The static-run screenshots are saved under ignored `generated-artifacts/playwright-results/`; a downloadable archive covers the redesigned screens and creation flow.
 
-The four-step review pauses after round 14, processes contract exits and recruitment only when the player starts the next season, and can be reopened from the Club tab. Its steps cover final tables, objectives and ledger, awards and development, ending contracts, Academy and transfer window. The four Season Review mockup images were not present in the uploaded files, so the layout follows the written brief and existing app style rather than a pixel comparison.
+## Ground development and affordability findings (2026-12-21)
+
+All agreed ground costs remain fixed: The Rec **£0**, The Town Ground **£250,000**, The Grand Ground **£750,000**, The Fortress **£2,500,000**, The Cathedral **£7,000,000**, and the separate women's ground **£4,000,000**. The women's ground has its own **12,000-seat** capacity. Ground loans still require a 50% deposit, add 6% total interest, and repay across five seasons.
+
+The finance benchmark uses three fixed seeds and reports these mean one-season amounts by division:
+
+| Division | Operating net | Prizes + rewards | Total cash movement |
+| --- | ---: | ---: | ---: |
+| National League | -£2,054 | £22,300 | £20,246 |
+| Division Two | -£6,226 | £34,533 | £28,308 |
+| Division One | -£16,692 | £12,667 | -£4,026 |
+| Premier Division | -£22,409 | £31,667 | £9,257 |
+
+In three ten-season unmanaged careers, final cash ranged from **£67,474 to £223,730**; none had negative season-end cash or a forced sale. The auto-manager keeps a **£25,000** reserve before optional spending. Its three careers ended with **£98,378**, **£22,481**, and **£82,497**, with no negative season-end cash or forced sales. None progressed beyond The Rec or reached The Fortress or The Cathedral; one career entered the top two divisions in Season 2. Starting cash is **£80,000**, while the first two required facilities cost **£60,000** together and the Town Ground loan needs a **£125,000** deposit. The Fortress target therefore misses under the current costs and loan approval rule. The prices and loan terms were not changed.
+
+The four-step review pauses after round 14, processes contract exits and recruitment only when the player starts the next season, and can be reopened from the Club tab. “View club” dismisses the pending review without starting the season, so the player can make summer ground and facility changes first. Its steps cover final tables, objectives and ledger, awards and development, ending contracts, Academy and transfer window. The four Season Review mockup images were not present in the uploaded files, so the layout follows the written brief and existing app style rather than a pixel comparison.
 
 ### Badge-first club creation and kit patterns (2026-12-20)
 
@@ -14,7 +29,7 @@ The creation flow now selects the badge before the kits. It seeds the home shirt
 
 The clean web export ran `setup-skia-web public` before Expo export. All 13 browser tests passed; the new badge and kit screenshots, including all seven added patterns, are in `generated-artifacts/club-creation-screenshots.zip`.
 
-Badge-picker emblem tiles use the badge field when it contrasts with the metal colour, otherwise they choose a contrasting neutral. The selected emblem has a stronger border and fill. Gradient fade stays solid through the upper half and blends over the next 30% using OKLCH stops shared by the SVG and Skia renderers.
+Badge-picker emblem tiles use the badge field when it contrasts with the metal colour, otherwise they choose a contrasting neutral. The selected emblem has a stronger border and fill. Gradient fade stays solid through the upper half, then uses growing second-colour dots across the next 30%, followed by a solid second-colour section. Both SVG and Skia renderers use the same dot geometry; the fabric shading remains separate from the colour pattern.
 
 The 50-world starting-contract check assigned remaining lengths across the five seasons as **6,400 / 6,400 / 6,400 / 4,800 / 4,800**. No club had more than **5/18 players (27.8%)** ending together. Players aged 30+ averaged **1.31 years** remaining; good players aged 23 or younger averaged **4.35 years**.
 

@@ -54,7 +54,10 @@ test('new kit patterns are represented in the compact SVG renderer',()=>{
   assert.ok(Math.abs(translateY+scaleY*940-170)<1e-9);
   assert.equal(skewX,0);
   assert.equal(skewY,0);
-  assert.match(shirtSvg({...DEFAULT_HOME_KIT,pattern:'gradient-fade'}),/<linearGradient\b/);
+  const fadeSvg=shirtSvg({...DEFAULT_HOME_KIT,pattern:'gradient-fade'});
+  assert.match(fadeSvg,/<circle\b/);
+  assert.equal(fadeSvg.match(/<linearGradient\b/g)?.length,1,
+    'only the shirt fabric shading gradient remains; the colour pattern is halftone');
 });
 
 test('every badge shape, background, and symbol combination renders valid artwork',()=>{
@@ -152,7 +155,7 @@ test('legacy version-five careers receive identity and location without changing
   }
   const oldRng=old.rng;
   const migrated=parseSave(JSON.stringify(old));
-  assert.equal(migrated.version,7);
+  assert.equal(migrated.version,8);
   assert.equal(migrated.clubs.length,32);
   assert.equal(migrated.rng,oldRng);
   assert.equal(migrated.clubs.find(club=>club.id===migrated.ownClubId)?.name,clubName);

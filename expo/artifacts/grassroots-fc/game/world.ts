@@ -48,6 +48,7 @@ export function assignInitialClubIdentities(
       club.nickname=setup?.nickname??'The Club';
       club.managerName=setup?.managerName??'Manager';
       club.groundStyle=setup?.groundStyle??'Traditional';
+      club.groundName=setup?.groundName??'The Rec';
       club.rivalId=setup?.rivalId??null;
       if(setup) {
         club.rivalDistanceMiles=setup.rivalDistanceMiles;

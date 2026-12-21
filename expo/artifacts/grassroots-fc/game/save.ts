@@ -5,7 +5,7 @@ import { assignSeasonObjectives } from './objectives';
 import {
   academyCapacity, academySigningSlots, createAcademyState, generateAcademyIntake,
 } from './academy';
-import { hasFacility, migrateLegacyDevelopment } from './progression';
+import { hasFacility, migrateLegacyDevelopment, migrateLegacyStage } from './progression';
 import { MAX_MATCH_SUBSTITUTIONS } from './constants';
 import { createPlayerContract } from './contracts';
 import { playerValue } from './players';
@@ -279,7 +279,7 @@ const summaryV7=summaryBase.extend({
   forcedSale:z.string().nullable(),forcedSaleAmount:nonnegative,
   objectiveReview:objectiveReview.optional(),
 });
-const worldSchema=worldV6Schema.extend({
+const worldV7Schema=worldV6Schema.extend({
   version:z.literal(7),
   round:z.number().int().min(0).max(14),
   division:z.number().int().min(0).max(3),
@@ -293,6 +293,31 @@ const worldSchema=worldV6Schema.extend({
   seasonStartingCash:z.number().default(80000),
   lastSeasonReview:seasonReview.nullable().default(null),
   seasonReviewPending:z.boolean().default(false),
+});
+const currentClubV8=currentClubV7.extend({
+  groundStyle:z.enum(['Traditional','Industrial','Modern','Coastal','Parkland','City','Hills']).optional(),
+  groundName:z.string().max(80).optional(),
+});
+const groundLoan=z.object({
+  id:nonnegative,stageIndex:z.number().int().min(1).max(5),season:nonnegative,principal:nonnegative,
+  interest:nonnegative,totalRepayment:nonnegative,annualPayment:nonnegative,
+  paymentsRemaining:z.number().int().min(0).max(5),remainingBalance:nonnegative,firstPaymentSeason:nonnegative,
+});
+const worldSchema=worldV7Schema.extend({
+  version:z.literal(8),
+  progressIndex:z.number().int().min(0).max(5),
+  clubs:currentClubV8.array().length(32),
+  facilities:z.enum([
+    'trainingPitch','medical','academy','scouting','megastore','clubShop','clubOffices',
+    'playerLodge','indoorTraining','clubMuseum',
+  ]).array().max(10),
+  shopLevel:z.number().int().min(0).max(3).default(0),
+  groundBuildSeason:nonnegative.nullable().default(null),
+  groundOpeningSeason:nonnegative.nullable().default(null),
+  groundOpened:z.boolean().default(true),
+  legacyCapacityFloor:nonnegative.optional(),
+  legacyAccessCapacityFloor:nonnegative.optional(),
+  groundLoans:groundLoan.array().default([]),
 });
 function upgradePlayer(playerData:LegacyPlayer,season:number,division:number):Player {
   return {
@@ -440,6 +465,23 @@ function upgradeV6World(data:any):any {
   }
   return upgraded;
 }
+function upgradeV7World(data:any):any {
+  const parsed=worldV7Schema.safeParse(data);
+  if(!parsed.success)throw new Error('This save is damaged or belongs to an unsupported version. It has not been overwritten.');
+  const old=parsed.data;
+  const stage=migrateLegacyStage(old.progressIndex);
+  const facilities:string[]=[...old.facilities];
+  const add=(id:string)=>{if(!facilities.includes(id))facilities.push(id);};
+  if(stage.progressIndex>=1&&!facilities.includes('megastore'))add('clubShop');
+  if(stage.progressIndex>=4){add('indoorTraining');add('clubMuseum');}
+  return {
+    ...old,version:8,progressIndex:stage.progressIndex,facilities,
+    shopLevel:old.facilities.includes('megastore')?3:stage.progressIndex>=4?3:stage.progressIndex>=3?2:stage.progressIndex>=1?1:0,
+    groundBuildSeason:null,groundOpeningSeason:null,groundOpened:true,groundLoans:[],
+    legacyCapacityFloor:stage.legacyCapacity,legacyAccessCapacityFloor:stage.legacyAccessCapacity,
+    clubs:old.clubs.map((club:any)=>({...club,groundName:club.groundName??'The Rec'})),
+  };
+}
 export function parseSave(raw:string):GameState {
   let data=JSON.parse(raw);
   if(data?.version<7&&Array.isArray(data?.clubs)&&Array.isArray(data?.academy?.offers)) {
@@ -509,6 +551,7 @@ export function parseSave(raw:string):GameState {
   }
   if(data.version===5)data=upgradeV5World(data);
   if(data.version===6)data=upgradeV6World(data);
+  if(data.version===7)data=upgradeV7World(data);
   const parsed=worldSchema.safeParse(data);
   if(!parsed.success) {
     const fields=parsed.error.issues.slice(0,6).map(issue=>issue.path.join('.')||'root').join(', ');
@@ -541,7 +584,7 @@ export function parseSave(raw:string):GameState {
     (player.wonderkidGem!==true||player.potential<=90)&&
     (player.wonderkidDiscovered!==true||player.wonderkidGem===true));
   const facilitiesValid=game.facilities.length===new Set(game.facilities).size&&
-    game.facilities.every(id=>['trainingPitch','medical','academy','scouting','megastore','clubOffices','indoorTraining'].includes(id));
+    game.facilities.every(id=>['trainingPitch','medical','academy','scouting','megastore','clubShop','clubOffices','playerLodge','indoorTraining','clubMuseum'].includes(id));
   const shortlistValid=new Set(game.shortlist).size===game.shortlist.length&&
     game.shortlist.every(id=>game.market.some(item=>item.player.id===id));
   const squadSizesValid=game.clubs.every(club=>

@@ -4,10 +4,10 @@ import {
   DEFAULT_BADGE,
   DEFAULT_HOME_KIT,
 } from '../game/clubCreation';
-import { COLLARS, COLOURS, PATTERNS } from '../game/clubIdentity';
+import { COLLARS, COLOURS, PATTERNS, shirtSvg } from '../game/clubIdentity';
 import { getKitRenderPlan, KIT_TEMPLATE_SPEC, sponsorInkForMain } from '../components/game/kitRenderPlan';
 import { shouldUseSvgFallback } from '../components/game/rendererFallback';
-import { emblemTileBackground, oklabChroma, oklabGradientStops } from '../game/colorMath';
+import { emblemTileBackground, halftoneDotGrid } from '../game/colorMath';
 
 test('realistic kit plans use the supplied pattern and collar templates', () => {
   for (const pattern of PATTERNS) {
@@ -41,17 +41,19 @@ test('realistic kit plans use the supplied pattern and collar templates', () => 
   }
 });
 
-test('gradient fade keeps a solid main section and blends through OKLab stops', () => {
-  const stops = oklabGradientStops('#1c2f5e', '#e8a93a');
-  assert.equal(stops[0]?.position, 0);
-  assert.equal(stops[1]?.position, 0.5);
-  assert.equal(stops[1]?.color, '#1c2f5e');
-  assert.equal(stops.at(-2)?.position, 0.8);
-  assert.equal(stops.at(-2)?.color, '#e8a93a');
-  assert.equal(stops.at(-1)?.position, 1);
-  assert.equal(stops.length, 15);
-  assert.ok(stops.slice(2, -2).every(stop => stop.position > 0.5 && stop.position < 0.8));
-  assert.ok(oklabChroma(stops[Math.floor(stops.length / 2)]!.color) > 0.1);
+test('gradient fade keeps solid colours and grows second-colour dots across a short band', () => {
+  const dots=halftoneDotGrid(1024,1024,[0.5,0.8]);
+  const firstRow=dots.filter(dot=>dot.y===512);
+  const lastRow=dots.filter(dot=>dot.y===819.2);
+  assert.equal(firstRow.length,32);
+  assert.ok(firstRow.every(dot=>dot.radius===0));
+  assert.ok(lastRow.every(dot=>dot.radius===16));
+  assert.ok(dots.every(dot=>dot.radius<=16));
+  const svg=shirtSvg({...DEFAULT_HOME_KIT,pattern:'gradient-fade'});
+  assert.match(svg,/<rect x="0" y="819\.2" width="1024" height="204\.79/);
+  assert.match(svg,/<circle\b[^>]*fill="#e8a93a"/);
+  assert.equal(svg.match(/<linearGradient\b/g)?.length,1,
+    'the kit’s only smooth gradient is its fabric shading');
 });
 
 test('emblem picker tile background preserves field colour or chooses a contrasting neutral', () => {

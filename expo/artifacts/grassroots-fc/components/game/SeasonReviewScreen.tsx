@@ -119,7 +119,8 @@ export function SeasonReviewScreen({
   return <View testID="season-review-screen" style={styles.screen}>
     <View style={styles.header}>
       <Text style={styles.eyebrow}>SEASON {review.season} REVIEW · {step+1} OF 4</Text>
-      {!pending&&<Button title="Close" secondary id="season-review-close-top" onPress={onClose}/>}
+      <Button title={pending?'View club':'Close'} secondary
+        id={pending?'season-review-dismiss':'season-review-close-top'} onPress={onClose}/>
     </View>
     <View style={styles.progressRow} accessibilityLabel={`Review step ${step+1} of 4`}>
       {steps.map((item,index)=><View key={item} style={[styles.progressTrack,index<=step&&styles.progressDone]}/>)}

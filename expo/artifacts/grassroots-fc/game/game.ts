@@ -10,6 +10,7 @@ import { applyHalftimeSubstitutions, simulateFirstHalf, simulateMatch, simulateS
 import { applyFinances, STARTING_CASH } from './finances';
 import {
   buildFacility as buildProgressionFacility, desiredAttendance, hasFacility, migrateLegacyDevelopment,
+  openGroundAtHomeMatch, playerLodgeRatingBoost, settleGroundLoanRepayments,
   stadiumCapacity, stadiumTier, stadiumHomeBonus,
 } from './progression';
 import { refreshMarket, tickOffers, transferPlayerToAi } from './transfers';
@@ -41,8 +42,9 @@ export function buildFacility(game:GameState,id:string):number {
 }
 export function createGame(seed=20261202,setup?:ClubSetup):GameState {
   const game:GameState={
-  version:7,rng:seed>>>0||1,nextId:1,ownClubId:'club-0',clubs:[],season:1,round:0,division:1,cash:STARTING_CASH,
-    progressIndex:0,facilities:[],leagues:[],market:[],listings:[],freeAgents:[],shortlist:[],
+  version:8,rng:seed>>>0||1,nextId:1,ownClubId:'club-0',clubs:[],season:1,round:0,division:1,cash:STARTING_CASH,
+    progressIndex:0,facilities:[],shopLevel:0,groundBuildSeason:null,groundOpeningSeason:null,groundOpened:true,
+    groundLoans:[],leagues:[],market:[],listings:[],freeAgents:[],shortlist:[],
     transferBids:[],incomingBids:[],preContracts:[],
     ledger:[],lastMatch:null,lastRound:[],summaries:[],totals:emptyTotals(),derbyHistory:[],
     debtWarning:false,academy:createAcademyState(),seasonStartingCash:STARTING_CASH,
@@ -72,6 +74,10 @@ export function createGame(seed=20261202,setup?:ClubSetup):GameState {
 }
 function applyPlayerAfterMatch(game:GameState,club:Club,result:MatchResult,rng:Random,trackSeasonStats=true):void {
   const stats=club.id===result.homeId?result.homePlayers:result.awayPlayers;
+  if(club.id===game.ownClubId&&hasFacility(game,'playerLodge'))for(const stat of stats) {
+    const player=club.squad.find(item=>item.id===stat.playerId);
+    if(player)stat.rating=Math.min(10,Math.round((stat.rating+playerLodgeRatingBoost(game,player))*10)/10);
+  }
   if(trackSeasonStats)recordPlayerSeasonStats(game,club,result);
   const newlyInjured=new Set(result.events.filter(event=>event.type==='injury'&&event.clubId===club.id&&event.minute<90).map(event=>event.playerId));
   const medical=club.id===game.ownClubId&&hasFacility(game,'medical');
@@ -142,6 +148,7 @@ export function beginRoundToHalfTime(game:GameState):void {
     if(home.id===game.ownClubId||away.id===game.ownClubId) {
       let bonus=0;
       if(home.id===game.ownClubId) {
+        openGroundAtHomeMatch(game,home.id);
         const fill=Math.min(1,desiredAttendance(home.fanInterest)/stadiumCapacity(game));
         bonus=stadiumHomeBonus(fill,stadiumTier(game));
       }
@@ -232,6 +239,7 @@ export function playRound(game:GameState,deferRollover=false):void {
     // Base venue advantage is already in the simulator. Ground upgrades add a modest bonus.
     let bonus=0;
     if(home.id===game.ownClubId) {
+      openGroundAtHomeMatch(game,home.id);
       const fill=Math.min(1,desiredAttendance(home.fanInterest)/stadiumCapacity(game));
       bonus=stadiumHomeBonus(fill,stadiumTier(game));
     }
@@ -340,11 +348,13 @@ export function finalizeSeasonReview(game:GameState):void {
   const topAiClubs=rankings[oldDivision]!.filter(row=>row.clubId!==game.ownClubId).slice(0,3)
     .map(row=>clubSnapshot(game.clubs.find(club=>club.id===row.clubId)!));
   const divisionStats=game.leagues.map(league=>({division:league.division,games:league.totals.games,goals:league.totals.goals}));
-  const seasonDebtWarning=Boolean(game.debtWarning)||game.cash<0;
+  let seasonDebtWarning=Boolean(game.debtWarning)||game.cash<0;
   const prize=prizeMoney(oldDivision,position),promotion=newDivision>oldDivision?promotionBonus(newDivision):0;
   game.cash+=prize+promotion;
   if(prize)game.ledger.push({season:game.season,round:14,description:`Division prize · ${position}${position===1?'st':position===2?'nd':position===3?'rd':'th'}`,amount:prize});
   if(promotion)game.ledger.push({season:game.season,round:14,description:'Promotion bonus',amount:promotion});
+  settleGroundLoanRepayments(game);
+  seasonDebtWarning=Boolean(game.debtWarning)||game.cash<0;
 
   const awards=calculateSeasonAwards(game,oldDivision);
   const own=ownClub(game),before=new Map(own.squad.map(player=>[player.id,{name:player.name,overall:player.overall}]));

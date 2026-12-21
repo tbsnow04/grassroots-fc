@@ -5,7 +5,7 @@
 // CREDIT REQUIRED: most badge symbols are from Game-icons.net (https://game-icons.net),
 // licensed CC BY 3.0. Show "Symbols by Game-icons.net (CC BY 3.0)" on a credits/about screen.
 // castle, rose, anchor, star, ship and hammers are original drawings (no credit needed).
-import { oklabGradientStops } from './colorMath';
+import { halftoneDotGrid } from './colorMath';
 
 export const COLOURS = {
   navy: '#1c2f5e', royal: '#1f4fb5', sky: '#79b4e2', claret: '#76203d', red: '#c41f2f',
@@ -176,7 +176,6 @@ function pattern(p: Pattern, a: string, b: string): string {
     const scaleX = 200 / cropWidth, scaleY = 170 / cropHeight;
     const translateX = -cropX * scaleX, translateY = -cropY * scaleY;
     const spec = kitSpec.patterns[p] ?? [];
-    const gradientId = nid('kg');
     s += `<g transform="matrix(${scaleX} 0 0 ${scaleY} ${translateX} ${translateY})">`;
     for (const shape of spec) {
       if (shape.rect) {
@@ -186,12 +185,11 @@ function pattern(p: Pattern, a: string, b: string): string {
         s += `<polygon points="${shape.poly.map(([x,y])=>`${x},${y}`).join(' ')}" fill="${b}"/>`;
       } else if (shape.gradient) {
         const [x,y,width,height] = shape.gradient;
-        const stops = shape.gradientBand
-          ? oklabGradientStops(a, b, shape.gradientBand)
-          : [{ position: 0, color: a }, { position: 1, color: b }];
-        s += `<defs><linearGradient id="${gradientId}" x1="0" y1="0" x2="0" y2="1">${stops
-          .map(stop => `<stop offset="${stop.position * 100}%" stop-color="${stop.color}"/>`).join('')}</linearGradient></defs>`;
-        s += `<rect x="${x}" y="${y}" width="${width}" height="${height}" fill="url(#${gradientId})"/>`;
+        const [start,end]=shape.gradientBand??[0.5,0.8];
+        s += `<rect x="${x}" y="${y+height*end}" width="${width}" height="${height*(1-end)}" fill="${b}"/>`;
+        for(const dot of halftoneDotGrid(width,height,[start,end])) {
+          s += `<circle cx="${(x+dot.x).toFixed(2)}" cy="${(y+dot.y).toFixed(2)}" r="${dot.radius.toFixed(2)}" fill="${b}"/>`;
+        }
       }
     }
     s += '</g>';

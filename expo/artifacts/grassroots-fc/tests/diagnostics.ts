@@ -4,13 +4,13 @@ import { runAutoManagerDebug, runDebug, runMismatch } from '../game/debug';
 import { DIVISIONS } from '../game/league';
 import {
   runTacticsMatrix, runStadium, runDivisionHealth, runFinanceCheck, runObjectiveCalibration,
-  runAcademyDevelopment, runPotentialRangeValidation, runWellRunClubTimeline,
+  runAcademyDevelopment, runPotentialRangeValidation, runStadiumFinanceBenchmark,
   runRelegatedNationalLeagueSolvencyCheck,
 } from '../game/benchmarks';
 const report=runDebug(10,20261202),autoManager=runAutoManagerDebug(10,20261202),mismatch=runMismatch(5000,500015);
 const nationalLeagueSolvency=runRelegatedNationalLeagueSolvencyCheck(20261235,10);
 const potentialRange=runPotentialRangeValidation(5000,20261240);
-const stadiumTimeline=runWellRunClubTimeline([20261241,20261242,20261243],20);
+const stadiumFinance=runStadiumFinanceBenchmark([20261241,20261242,20261243],10);
 console.info('UNMANAGED_NO_ACTION_10_SEASONS');
 console.info(`seed=${report.seed} seasons=${report.seasons} clubs=32 divisions=4 matches=${report.games} goals=${report.goals}`);
 console.info(`goals_per_match=${report.goalsPerMatch.toFixed(6)} home=${report.homeWinPct.toFixed(4)}% draw=${report.drawPct.toFixed(4)}% away=${report.awayWinPct.toFixed(4)}%`);
@@ -35,20 +35,29 @@ console.info('MISMATCH_5000');
 console.info(JSON.stringify(mismatch,null,2));
 console.info('POTENTIAL_RANGE_VALIDATION_5000_REAL_CANDIDATES');
 console.info(JSON.stringify(potentialRange,null,2));
-console.info(`STADIUM_COSTS_17_STEPS total=${stadiumTimeline.stadiumCosts.reduce((sum,item)=>sum+item.cost,0)}`);
-console.info('Step | Stadium milestone | Cost');
-for(const row of stadiumTimeline.stadiumCosts)console.info(`${row.index+1} | ${row.label} | £${row.cost.toLocaleString('en-GB')}`);
-console.info('WELL_RUN_CLUB_STADIUM_TIMELINE_3_SEEDS_20_SEASONS');
-console.info(stadiumTimeline.strategy);
-console.info('Seed | Season | Division | Assumed position | Stadium step | Upgrade(s) | Cash after purchases | Cash after season');
-for(const seed of stadiumTimeline.rows) {
-  console.info(`SEED ${seed.seed} | facilities=${seed.facilities.join(', ')}`);
-  for(const row of seed.seasons)console.info([
-    seed.seed,row.season,row.division,row.position,row.stadiumStep,
-    row.upgrades.join(', ')||'none',`£${row.cashAfterInvestment.toLocaleString('en-GB')}`,
-    `£${row.cashAfterSeason.toLocaleString('en-GB')}`,
-  ].join(' | '));
-  console.info(`MILESTONES | ${seed.seed} | Grand Entrance season ${seed.grandEntranceSeason} | Women's Stadium season ${seed.womensStadiumSeason}`);
+console.info('STADIUM_FINANCE_BENCHMARK_3_SEEDS_10_SEASONS');
+console.info(stadiumFinance.definition);
+console.info('Ground chapter | Fixed price | Capacity');
+for(const row of stadiumFinance.stageCosts)console.info([
+  row.index+1,row.label,`£${row.cost.toLocaleString('en-GB')}`,
+  `${(row.capacity??0).toLocaleString('en-GB')} places`,
+].join(' | '));
+console.info('Division | Operating net | Prizes + rewards | Total cash movement');
+for(const row of stadiumFinance.divisions)console.info([
+  row.division,Math.round(row.meanOperatingNet),Math.round(row.meanPrizesAndRewards),
+  Math.round(row.meanTotalCashMovement),
+].join(' | '));
+for(const [label,careers] of [['UNMANAGED',stadiumFinance.unmanaged],['AUTO_MANAGER',stadiumFinance.autoManager]] as const) {
+  console.info(`${label} 10-SEASON CAREERS`);
+  for(const career of careers) {
+    console.info(`Seed ${career.seed} · minimum cash £${career.minimumCash.toLocaleString('en-GB')} · unresolved debt ${career.unrecoverableDebt?'YES':'no'} · forced sales ${career.forcedSales} · top-two entry S${career.topTwoEntrySeason??'not reached'} · Fortress S${career.fortressSeason??'not reached'} · seasons to Fortress ${career.seasonsFromTopTwoToFortress??'not reached'} · Fortress within 10 seasons ${career.fortressWithinTenSeasonsOfTopTwo?'YES':'NO'}`);
+    console.info('Season | Division | Place | Operating net | Prizes + rewards | Total cash movement | Ground | Loan balance');
+    for(const row of career.seasons)console.info([
+      row.season,row.division,row.position,`£${row.operatingNet.toLocaleString('en-GB')}`,
+      `£${row.prizesAndRewards.toLocaleString('en-GB')}`,`£${row.totalCashMovement.toLocaleString('en-GB')}`,
+      row.groundStage,`£${row.loanBalance.toLocaleString('en-GB')}`,
+    ].join(' | '));
+  }
 }
 const tactics=runTacticsMatrix(4000),stadium=runStadium(),health=runDivisionHealth(),finance=runFinanceCheck();
 console.info(`TACTIC_MATRIX seed=${tactics.seed} games=${tactics.gamesPerCombination} per combination (2,000 home + 2,000 away)`);
@@ -87,7 +96,7 @@ if(process.argv.includes('--save')) {
   const dir=resolve('../../generated-artifacts/verification');mkdirSync(dir,{recursive:true});
   writeFileSync(resolve(dir,'ten-seasons-and-mismatch.json'),JSON.stringify({report,autoManager,mismatch},null,2));
   writeFileSync(resolve(dir,'engine-checks.json'),JSON.stringify({
-    report,autoManager,mismatch,potentialRange,stadiumTimeline,tactics,stadium,health,finance,
+    report,autoManager,mismatch,potentialRange,stadiumFinance,tactics,stadium,health,finance,
     nationalLeagueSolvency,objectiveCalibration,
     academyTypical,academyCommitted,
   },null,2));

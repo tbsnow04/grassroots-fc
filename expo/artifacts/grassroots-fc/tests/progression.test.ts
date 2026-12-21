@@ -1,24 +1,26 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createGame } from '../game/game';
-import { runWellRunClubTimeline } from '../game/benchmarks';
+import { runStadiumFinanceBenchmark } from '../game/benchmarks';
 import { parseSave } from '../game/save';
 import { asLegacyThreeDivisionSave } from './legacy-world';
 import {
-  advanceProgression, buildFacility, FACILITIES, migrateLegacyDevelopment, PROGRESSION,
-  progressionCost, STADIUM_COSTS,
+  advanceProgression, buildFacility, buildGround, FACILITIES, loanEligibility,
+  migrateLegacyDevelopment, migrateLegacyStage, PROGRESSION, progressionCost,
+  settleGroundLoanRepayments, stadiumCapacity, STADIUM_COSTS,
 } from '../game/progression';
+import { finalizeSeasonReview, playRound, startNextSeason } from '../game/game';
+import { divisionState } from '../game/league';
 
-test('the stadium is a separate 17-step track with repriced costs',()=>{
-  assert.equal(PROGRESSION.length,17);
+test('the ground has six chapters, five capacities, and fixed build prices',()=>{
+  assert.equal(PROGRESSION.length,6);
   assert.deepEqual(PROGRESSION.map(item=>item.label),[
-    'Original Ground','Grass Banking','Terracing','Covered Stand','Full Roof','Modern Bowl',
-    'Big Screen','Premium Pitch','Team Dugouts','Second Tier','Grand Entrance',
-    'Perimeter Upgrade','Pitch Advertising','Executive Boxes','Club Monument','Third Tier',"Women's Stadium",
+    'The Rec','The Town Ground','The Grand Ground','The Fortress','The Cathedral',"Women's ground",
   ]);
-  assert.deepEqual([...STADIUM_COSTS],[0,100000,150000,200000,250000,300000,350000,400000,450000,500000,550000,850000,1000000,1200000,1400000,1650000,1900000]);
+  assert.deepEqual(PROGRESSION.map(item=>item.capacity),[3000,8000,18000,32000,52000,52000]);
+  assert.deepEqual([...STADIUM_COSTS],[0,250000,750000,2500000,7000000,4000000]);
   assert.deepEqual(PROGRESSION.map((_,index)=>progressionCost(index)),[...STADIUM_COSTS]);
-  assert.equal(FACILITIES.length,7);
+  assert.equal(FACILITIES.length,9);
 });
 
 test('facilities can be bought in any order without advancing stadium progress',()=>{
@@ -48,9 +50,11 @@ test('version-3 saves retain stadium progress and every facility already built',
   delete legacy.facilities;
   delete legacy.academy;
   const migrated=parseSave(JSON.stringify(legacy));
-  assert.equal(migrated.version,7);
-  assert.equal(migrated.progressIndex,16);
-  assert.deepEqual(migrated.facilities,FACILITIES.map(item=>item.id));
+  assert.equal(migrated.version,8);
+  assert.equal(migrated.progressIndex,4);
+  assert.equal(migrated.legacyCapacityFloor,59000);
+  assert.ok(migrated.facilities.includes('megastore'));
+  assert.ok(migrated.facilities.includes('clubMuseum'));
   assert.equal(migrated.academy.level,1);
 
   const partial=migrateLegacyDevelopment(10);
@@ -58,12 +62,89 @@ test('version-3 saves retain stadium progress and every facility already built',
   assert.deepEqual(partial.facilities,['trainingPitch','medical','academy']);
 });
 
-test('three seeded budget scenarios reach stadium milestones with contract renewals',()=>{
-  const report=runWellRunClubTimeline([20261241,20261242,20261243],25);
-  const milestones=report.rows.map(row=>({
-    seed:row.seed,grandEntranceSeason:row.grandEntranceSeason,womensStadiumSeason:row.womensStadiumSeason,
-  }));
-  console.info('STADIUM_TIMELINE_MILESTONES',JSON.stringify(milestones));
-  assert.ok(milestones.every(row=>row.grandEntranceSeason!==null&&row.grandEntranceSeason>=5&&row.grandEntranceSeason<=8),JSON.stringify(milestones));
-  assert.ok(milestones.every(row=>row.womensStadiumSeason!==null&&row.womensStadiumSeason>=13&&row.womensStadiumSeason<=22),JSON.stringify(milestones));
+test('finance benchmark separates annual cash measures and simulates both career paths',()=>{
+  const report=runStadiumFinanceBenchmark([20261241],10);
+  assert.equal(report.unmanaged[0]!.seasons.length,10);
+  assert.equal(report.autoManager[0]!.seasons.length,10);
+  assert.equal(report.divisions.length,4);
+  assert.equal(report.autoManager[0]!.unrecoverableDebt,false);
+  assert.equal(report.autoManager[0]!.forcedSales,0);
+  assert.deepEqual(report.stageCosts.map(stage=>stage.cost),[0,250000,750000,2500000,7000000,4000000]);
+});
+
+test('legacy ground progress maps to the nearest capacity without losing capacity access',()=>{
+  assert.deepEqual(migrateLegacyStage(0),{progressIndex:0,legacyCapacity:3000,legacyAccessCapacity:1800});
+  assert.deepEqual(migrateLegacyStage(10),{progressIndex:3,legacyCapacity:38000,legacyAccessCapacity:38000});
+  assert.deepEqual(migrateLegacyStage(16),{progressIndex:4,legacyCapacity:59000,legacyAccessCapacity:59000});
+});
+
+function prepareSummer(seed:number) {
+  const game=createGame(seed);
+  for(let round=0;round<14;round++)playRound(game,true);
+  finalizeSeasonReview(game);
+  return game;
+}
+
+test('ground construction requires the listed facilities and runs once per summer',()=>{
+  const game=prepareSummer(72505);
+  game.cash=1_000_000;
+  assert.throws(()=>buildGround(game,'full'),/Youth academy, Club shop/);
+  buildFacility(game,'academy');buildFacility(game,'clubShop');
+  buildGround(game,'full');
+  assert.equal(game.progressIndex,1);
+  assert.equal(game.groundOpeningSeason,2);
+  assert.equal(stadiumCapacity(game),3000);
+  assert.throws(()=>buildGround(game,'full'),/Only one ground/);
+  startNextSeason(game);
+  assert.equal(game.season,2);
+  for(let round=0;round<14;round++) {
+    const fixture=divisionState(game).schedule[game.round]!.find(item=>
+      item.homeId===game.ownClubId||item.awayId===game.ownClubId,
+    )!;
+    playRound(game,true);
+    if(fixture.homeId===game.ownClubId) {
+      assert.equal(stadiumCapacity(game),8000);
+      return;
+    }
+    assert.equal(stadiumCapacity(game),3000);
+  }
+  assert.fail('The next season should include a home fixture.');
+});
+
+test('a bank loan uses the season-income test and repays five equal annual amounts',()=>{
+  const game=prepareSummer(72506);
+  game.cash=2_000_000;
+  game.lastSeasonReview!.cashChange=500_000;
+  game.summaries.at(-1)!.totalIncome=2_000_000;
+  buildFacility(game,'academy');buildFacility(game,'clubShop');
+  const offer=loanEligibility(game,1);
+  assert.equal(offer.approved,true);
+  assert.equal(offer.deposit,125_000);
+  assert.equal(offer.principal,125_000);
+  assert.equal(offer.interest,7_500);
+  assert.equal(offer.annualPayment,26_500);
+  buildGround(game,'loan');
+  assert.equal(game.cash,2_000_000-35_000-25_000-125_000);
+  assert.equal(game.groundLoans[0]!.paymentsRemaining,5);
+  game.summaries.at(-1)!.totalIncome=400_000;
+  const secondLoan=loanEligibility(game,2);
+  assert.equal(secondLoan.annualRepayments,106_000);
+  assert.equal(secondLoan.approved,false);
+  game.summaries.at(-1)!.totalIncome=424_000;
+  assert.equal(loanEligibility(game,2).approved,true);
+  game.division=0;
+  game.season=2;
+  const before=game.cash;
+  assert.equal(settleGroundLoanRepayments(game),26_500);
+  assert.equal(game.cash,before-26_500);
+  assert.equal(game.groundLoans[0]!.remainingBalance,106_000);
+});
+
+test('a loss last season refuses a ground loan',()=>{
+  const game=prepareSummer(72507);
+  game.lastSeasonReview!.cashChange=-1;
+  game.summaries.at(-1)!.totalIncome=10_000_000;
+  const offer=loanEligibility(game,1);
+  assert.equal(offer.approved,false);
+  assert.match(offer.reason,/lost money last season/);
 });

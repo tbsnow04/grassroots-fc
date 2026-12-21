@@ -1,4 +1,29 @@
 export type GradientStop = { position: number; color: string };
+export type HalftoneDot={x:number;y:number;radius:number};
+
+/** Dot radius grows evenly from zero to touching across the requested fade band. */
+export function halftoneDotGrid(
+  width:number,
+  height:number,
+  band:[number,number]=[0.5,0.8],
+  spacing=32,
+):HalftoneDot[] {
+  const [start,end]=band;
+  if(!(width>0&&height>0&&start>=0&&end<=1&&end>start&&spacing>0)) {
+    throw new Error('Halftone dimensions and fade band must be positive and ordered within 0–1.');
+  }
+  const top=height*start,bottom=height*end;
+  const dots:HalftoneDot[]=[];
+  const rowCount=Math.ceil((bottom-top)/spacing);
+  for(let row=0;row<=rowCount;row++) {
+    const y=Math.min(bottom,top+row*spacing);
+    const progress=Math.min(1,(y-top)/(bottom-top));
+    for(let x=spacing/2;x<width;x+=spacing) {
+      dots.push({x,y:Math.min(y,bottom),radius:spacing*progress/2});
+    }
+  }
+  return dots;
+}
 
 function parseHexColor(hex: string): [number, number, number] {
   const raw = hex.trim().replace(/^#/, '');

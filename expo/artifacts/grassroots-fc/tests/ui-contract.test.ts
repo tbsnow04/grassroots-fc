@@ -178,6 +178,8 @@ test('Club screen and season review show board-objective progress and rewards',(
   assert.match(clubSource,/Panel title="Board objectives"/);
   assert.match(clubSource,/Current league position/);
   assert.match(clubSource,/game\.objectives\.side\.progress/);
+  assert.match(seasonReviewSource,/pending\?'View club':'Close'/);
+  assert.match(seasonReviewSource,/season-review-dismiss/);
   assert.match(seasonReviewSource,/objective\.mainCashReward/);
   assert.match(seasonReviewSource,/objective\.sideCashReward/);
 });
@@ -203,16 +205,17 @@ test('Club screen warns about intake deadlines and the age-19 academy rule',()=>
 });
 
 test('Ground screen shows only current and next stadium steps with independent facilities',()=>{
-  assert.match(clubSource,/Panel title="Ground development"/);
+  assert.match(clubSource,/<Panel title=\{entry\.label\}>/);
   assert.match(clubSource,/testID="ground-stadium-stage"/);
-  assert.match(clubSource,/accessibilityLabel=\{`\$\{entry\.label\} ground placeholder`\}/);
-  assert.match(clubSource,/Current stadium step/);
+  assert.match(clubSource,/accessibilityLabel=\{`\$\{entry\.label\}, stage \$\{stage\} of 5`\}/);
+  assert.match(clubSource,/ground-hotspot-\$\{item\.id\}/);
   assert.match(clubSource,/progressionCost\(game\.progressIndex\+1\)/);
   assert.doesNotMatch(clubSource,/17-step stadium path/);
-  assert.match(clubSource,/Panel title="Facilities"/);
-  assert.match(clubSource,/FACILITIES\.map/);
-  assert.match(clubSource,/facility-build-\$\{facility\.id\}/);
-  assert.match(clubSource,/Build next stadium step/);
+  assert.match(clubSource,/ground-tab-\$\{tab\.id\}/);
+  assert.match(clubSource,/facility-row-\$\{facility\.id\}/);
+  assert.match(clubSource,/ground-plan-summer-build/);
+  assert.match(clubSource,/source=\{stadiumImage\(style,nextIndex\+1\)\}/);
+  assert.match(clubSource,/source=\{womensGroundImage\(style\)\}/);
 });
 
 test('Club tiles use Feather line icons instead of letter placeholders',()=>{

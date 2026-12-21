@@ -1,6 +1,6 @@
 import type { GameState } from './types';
 import { DIVISIONS, divisionState, sortedTable, prizeMoney, promotionBonus } from './league';
-import { accessCapacity, desiredAttendance, hasFacility, stadiumCapacity } from './progression';
+import { accessCapacity, desiredAttendance, hasFacility, ownsShop, stadiumCapacity } from './progression';
 import { academyWages } from './academy';
 export const STARTING_CASH=80000;
 export function matchdayBudget(game:GameState,home:boolean) {
@@ -10,7 +10,8 @@ export function matchdayBudget(game:GameState,home:boolean) {
   const attendance=Math.min(demand,stadiumCapacity(game),accessCapacity(game));
   const tickets=Math.round((home?attendance:demand*.15)*16*mult*(offices?1.09:1));
   const sponsorship=Math.round((1400+club.fanInterest*15)*mult*(offices?1.15:1));
-  const store=hasFacility(game,'megastore')?Math.round(2400*mult):0;
+  const shopIncome=[0,2400,4800,7200][Math.max(0,Math.min(3,game.shopLevel))]??0;
+  const store=ownsShop(game)?Math.round(Math.max(shopIncome,game.facilities.includes('megastore')?2400:0)*mult):0;
   // Contract wages already include the division adjustment applied when deals
   // are created; loaned players' wages are paid by their destination club.
   const wages=club.squad.filter(player=>!player.onLoan)

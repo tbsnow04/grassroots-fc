@@ -138,9 +138,9 @@ test('compact player rows open profiles and standings rows open club details',as
 
   await page.getByTestId('nav-club').click();
   await page.getByTestId('nav-ground').click();
-  await expect(page.getByText('Current stadium step')).toBeVisible();
-  await expect(page.getByText('17-step stadium path')).toHaveCount(0);
-  await expect(page.getByTestId('upgrade-ground')).toBeVisible();
+  await expect(page.getByTestId('ground-stadium-stage')).toBeVisible();
+  await expect(page.getByTestId('ground-next-build-requirements')).toBeVisible();
+  await expect(page.getByTestId('ground-plan-summer-build')).toBeVisible();
   await context.close();
 });
 

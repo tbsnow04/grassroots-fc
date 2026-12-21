@@ -183,7 +183,8 @@ export default function GameScreen() {
             {section==='Academy'&&<AcademyPanel/>}
           {section==='League'&&<LeagueScreen/>}
           {section==='Finances'&&<FinancesPanel/>}
-          {section==='Ground'&&<GroundPanel/>}
+          {section==='Ground'&&<GroundPanel onOpenClub={()=>navigateSection('Club')}
+            onOpenFinances={()=>navigateSection('Finances')}/>}
           {section==='Debug'&&<DebugPanel/>}
         </>}
         <View style={styles.footer}>

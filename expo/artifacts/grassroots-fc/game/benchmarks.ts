@@ -1,4 +1,4 @@
-import { createGame, ownClub, playRound, rolloverSeason } from './game';
+import { createGame, finalizeSeasonReview, ownClub, playRound, rolloverSeason, startNextSeason } from './game';
 import { freshLeagues } from './world';
 import { ATTRIBUTES, agePlayer, createPlayer, narrowPotentialRange, overallRating, potentialRangeFor, potentialRangeWidth } from './players';
 import { autoLineup } from './lineup';
@@ -6,8 +6,8 @@ import { gameRandom, integer, seededRandom } from './random';
 import { simulateFirstHalf, simulateMatch, simulateSecondHalf } from './sim';
 import { tacticalFit } from './tactics';
 import {
-  advanceProgression, buildFacility, FACILITIES, progressionCost, PROGRESSION,
-  stadiumHomeBonus, STADIUM_COSTS,
+  buildFacility, buildGround, FACILITIES, loanEligibility, progressionCost,
+  PROGRESSION, stageRequirements, stadiumHomeBonus, STADIUM_COSTS,
 } from './progression';
 import { matchdayBudget } from './finances';
 import { createPlayerContract, renewalDemand } from './contracts';
@@ -245,50 +245,115 @@ function setScenarioPosition(game:ReturnType<typeof createGame>,position:number)
   }
 }
 
-export function runWellRunClubTimeline(seeds=[20261241,20261242,20261243],seasons=20) {
-  const strategy='Budget scenario (finish positions are assumptions, not match-result predictions): buy Club Store and Club Offices when affordable, renew expiring own-club contracts at listed demand, then invest available positive cash in stadium steps. Assume 2nd in lower divisions and 4th in the Premier; all fixtures and cashflows are simulated.';
-  const rows=seeds.map(seed=>{
-    const game=createGame(seed);
-    const builtFacilities:string[]=[];
-    const seasonsLog:{season:number;division:string;position:number;stadiumStep:string;stepIndex:number;renewals:number;
-      upgrades:string[];cashAfterInvestment:number;cashAfterSeason:number}[]=[];
-    for(let season=1;season<=seasons;season++) {
-      const upgrades:string[]=[];
-      for(const id of ['megastore','clubOffices']) {
-        const facility=FACILITIES.find(item=>item.id===id)!;
-        if(!game.facilities.includes(id)&&game.cash>=facility.cost!) {
-          buildFacility(game,id);builtFacilities.push(facility.label);
+export function runStadiumFinanceBenchmark(seeds=[20261241,20261242,20261243],seasons=10) {
+  // Do not let an optional summer project trigger the game's forced-sale safeguard.
+  const managerCashReserve=25_000;
+  const summarize=(game:ReturnType<typeof createGame>,seed:number,managed:boolean)=>{
+    const seasonRows:{season:number;division:string;divisionIndex:number;position:number;operatingNet:number;
+      prizesAndRewards:number;totalCashMovement:number;startingCash:number;endingCash:number;
+      groundStage:string;stageIndex:number;loanBalance:number;forcedSale:string|null}[]=[];
+    for(let index=0;index<seasons;index++) {
+      const startingCash=game.cash,divisionIndex=game.division,division=DIVISIONS[divisionIndex]!.name;
+      if(managed) {
+        const nextIndex=game.progressIndex+1;
+        const required=stageRequirements(nextIndex);
+        for(const id of required) {
+          if(id==='clubShop'&&game.facilities.includes('megastore'))continue;
+          if(game.facilities.includes(id)||game.facilities.includes('clubShop')&&id==='clubShop')continue;
+          const facility=FACILITIES.find(item=>item.id===id);
+          if(facility&&game.cash-(facility.cost??0)>=managerCashReserve)buildFacility(game,id);
         }
       }
-      while(game.progressIndex<PROGRESSION.length-1&&game.cash>=progressionCost(game.progressIndex+1)) {
-        const next=PROGRESSION[game.progressIndex+1]!;
-        advanceProgression(game);upgrades.push(next.label);
+      for(let round=0;round<14;round++)playRound(game,true);
+      finalizeSeasonReview(game);
+      const review=game.lastSeasonReview!;
+      if(managed&&game.progressIndex<PROGRESSION.length-1) {
+        const missing=stageRequirements(game.progressIndex+1).filter(id=>
+          id==='clubShop'
+            ?!game.facilities.includes('clubShop')&&!game.facilities.includes('megastore')
+            :!game.facilities.includes(id),
+        );
+        for(const id of missing) {
+          const facility=FACILITIES.find(item=>item.id===id);
+          if(facility&&game.cash-(facility.cost??0)>=managerCashReserve)buildFacility(game,id);
+        }
+        if(!missing.some(id=>!game.facilities.includes(id))) {
+          const fullCost=progressionCost(game.progressIndex+1);
+          if(game.cash-fullCost>=managerCashReserve)buildGround(game,'full');
+          else {
+            const offer=loanEligibility(game);
+            if(offer.approved&&game.cash-offer.deposit>=managerCashReserve)buildGround(game,'loan');
+          }
+        }
       }
-      const targetPosition=game.division<2?2:4;
-      const startDivision=DIVISIONS[game.division]!.name;
-      const cashAfterInvestment=game.cash;
-      for(let round=0;round<14;round++)playRound(game,round===13);
-      setScenarioPosition(game,targetPosition);
-      let renewals=0;
-      for(const player of ownClub(game).squad) if(player.contract.endSeason<=game.season) {
-        const demand=renewalDemand(player,game.division);
-        player.contract=createPlayerContract(player,game.season+1,game.division,demand);
-        renewals++;
-      }
-      rolloverSeason(game);
-      seasonsLog.push({
-        season,division:startDivision,position:targetPosition,
-        stadiumStep:PROGRESSION[game.progressIndex]!.label,stepIndex:game.progressIndex,renewals,
-        upgrades,cashAfterInvestment,cashAfterSeason:game.cash,
+      const ledger=review.ledger;
+      const prizesAndRewards=ledger.filter(entry=>
+        /division prize|promotion bonus|objective reward/i.test(entry.description),
+      ).reduce((sum,entry)=>sum+entry.amount,0);
+      seasonRows.push({
+        season:review.season,division,divisionIndex,position:review.position,
+        operatingNet:game.summaries.at(-1)!.operatingNet,prizesAndRewards,
+        totalCashMovement:game.cash-startingCash,startingCash,endingCash:game.cash,
+        groundStage:PROGRESSION[game.progressIndex]!.label,stageIndex:game.progressIndex,
+        loanBalance:game.groundLoans.reduce((sum,loan)=>sum+loan.remainingBalance,0),
+        forcedSale:game.summaries.at(-1)!.forcedSale,
       });
+      if(index<seasons-1) {
+        startNextSeason(game);
+        const row=seasonRows.at(-1)!,summary=game.summaries.at(-1)!;
+        row.endingCash=game.cash;
+        row.totalCashMovement=game.cash-row.startingCash;
+        row.forcedSale=summary.forcedSale;
+      }
     }
-    return {seed,strategy,facilities:[...builtFacilities],seasons:seasonsLog,
-      grandEntranceSeason:seasonsLog.find(row=>row.stepIndex>=10)?.season??null,
-      womensStadiumSeason:seasonsLog.find(row=>row.stepIndex===16)?.season??null};
+    const topTwoEntry=seasonRows.find(row=>row.divisionIndex>=2)?.season??null;
+    const fortress=seasonRows.find(row=>row.stageIndex>=3)?.season??null;
+    return {seed,seasons:seasonRows,minimumCash:Math.min(...seasonRows.map(row=>row.endingCash)),
+      unrecoverableDebt:seasonRows.some(row=>row.endingCash<0),
+      forcedSales:seasonRows.filter(row=>row.forcedSale!==null).length,
+      topTwoEntrySeason:topTwoEntry,
+      fortressSeason:fortress,
+      seasonsFromTopTwoToFortress:topTwoEntry!==null&&fortress!==null?fortress-topTwoEntry:null,
+      fortressWithinTenSeasonsOfTopTwo:topTwoEntry!==null&&fortress!==null&&fortress-topTwoEntry<=10};
+  };
+  const configureDivision=(game:ReturnType<typeof createGame>,division:number)=>{
+    const club=ownClub(game),previous=club.division;
+    if(previous!==division) {
+      const swap=game.clubs.find(item=>item.division===division&&item.id!==club.id)!;
+      swap.division=previous;club.division=division;
+      const wageScale=DIVISIONS[division]!.multiplier/DIVISIONS[previous]!.multiplier;
+      for(const player of club.squad)player.contract.weeklyWage=Math.round(player.contract.weeklyWage*wageScale);
+    }
+    game.division=division;game.leagues=freshLeagues(game.clubs);
+    game.objectives=assignSeasonObjectives(game);
+    game.objectives.side.progress=game.objectives.side.target;
+    game.objectives.side.completed=true;
+  };
+  const divisionReports=DIVISIONS.map((division,d)=>{
+    const samples=seeds.map(seed=>{
+      const game=createGame(seed);configureDivision(game,d);
+      for(let round=0;round<14;round++)playRound(game,true);
+      finalizeSeasonReview(game);
+      const review=game.lastSeasonReview!,summary=game.summaries.at(-1)!;
+      const prizesAndRewards=review.ledger.filter(entry=>
+        /division prize|promotion bonus|objective reward/i.test(entry.description),
+      ).reduce((sum,entry)=>sum+entry.amount,0);
+      return {seed,position:review.position,operatingNet:summary.operatingNet,
+        prizesAndRewards,totalCashMovement:review.cashChange,endingCash:review.endingCash};
+    });
+    const mean=(key:'operatingNet'|'prizesAndRewards'|'totalCashMovement')=>
+      samples.reduce((sum,row)=>sum+row[key],0)/samples.length;
+    return {division:division.name,samples,meanOperatingNet:mean('operatingNet'),
+      meanPrizesAndRewards:mean('prizesAndRewards'),meanTotalCashMovement:mean('totalCashMovement')};
   });
-  return {seeds,seasons,strategy,stadiumCosts:PROGRESSION.map((item,index)=>({
-    index,label:item.label,cost:STADIUM_COSTS[index]??0,
-  })),rows};
+  const unmanaged=seeds.map(seed=>summarize(createGame(seed),seed,false));
+  const autoManager=seeds.map(seed=>summarize(createGame(seed),seed,true));
+  return {
+    seeds,seasons,
+    definition:'Operating net is matchday income (tickets, sponsorship and shop) less first-team and academy wages. Prizes + rewards are league prizes, promotion bonuses and board objective rewards. Total cash movement is the actual season-end balance change, including transfers, academy costs, upgrades, deposits, loans and repayments. The auto-manager keeps a £25,000 cash reserve before optional purchases.',
+    stageCosts:PROGRESSION.map((stage,index)=>({index,label:stage.label,cost:STADIUM_COSTS[index]??0,capacity:stage.capacity})),
+    divisions:divisionReports,unmanaged,autoManager,
+  };
 }
 export function runObjectiveCalibration(seeds=[20261221,20261222,20261223],seasons=20) {
   const rows=seeds.map(seed=>{

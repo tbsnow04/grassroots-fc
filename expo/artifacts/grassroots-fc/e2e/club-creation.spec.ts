@@ -109,6 +109,9 @@ test('the seven-step club flow edits the review and starts a saved Division Two 
   await expect(page.getByText(/Choose your ground/)).toBeVisible();
   await page.screenshot({path:testInfo.outputPath('creation-ground-390x664.png')});
   await page.getByTestId('creation-ground-parkland').click();
+  await page.getByTestId('creation-ground-name-input').fill('Brook Lane');
+  await expect(page.getByTestId('creation-ground-preview-stage5')).toBeVisible();
+  await page.screenshot({path:testInfo.outputPath('creation-ground-style-390x664.png')});
   await page.getByTestId('creation-next-4').click();
 
   await expect(page.getByText('Pick your local rival')).toBeVisible();

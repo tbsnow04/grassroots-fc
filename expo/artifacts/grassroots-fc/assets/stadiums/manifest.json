@@ -1,0 +1,411 @@
+{
+ "note": "Aerial stadium art, 3:2 landscape JPGs, 1200 px wide or smaller. Scale all to the same display size.",
+ "styles": {
+  "traditional": {
+   "1": {
+    "file": "traditional-1.jpg",
+    "label": "The Rec",
+    "size": [
+     1200,
+     800
+    ]
+   },
+   "2": {
+    "file": "traditional-2.jpg",
+    "label": "The Town Ground",
+    "size": [
+     1200,
+     800
+    ]
+   },
+   "3": {
+    "file": "traditional-3.jpg",
+    "label": "The Grand Ground",
+    "size": [
+     1200,
+     800
+    ]
+   },
+   "4": {
+    "file": "traditional-4.jpg",
+    "label": "The Fortress",
+    "size": [
+     1200,
+     800
+    ]
+   },
+   "5": {
+    "file": "traditional-5.jpg",
+    "label": "The Cathedral",
+    "size": [
+     1200,
+     800
+    ]
+   },
+   "6": {
+    "file": "traditional-6.jpg",
+    "label": "The Cathedral + women's ground (final chapter)",
+    "size": [
+     1200,
+     800
+    ]
+   },
+   "women": {
+    "file": "traditional-women.jpg",
+    "label": "Women's ground close-up (hero picture)",
+    "size": [
+     1200,
+     800
+    ]
+   }
+  },
+  "industrial": {
+   "1": {
+    "file": "industrial-1.jpg",
+    "label": "The Rec",
+    "size": [
+     1200,
+     800
+    ]
+   },
+   "2": {
+    "file": "industrial-2.jpg",
+    "label": "The Town Ground",
+    "size": [
+     1200,
+     800
+    ]
+   },
+   "3": {
+    "file": "industrial-3.jpg",
+    "label": "The Grand Ground",
+    "size": [
+     1200,
+     800
+    ]
+   },
+   "4": {
+    "file": "industrial-4.jpg",
+    "label": "The Fortress",
+    "size": [
+     1200,
+     800
+    ]
+   },
+   "5": {
+    "file": "industrial-5.jpg",
+    "label": "The Cathedral",
+    "size": [
+     1200,
+     800
+    ]
+   },
+   "6": {
+    "file": "industrial-6.jpg",
+    "label": "The Cathedral + women's ground (final chapter)",
+    "size": [
+     1200,
+     800
+    ]
+   },
+   "women": {
+    "file": "industrial-women.jpg",
+    "label": "Women's ground close-up (hero picture)",
+    "size": [
+     1200,
+     800
+    ]
+   }
+  },
+  "modern": {
+   "1": {
+    "file": "modern-1.jpg",
+    "label": "The Rec",
+    "size": [
+     1200,
+     800
+    ]
+   },
+   "2": {
+    "file": "modern-2.jpg",
+    "label": "The Town Ground",
+    "size": [
+     1200,
+     800
+    ]
+   },
+   "3": {
+    "file": "modern-3.jpg",
+    "label": "The Grand Ground",
+    "size": [
+     1200,
+     800
+    ]
+   },
+   "4": {
+    "file": "modern-4.jpg",
+    "label": "The Fortress",
+    "size": [
+     1200,
+     800
+    ]
+   },
+   "5": {
+    "file": "modern-5.jpg",
+    "label": "The Cathedral",
+    "size": [
+     1200,
+     800
+    ]
+   },
+   "6": {
+    "file": "modern-6.jpg",
+    "label": "The Cathedral + women's ground (final chapter)",
+    "size": [
+     1200,
+     800
+    ]
+   },
+   "women": {
+    "file": "modern-women.jpg",
+    "label": "Women's ground close-up (hero picture)",
+    "size": [
+     1200,
+     800
+    ]
+   }
+  },
+  "coastal": {
+   "1": {
+    "file": "coastal-1.jpg",
+    "label": "The Rec",
+    "size": [
+     1200,
+     800
+    ]
+   },
+   "2": {
+    "file": "coastal-2.jpg",
+    "label": "The Town Ground",
+    "size": [
+     1200,
+     800
+    ]
+   },
+   "3": {
+    "file": "coastal-3.jpg",
+    "label": "The Grand Ground",
+    "size": [
+     1200,
+     800
+    ]
+   },
+   "4": {
+    "file": "coastal-4.jpg",
+    "label": "The Fortress",
+    "size": [
+     1200,
+     800
+    ]
+   },
+   "5": {
+    "file": "coastal-5.jpg",
+    "label": "The Cathedral",
+    "size": [
+     1200,
+     800
+    ]
+   },
+   "6": {
+    "file": "coastal-6.jpg",
+    "label": "The Cathedral + women's ground (final chapter)",
+    "size": [
+     1200,
+     800
+    ]
+   },
+   "women": {
+    "file": "coastal-women.jpg",
+    "label": "Women's ground close-up (hero picture)",
+    "size": [
+     1200,
+     800
+    ]
+   }
+  },
+  "parkland": {
+   "1": {
+    "file": "parkland-1.jpg",
+    "label": "The Rec",
+    "size": [
+     1200,
+     800
+    ]
+   },
+   "2": {
+    "file": "parkland-2.jpg",
+    "label": "The Town Ground",
+    "size": [
+     1200,
+     800
+    ]
+   },
+   "3": {
+    "file": "parkland-3.jpg",
+    "label": "The Grand Ground",
+    "size": [
+     1200,
+     800
+    ]
+   },
+   "4": {
+    "file": "parkland-4.jpg",
+    "label": "The Fortress",
+    "size": [
+     1200,
+     800
+    ]
+   },
+   "5": {
+    "file": "parkland-5.jpg",
+    "label": "The Cathedral",
+    "size": [
+     1200,
+     800
+    ]
+   },
+   "6": {
+    "file": "parkland-6.jpg",
+    "label": "The Cathedral + women's ground (final chapter)",
+    "size": [
+     1200,
+     800
+    ]
+   },
+   "women": {
+    "file": "parkland-women.jpg",
+    "label": "Women's ground close-up (hero picture)",
+    "size": [
+     1200,
+     800
+    ]
+   }
+  },
+  "city": {
+   "1": {
+    "file": "city-1.jpg",
+    "label": "The Rec",
+    "size": [
+     1200,
+     800
+    ]
+   },
+   "2": {
+    "file": "city-2.jpg",
+    "label": "The Town Ground",
+    "size": [
+     1200,
+     800
+    ]
+   },
+   "3": {
+    "file": "city-3.jpg",
+    "label": "The Grand Ground",
+    "size": [
+     1200,
+     800
+    ]
+   },
+   "4": {
+    "file": "city-4.jpg",
+    "label": "The Fortress",
+    "size": [
+     1200,
+     800
+    ]
+   },
+   "5": {
+    "file": "city-5.jpg",
+    "label": "The Cathedral",
+    "size": [
+     1200,
+     800
+    ]
+   },
+   "6": {
+    "file": "city-6.jpg",
+    "label": "The Cathedral + women's ground (final chapter)",
+    "size": [
+     1200,
+     800
+    ]
+   },
+   "women": {
+    "file": "city-women.jpg",
+    "label": "Women's ground close-up (hero picture)",
+    "size": [
+     1200,
+     800
+    ]
+   }
+  },
+  "hills": {
+   "1": {
+    "file": "hills-1.jpg",
+    "label": "The Rec",
+    "size": [
+     1200,
+     800
+    ]
+   },
+   "2": {
+    "file": "hills-2.jpg",
+    "label": "The Town Ground",
+    "size": [
+     1200,
+     800
+    ]
+   },
+   "3": {
+    "file": "hills-3.jpg",
+    "label": "The Grand Ground",
+    "size": [
+     1200,
+     800
+    ]
+   },
+   "4": {
+    "file": "hills-4.jpg",
+    "label": "The Fortress",
+    "size": [
+     1200,
+     800
+    ]
+   },
+   "5": {
+    "file": "hills-5.jpg",
+    "label": "The Cathedral",
+    "size": [
+     1200,
+     800
+    ]
+   },
+   "6": {
+    "file": "hills-6.jpg",
+    "label": "The Cathedral + women's ground (final chapter)",
+    "size": [
+     1200,
+     800
+    ]
+   },
+   "women": {
+    "file": "hills-women.jpg",
+    "label": "Women's ground close-up (hero picture)",
+    "size": [
+     1200,
+     800
+    ]
+   }
+  }
+ }
+}

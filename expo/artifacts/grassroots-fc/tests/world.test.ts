@@ -147,7 +147,7 @@ test('midseason v2 save migration preserves career data and catches up only adde
   const legacy:LegacyGameState={
     ...rest,version:2,
     clubs:fresh.clubs.filter(c=>c.division===fresh.division).map(({division,style,squad,identity,town,region,
-      nickname,managerName,groundStyle,rivalId,rivalDistanceMiles,derbyName,...club})=>({
+      nickname,managerName,groundStyle,groundName,rivalId,rivalDistanceMiles,derbyName,...club})=>({
       ...club,squad:squad.map(({contract,seasonStats,...player})=>player),
       tempo:style==='Possession'?'Balanced':style==='Counter-attack'?'Attacking':'Defensive',
     })),
@@ -159,10 +159,10 @@ test('midseason v2 save migration preserves career data and catches up only adde
     summaries:[],
   };
   const raw=JSON.stringify(legacy),upgraded=parseSave(raw);
-  assert.equal(upgraded.version,7);assert.equal(upgraded.clubs.length,32);
+  assert.equal(upgraded.version,8);assert.equal(upgraded.clubs.length,32);
   assert.equal(upgraded.cash,legacy.cash);assert.equal(upgraded.round,4);assert.equal(upgraded.rng,legacy.rng);
   assert.deepEqual(upgraded.clubs.slice(0,8).map(({division,style,squad,identity,town,region,
-    nickname,managerName,groundStyle,rivalId,rivalDistanceMiles,derbyName,...c})=>({
+    nickname,managerName,groundStyle,groundName,rivalId,rivalDistanceMiles,derbyName,...c})=>({
     ...c,squad:squad.map(({contract,seasonStats,...player})=>player),
     tempo:style==='Possession'?'Balanced':style==='Counter-attack'?'Attacking':'Defensive',
   })),legacy.clubs);
@@ -187,7 +187,7 @@ test('v6 saves keep all existing clubs in their division and add seeded National
   const oldDivisions=new Map((legacy.clubs as {id:string;division:number}[])
     .map(club=>[club.id,club.division]));
   const upgraded=parseSave(JSON.stringify(legacy));
-  assert.equal(upgraded.version,7);
+  assert.equal(upgraded.version,8);
   assert.equal(upgraded.clubs.length,32);
   for(const [id,oldDivision] of oldDivisions) {
     assert.equal(upgraded.clubs.find(club=>club.id===id)?.division,oldDivision+1);

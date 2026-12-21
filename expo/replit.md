@@ -23,11 +23,15 @@ A local-first football management prototype for web, iOS and Android, built with
 
 ## Standing product constraints
 
-- The user requested a LOGIC-only port of their old single-page game into separate TypeScript modules, with no UI inside game logic.
-- Keep the UI plain: default system fonts, simple lists and a single theme file. Do not copy old styling, images or HTML.
-- The stadium must be represented by one grey placeholder box.
-- Keep the 17 stadium milestones in their existing order; the seven facilities are independent purchases available in any order, and debt blocks both kinds of construction.
-- Existing Academy levels and already-built facilities must survive save migration; Academy level upgrades remain separate from facility ownership.
+- Keep game rules in UI-independent TypeScript modules; use React Native components for the Expo screens.
+- Use the shared compact scale (`UI_SCALE = 0.86`) and theme tokens for responsive type and spacing. Preserve the navy, amber and Fraunces/Inter visual identity.
+- Ground development has five main stages from The Rec through The Cathedral, followed by a separate women's-ground chapter. Keep the agreed prices fixed.
+- Facilities remain independent purchases; stage prerequisites are enforced, debt blocks construction, and a club can complete only one ground build per summer.
+- Ground loans cover half the price, use a 50% deposit and fixed 6% interest, and repay over five seasons. The board approves only when last season's cash result is positive and existing repayments remain within the income limit.
+- The new ground capacity and home-match bonus take effect at the first home match of the next season.
+- Preserve the existing 60% access cap on new grounds until The Fortress. Legacy stadium and access floors must never decrease during migration.
+- Stadium images and hotspot positions stay mapped by style and stage. The creation flow lets users choose one of the seven styles and name the ground.
+- Existing Academy levels, built facilities, stadium access and identity must survive save migration. Academy level upgrades remain separate from facility ownership.
 - Preserve AI club identities and real 18-player squads, using the same simulator as the player's fixtures. All four divisions must be simulated.
 - Young players develop toward hidden potential, peak around 27–30, decline afterwards and can retire starting at 35.
 - Target 2.6–2.8 goals per match over mixed-strength career simulations, with roughly 45% home wins, 25% draws and 30% away wins for equally matched teams.

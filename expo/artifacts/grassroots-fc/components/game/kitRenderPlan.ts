@@ -5,7 +5,7 @@ import {
   type Kit,
   type Pattern,
 } from '@/game/clubIdentity';
-import { oklabGradientStops } from '@/game/colorMath';
+import { halftoneDotGrid, oklabGradientStops } from '@/game/colorMath';
 
 export type PatternShape = {
   rect?: [number, number, number, number];
@@ -16,6 +16,7 @@ export type PatternShape = {
 };
 
 export { oklabGradientStops };
+export { halftoneDotGrid };
 
 type KitTemplateSpec = {
   patterns: Record<Pattern, PatternShape[]>;

@@ -9,7 +9,7 @@ export const CLUB_REGIONS:ClubRegion[]=[
   'North East','North West','Yorkshire','Midlands','East','South East','South West',
 ];
 export const CLUB_ENDINGS=['Town','United','City','Athletic','Rovers','Wanderers','Albion','Borough','Sporting','FC'] as const;
-export const GROUND_STYLES:GroundStyle[]=['Traditional','Industrial','Modern','Coastal','Parkland'];
+export const GROUND_STYLES:GroundStyle[]=['Traditional','Industrial','Modern','Coastal','Parkland','City','Hills'];
 export const STARTING_SQUADS:StartingSquad[]=['Young and hungry','Balanced','Experienced'];
 
 export const TOWNS_BY_REGION:Record<ClubRegion,readonly string[]>={
@@ -78,6 +78,7 @@ export interface ClubSetup {
   nickname:string;
   managerName:string;
   groundStyle:GroundStyle;
+  groundName:string;
   startingSquad:StartingSquad;
   rivalId:string;
   rivalDistanceMiles:number;
@@ -87,7 +88,7 @@ export interface ClubSetup {
 export function defaultClubSetup(startingSquad:StartingSquad='Young and hungry'):ClubSetup {
   return {
     town:'Ashbrook',region:'North West',ending:'Town',nickname:'The Castle',
-    managerName:'J. Hartley',groundStyle:'Traditional',startingSquad,
+    managerName:'J. Hartley',groundStyle:'Traditional',groundName:'Brook Lane',startingSquad,
     rivalId:'club-2',rivalDistanceMiles:rivalryDistance('Ashbrook','club-2'),derbyName:'The Brook Derby',
     identity:{
       home:{...DEFAULT_HOME_KIT},away:{...DEFAULT_AWAY_KIT},badge:{...DEFAULT_BADGE},

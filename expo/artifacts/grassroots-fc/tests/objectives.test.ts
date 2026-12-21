@@ -49,7 +49,7 @@ test('side objective choices exclude unavailable academy and stadium goals',()=>
   assert.ok(!sideObjectiveKinds(game).includes('academy_appearances'));
   assert.ok(sideObjectiveKinds(game).includes('stadium_occupancy'));
   const largerGround=createGame(61103);
-  largerGround.progressIndex=PROGRESSION.findIndex(item=>item.id==='stadium2');
+  largerGround.progressIndex=PROGRESSION.findIndex(item=>item.id==='stadium-grand');
   assert.ok(!sideObjectiveKinds(largerGround).includes('stadium_occupancy'));
   const academyIndex=FACILITIES.findIndex(item=>item.id==='academy');
   game.facilities=['academy'];

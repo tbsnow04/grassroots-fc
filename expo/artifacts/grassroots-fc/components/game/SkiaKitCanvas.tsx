@@ -1,6 +1,7 @@
 import React, { memo, useEffect, useMemo } from 'react';
 import {
   Canvas,
+  Circle,
   Group,
   Image as SkiaImage,
   LinearGradient,
@@ -18,7 +19,7 @@ import { Image as NativeImage, StyleSheet, View, type ImageSourcePropType } from
 import { G, Svg, SvgXml } from 'react-native-svg';
 import { isBadgeEmblemSymbol, type Badge, type Kit } from '@/game/clubIdentity';
 import { getKitRenderPlan, KIT_TEMPLATE_SIZE, KIT_TEMPLATE_SPEC } from './kitRenderPlan';
-import { oklabGradientStops, type KitRenderPlan, type PatternShape } from './kitRenderPlan';
+import { halftoneDotGrid, type KitRenderPlan, type PatternShape } from './kitRenderPlan';
 import type { RendererProps } from './RealisticKitPreview';
 import { badgeEmblemImageSource } from './emblemAssets';
 
@@ -172,16 +173,23 @@ function patternElement(
 ) {
   if (shape.gradient) {
     const [x, y, width, height] = shape.gradient;
-    const gradientStops = shape.gradientBand
-      ? oklabGradientStops(mainColor, color, shape.gradientBand)
-      : undefined;
+    if(shape.gradientBand) {
+      const [,end]=shape.gradientBand;
+      const dots=halftoneDotGrid(width,height,shape.gradientBand);
+      return (
+        <Group key={`halftone-${index}`}>
+          <Rect x={x} y={y+height*end} width={width} height={height*(1-end)} color={color}/>
+          {dots.map((dot,dotIndex)=><Circle key={`dot-${index}-${dotIndex}`}
+            cx={x+dot.x} cy={y+dot.y} r={dot.radius} color={color}/>)}
+        </Group>
+      );
+    }
     return (
       <Rect key={`gradient-${index}`} x={x} y={y} width={width} height={height}>
         <LinearGradient
           start={vec(x + width / 2, y)}
           end={vec(x + width / 2, y + height)}
-          colors={gradientStops ? gradientStops.map(stop => stop.color) : [mainColor, color]}
-          positions={gradientStops?.map(stop => stop.position)}
+          colors={[mainColor,color]}
         />
       </Rect>
     );
