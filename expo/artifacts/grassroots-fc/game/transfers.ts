@@ -1,10 +1,10 @@
 import type { GameState, Player, Random } from './types';
 import { choose, integer } from './random';
-import { playerValue } from './players';
+import { playerValueForDivision } from './players';
 import { applyBestFitTactics } from './tactics';
 import { recordYoungSigning } from './objectives';
 import { MAX_SQUAD_SIZE, MIN_SQUAD_SIZE } from './constants';
-import { createPlayerContract } from './contracts';
+import { createPlayerContract, scalePlayerWageForDivisionChange } from './contracts';
 import {
   cancelTransferBidsForPlayer, rebuildTransferMarket, transferActivityRound,
   transferActivitySeason, transferWindow,
@@ -45,8 +45,11 @@ export function transferPlayerToAi(game:GameState,playerId:number,cause:'quick'|
     ??game.clubs.find(c=>c.id!==own.id)!;
   const replaced=buyer.squad.filter(p=>p.position===player.position).sort((a,b)=>a.overall-b.overall)[0];
   if(!replaced)throw new Error(`${buyer.name} has no replaceable player in this position.`);
-  const amount=Math.round(playerValue(player)*.6),playerName=player.name;
-   buyer.squad=buyer.squad.filter(p=>p.id!==replaced.id);player.joinedSeason=game.season;buyer.squad.push(player);buyer.lineup=[];
+  const amount=Math.round(playerValueForDivision(player,own.division)*.6),playerName=player.name;
+  buyer.squad=buyer.squad.filter(p=>p.id!==replaced.id);
+  player.joinedSeason=game.season;
+  scalePlayerWageForDivisionChange(player,own.division,buyer.division);
+  buyer.squad.push(player);buyer.lineup=[];
   applyBestFitTactics(buyer);
   own.squad=own.squad.filter(p=>p.id!==player.id);own.lineup=own.lineup.map(slot=>slot===playerId?null:slot);
    cancelTransferBidsForPlayer(game,player.id);
@@ -68,7 +71,9 @@ export function listPlayer(game:GameState,id:number,rng:Random):void {
   const player=game.clubs.find(c=>c.id===game.ownClubId)!.squad.find(p=>p.id===id);
   if(!player||!canSell(game,player)) throw new Error('Keep enough players to cover every formation.');
   if(game.listings.some(l=>l.playerId===id)) throw new Error('Player already listed.');
-  game.listings.push({playerId:id,offers:[],maxOffers:integer(rng,2,5),askingPrice:playerValue(player)});
+  const own=game.clubs.find(c=>c.id===game.ownClubId)!;
+  game.listings.push({playerId:id,offers:[],maxOffers:integer(rng,2,5),
+    askingPrice:playerValueForDivision(player,own.division)});
 }
 export function changeAskingPrice(game:GameState,id:number,price:number):void {
   const listing=game.listings.find(item=>item.playerId===id);
@@ -87,13 +92,14 @@ export function withdrawListing(game:GameState,id:number):void {
 }
 export function tickOffers(game:GameState,rng:Random):void {
   if(!transferWindow(game))return;
-  const squad=game.clubs.find(c=>c.id===game.ownClubId)!.squad;
+  const own=game.clubs.find(c=>c.id===game.ownClubId)!;
+  const squad=own.squad;
   game.listings.forEach(listing=>{
     if(listing.offers.length>=listing.maxOffers||rng()>=.55) return;
     const p=squad.find(p=>p.id===listing.playerId);
     const buyers=game.clubs.filter(c=>c.id!==game.ownClubId&&!listing.offers.some(o=>o.clubId===c.id));
     if(p&&buyers.length) listing.offers.push({id:game.nextId++,clubId:choose(rng,buyers).id,
-      amount:Math.round((listing.askingPrice??playerValue(p))*(.45+rng()*.55)/500)*500});
+      amount:Math.round((listing.askingPrice??playerValueForDivision(p,own.division))*(.45+rng()*.55)/500)*500});
     listing.offers.sort((a,b)=>b.amount-a.amount);
   });
 }
@@ -106,7 +112,9 @@ export function acceptOffer(game:GameState,playerId:number,offerId:number):void 
   // player in the same position. Club identity and all other players persist.
   const replaced=buyer.squad.filter(p=>p.position===player.position).sort((a,b)=>a.overall-b.overall)[0]!;
   buyer.squad=buyer.squad.filter(p=>p.id!==replaced.id);
-    player.joinedSeason=transferActivitySeason(game);buyer.squad.push(player); buyer.lineup=[];
+  player.joinedSeason=transferActivitySeason(game);
+  scalePlayerWageForDivisionChange(player,own.division,buyer.division);
+  buyer.squad.push(player); buyer.lineup=[];
   applyBestFitTactics(buyer);
    game.freeAgents.push(replaced);
   own.squad=own.squad.filter(p=>p.id!==playerId); own.lineup=own.lineup.map(id=>id===playerId?null:id);

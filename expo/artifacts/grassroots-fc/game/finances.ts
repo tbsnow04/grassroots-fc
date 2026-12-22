@@ -23,8 +23,8 @@ export function matchdayBudgetForClub(
   const shopIncome=[0,2400,4800,7200][Math.max(0,Math.min(3,shopLevel))]??0;
   const store=ownClub&&ownsShop(game)
     ?Math.round(Math.max(shopIncome,game.facilities.includes('megastore')?2400:0)*multiplier):0;
-  // Contract wages already include the division adjustment applied when deals
-  // are created; loaned players' wages are paid by their destination club.
+  // Contract wages use the division wage schedule; loaned players' wages are
+  // paid by their destination club.
   const wages=club.squad.filter(player=>!player.onLoan)
     .reduce((sum,player)=>sum+player.contract.weeklyWage,0)+(ownClub?academyWages(game):0);
   const income=tickets+sponsorship+store;

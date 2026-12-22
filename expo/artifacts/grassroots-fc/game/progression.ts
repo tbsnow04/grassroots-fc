@@ -65,7 +65,7 @@ export const accessCapacity=(game:GameState) => {
   return Math.max(stadiumCapacity(game),game.legacyAccessCapacityFloor??0);
 };
 export const DIVISION_CROWD_BASELINES=[3000,6000,15000,35000] as const;
-export const AI_GROUND_CAPACITY_BY_DIVISION=[3000,8000,18000,32000] as const;
+export const AI_GROUND_CAPACITY_BY_DIVISION=[3000,8000,18000,35000] as const;
 export const NEW_GROUND_CROWD_BOOST=1.2;
 export const AVERAGE_TICKET_PRICE=12;
 export function desiredAttendance(fans:number,division=1,successMultiplier=1):number {

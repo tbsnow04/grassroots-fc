@@ -4,13 +4,26 @@ import { clamp, gameRandom } from './random';
 
 export const PLAYER_ROLES:PlayerRole[]=['Key player','Starter','Rotation','Squad'];
 export const MATCHWEEKS_PER_SEASON=14;
-export const RELEGATION_WAGE_FACTOR=.75;
+export const MAX_CLUB_WAGE_SHARE=.70;
+// Calibrated against fitting-ground, mid-table budgets so squad wages sit near
+// 62.5% of annual income in every division. Income and prizes keep their own
+// existing multipliers; only contract economics use this schedule.
+export const DIVISION_WAGE_MULTIPLIERS=[.435,1.123,4.014,11.827] as const;
+
+export function divisionWageMultiplier(division:number):number {
+  return DIVISION_WAGE_MULTIPLIERS[clamp(Math.floor(division),0,DIVISION_WAGE_MULTIPLIERS.length-1)]!;
+}
 
 export function seasonalWageCost(weeklyWage:number):number {
   return Math.round(weeklyWage*MATCHWEEKS_PER_SEASON);
 }
 
 export function weeklyWageForOverall(overall:number,division:number):number {
+  const multiplier=divisionWageMultiplier(division);
+  return Math.round(Math.max(0,1218+(overall-60)*4)*multiplier);
+}
+
+export function legacyWeeklyWageForOverall(overall:number,division:number):number {
   const multiplier=DIVISIONS[clamp(Math.floor(division),0,DIVISIONS.length-1)]!.multiplier;
   return Math.round(Math.max(0,1218+(overall-60)*4)*multiplier);
 }
@@ -40,15 +53,28 @@ export function createPlayerContract(
   };
 }
 
-export function applyRelegationClause(club:Club):void {
-  for(const player of club.squad)player.contract.weeklyWage=Math.round(player.contract.weeklyWage*RELEGATION_WAGE_FACTOR);
+export function scaleContractWagesForDivisionChange(club:Club,fromDivision:number,toDivision:number):void {
+  for(const player of club.squad)scalePlayerWageForDivisionChange(player,fromDivision,toDivision);
 }
 
-export function scaleContractWagesForPromotion(club:Club,fromDivision:number,toDivision:number):void {
-  const from=DIVISIONS[clamp(Math.floor(fromDivision),0,DIVISIONS.length-1)]!;
-  const to=DIVISIONS[clamp(Math.floor(toDivision),0,DIVISIONS.length-1)]!;
-  const factor=to.multiplier/from.multiplier;
-  for(const player of club.squad)player.contract.weeklyWage=Math.round(player.contract.weeklyWage*factor);
+export function scalePlayerWageForDivisionChange(
+  player:Player,fromDivision:number,toDivision:number,
+):void {
+  player.contract.weeklyWage=scaleWeeklyWageForDivisionChange(
+    player.contract.weeklyWage,fromDivision,toDivision,
+  );
+}
+
+export function scaleWeeklyWageForDivisionChange(
+  weeklyWage:number,fromDivision:number,toDivision:number,
+):number {
+  return Math.round(weeklyWage*divisionWageMultiplier(toDivision)/divisionWageMultiplier(fromDivision));
+}
+
+/** Convert a pre-v9 contract while preserving its individual wage premium. */
+export function rescaleLegacyWeeklyWage(weeklyWage:number,division:number):number {
+  const oldMultiplier=DIVISIONS[clamp(Math.floor(division),0,DIVISIONS.length-1)]!.multiplier;
+  return Math.round(weeklyWage*divisionWageMultiplier(division)/oldMultiplier);
 }
 
 export function assignInitialContracts(club:Club,season:number):void {

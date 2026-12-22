@@ -383,7 +383,8 @@ export function GroundPanel() {
   const buildAvailable=Boolean(next&&game.seasonReviewPending&&game.groundBuildSeason!==game.season
     &&missing.length===0&&game.cash>=0);
   const hotSpots=(GROUND_HOTSPOTS[style]?.[stage]??GROUND_HOTSPOTS[style]?.[1]??[])
-    .filter(item=>game.facilities.includes(item.id));
+    .filter(item=>game.facilities.includes(item.id))
+    .filter(item=>item.id!=='clubShop'||!game.facilities.includes('megastore'));
   return <>
     <Animated.View entering={reduceMotion?undefined:FadeInUp.duration(320)}>
       <Panel>
@@ -396,12 +397,20 @@ export function GroundPanel() {
             <Text style={styles.photoKicker}>{style.toLocaleUpperCase('en-GB')} GROUND · STAGE {stage}</Text>
             <Text numberOfLines={1} style={styles.photoName}>{entry.label}</Text>
           </View>
-          {hotSpots.map(item=><Pressable key={item.label} testID={`ground-hotspot-${item.id}`}
-            accessibilityRole="button" accessibilityLabel={`${item.label}${selectedHotspot===item.id?', selected':''}`}
-            accessibilityState={{selected:selectedHotspot===item.id}} onPress={()=>setSelectedHotspot(item.id)}
-            style={[styles.hotspot,{left:`${item.x}%`,top:`${item.y}%`}]}>
-            <View style={styles.hotspotPin}/><Text style={styles.hotspotLabel}>{item.label}</Text>
-          </Pressable>)}
+          {hotSpots.map(item=><React.Fragment key={item.id}>
+            <Pressable testID={`ground-hotspot-${item.id}`} accessibilityRole="button"
+              accessibilityLabel={`${item.label}${selectedHotspot===item.id?', selected':''}`}
+              accessibilityState={{selected:selectedHotspot===item.id}}
+              onPress={()=>setSelectedHotspot(selectedHotspot===item.id?null:item.id)}
+              style={[styles.hotspot,{left:`${item.x}%`,top:`${item.y}%`}]}>
+              <View style={styles.hotspotPin}/>
+            </Pressable>
+            {selectedHotspot===item.id&&<View pointerEvents="none"
+              testID={`ground-hotspot-label-${item.id}`}
+              style={[styles.hotspotLabelBubble,{left:`${item.x}%`,top:`${Math.max(5,item.y-11)}%`}]}>
+              <Text numberOfLines={1} style={styles.hotspotLabel}>{item.label}</Text>
+            </View>}
+          </React.Fragment>)}
         </View>
         <View style={styles.groundStats}>
           <View style={styles.attendanceNumber}><Text style={styles.attendanceLabel}>EXPECTED CROWD</Text>
@@ -436,7 +445,7 @@ export function GroundPanel() {
           secondary id="ground-plan-summer-build" onPress={()=>setSheet('build')}/>}
         {game.groundOpeningSeason===game.season&&!game.groundOpened&&
           <Note>The new ground opens at your first home match this season.</Note>}
-        <Note>{selectedHotspot?`Ground detail · ${hotSpots.find(item=>item.id===selectedHotspot)?.label}`:'Tap a marker to explore the ground.'}</Note>
+        <Note>Tap an amber dot to see its building name.</Note>
       </Panel>
       {game.progressIndex>=5&&<Panel title="Women’s ground" testID="womens-ground-panel">
         <Image source={womensGroundImage(style)} resizeMode="cover" style={styles.womenGroundPhoto}
@@ -561,12 +570,12 @@ export function FacilitiesPanel() {
 
 type GroundHotspot={id:string;label:string;x:number;y:number};
 const hotspotSet:Record<number,GroundHotspot[]>={
-  1:[{id:'trainingPitch',label:'Training ground',x:75,y:20},{id:'academy',label:'Youth academy',x:77,y:42},{id:'clubShop',label:'Club shop',x:18,y:69}],
-  2:[{id:'trainingPitch',label:'Training ground',x:76,y:20},{id:'academy',label:'Youth academy',x:77,y:42},{id:'clubShop',label:'Club shop',x:18,y:69},{id:'clubOffices',label:'Offices',x:78,y:72},{id:'medical',label:'Medical',x:24,y:32},{id:'scouting',label:'Scouting',x:48,y:78}],
-  3:[{id:'trainingPitch',label:'Training ground',x:76,y:20},{id:'academy',label:'Youth academy',x:77,y:42},{id:'clubShop',label:'Club shop',x:18,y:69},{id:'clubOffices',label:'Offices',x:78,y:72},{id:'medical',label:'Medical',x:24,y:32},{id:'scouting',label:'Scouting',x:48,y:78},{id:'playerLodge',label:'Player lodge',x:32,y:25}],
-  4:[{id:'trainingPitch',label:'Training ground',x:76,y:20},{id:'academy',label:'Youth academy',x:77,y:42},{id:'clubShop',label:'Club shop',x:18,y:69},{id:'clubOffices',label:'Offices',x:78,y:72},{id:'medical',label:'Medical',x:24,y:32},{id:'scouting',label:'Scouting',x:48,y:78},{id:'playerLodge',label:'Player lodge',x:32,y:25}],
-  5:[{id:'trainingPitch',label:'Training ground',x:76,y:20},{id:'academy',label:'Youth academy',x:77,y:42},{id:'clubShop',label:'Club shop',x:18,y:69},{id:'clubOffices',label:'Offices',x:78,y:72},{id:'medical',label:'Medical',x:24,y:32},{id:'scouting',label:'Scouting',x:48,y:78},{id:'playerLodge',label:'Player lodge',x:32,y:25},{id:'indoorTraining',label:'Indoor hall',x:82,y:25},{id:'clubMuseum',label:'Club museum',x:26,y:49},{id:'megastore',label:'Megastore',x:18,y:69}],
-  6:[{id:'trainingPitch',label:'Training ground',x:76,y:20},{id:'academy',label:'Youth academy',x:77,y:42},{id:'clubShop',label:'Club shop',x:18,y:69},{id:'clubOffices',label:'Offices',x:78,y:72},{id:'medical',label:'Medical',x:24,y:32},{id:'scouting',label:'Scouting',x:48,y:78},{id:'playerLodge',label:'Player lodge',x:32,y:25},{id:'indoorTraining',label:'Indoor hall',x:82,y:25},{id:'clubMuseum',label:'Club museum',x:26,y:49},{id:'megastore',label:'Megastore',x:18,y:69}],
+  1:[{id:'trainingPitch',label:'Training ground',x:75,y:20},{id:'academy',label:'Youth academy',x:77,y:42},{id:'clubShop',label:'Club shop',x:18,y:55}],
+  2:[{id:'trainingPitch',label:'Training ground',x:76,y:20},{id:'academy',label:'Youth academy',x:77,y:42},{id:'clubShop',label:'Club shop',x:18,y:55},{id:'clubOffices',label:'Offices',x:78,y:56},{id:'medical',label:'Medical',x:24,y:32},{id:'scouting',label:'Scouting',x:48,y:58}],
+  3:[{id:'trainingPitch',label:'Training ground',x:76,y:20},{id:'academy',label:'Youth academy',x:77,y:42},{id:'clubShop',label:'Club shop',x:18,y:55},{id:'clubOffices',label:'Offices',x:78,y:56},{id:'medical',label:'Medical',x:24,y:32},{id:'scouting',label:'Scouting',x:48,y:58},{id:'playerLodge',label:'Player lodge',x:32,y:25}],
+  4:[{id:'trainingPitch',label:'Training ground',x:76,y:20},{id:'academy',label:'Youth academy',x:77,y:42},{id:'clubShop',label:'Club shop',x:18,y:55},{id:'clubOffices',label:'Offices',x:78,y:56},{id:'medical',label:'Medical',x:24,y:32},{id:'scouting',label:'Scouting',x:48,y:58},{id:'playerLodge',label:'Player lodge',x:32,y:25}],
+  5:[{id:'trainingPitch',label:'Training ground',x:76,y:20},{id:'academy',label:'Youth academy',x:77,y:42},{id:'clubShop',label:'Club shop',x:18,y:55},{id:'clubOffices',label:'Offices',x:78,y:56},{id:'medical',label:'Medical',x:24,y:32},{id:'scouting',label:'Scouting',x:48,y:58},{id:'playerLodge',label:'Player lodge',x:32,y:25},{id:'indoorTraining',label:'Indoor hall',x:82,y:25},{id:'clubMuseum',label:'Club museum',x:26,y:49},{id:'megastore',label:'Megastore',x:18,y:55}],
+  6:[{id:'trainingPitch',label:'Training ground',x:76,y:20},{id:'academy',label:'Youth academy',x:77,y:42},{id:'clubShop',label:'Club shop',x:18,y:55},{id:'clubOffices',label:'Offices',x:78,y:56},{id:'medical',label:'Medical',x:24,y:32},{id:'scouting',label:'Scouting',x:48,y:58},{id:'playerLodge',label:'Player lodge',x:32,y:25},{id:'indoorTraining',label:'Indoor hall',x:82,y:25},{id:'clubMuseum',label:'Club museum',x:26,y:49},{id:'megastore',label:'Megastore',x:18,y:55}],
 };
 const hotspotOffsets:Record<GroundStyle,{x:number;y:number}>={
   Traditional:{x:0,y:0},Industrial:{x:3,y:-2},Modern:{x:-2,y:3},Coastal:{x:2,y:2},
@@ -575,7 +584,7 @@ const hotspotOffsets:Record<GroundStyle,{x:number;y:number}>={
 const GROUND_HOTSPOTS=Object.fromEntries(Object.entries(hotspotOffsets).map(([style,offset])=>[
   style,Object.fromEntries(Object.entries(hotspotSet).map(([stage,items])=>[
     Number(stage),items.map(item=>({...item,x:Math.max(8,Math.min(92,item.x+offset.x)),
-      y:Math.max(8,Math.min(92,item.y+offset.y))})),
+      y:Math.max(8,Math.min(58,item.y+offset.y))})),
   ])),
 ])) as Record<GroundStyle,Record<number,GroundHotspot[]>>;
 const styles=StyleSheet.create({
@@ -602,8 +611,9 @@ const styles=StyleSheet.create({
   photoCaption:{position:'absolute',left:compact(12),right:compact(12),bottom:compact(12),gap:compact(2)},
   photoKicker:{fontSize:compact(9),fontWeight:'800',letterSpacing:1.1,color:'#f4d58a'},
   photoName:{fontFamily:'Fraunces_600SemiBold',fontSize:compact(22),fontWeight:'600',color:'#ffffff',textShadowColor:'rgba(0,0,0,.45)',textShadowRadius:4},
-  hotspot:{position:'absolute',minHeight:44,flexDirection:'row',alignItems:'center',gap:compact(4),paddingHorizontal:compact(7),paddingVertical:compact(5),borderRadius:compact(20),backgroundColor:'rgba(27,44,78,.92)',borderWidth:1,borderColor:'rgba(255,255,255,.7)'},
-  hotspotPin:{width:compact(7),height:compact(7),borderRadius:compact(4),backgroundColor:colors.light.accent},
+  hotspot:{position:'absolute',width:44,height:44,marginLeft:-22,marginTop:-22,alignItems:'center',justifyContent:'center'},
+  hotspotPin:{width:compact(8),height:compact(8),borderRadius:compact(5),backgroundColor:colors.light.accent,borderWidth:1,borderColor:'#fff'},
+  hotspotLabelBubble:{position:'absolute',maxWidth:'80%',transform:[{translateX:-50}],paddingHorizontal:compact(7),paddingVertical:compact(3),borderRadius:compact(7),backgroundColor:colors.light.primary,zIndex:2},
   hotspotLabel:{fontSize:compact(10),fontWeight:'700',color:'#ffffff'},
   groundStats:{flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:compact(6),paddingTop:compact(4)},
   attendanceNumber:{flex:1},

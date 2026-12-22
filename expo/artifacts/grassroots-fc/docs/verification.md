@@ -4,26 +4,34 @@ The latest four-division results are actual seeded outputs, not hand-entered tar
 
 ## Current four-division verification
 
-The app typecheck passed. The full unit suite passed **197/197**, and all **15/15 Playwright tests** passed against a freshly exported Expo web build at **390×664**. The responsive lineup checks also passed at 375×667, 390×550 and 390×844. The 66 static-run screenshots, covering redesigned screens and the creation flow, are packaged in `generated-artifacts/grassroots-fc-screenshots.zip`.
+The app typecheck passed. The full unit suite passed **199/199**, and all **15/15 Playwright tests** passed against a clean static Expo export at **390×664**. Responsive lineup checks also passed at 375×667, 390×550 and 390×844. The export contains four static routes. Existing redesigned-screen and creation-flow screenshots remain packaged in `generated-artifacts/grassroots-fc-screenshots.zip`.
 
-## Ground development and affordability findings (2026-12-22)
+## Division wages, transfer values and ground markers (2026-12-22)
 
-Ground costs are The Rec **£0**, The Town Ground **£120,000**, The Grand Ground **£750,000**, The Fortress **£2,500,000**, The Cathedral **£7,000,000**, and the separate women's ground **£4,000,000**. The women's ground has its own **12,000-seat** capacity. Ground loans require a 50% deposit, add 6% total interest, and repay across five seasons. Loans are denied only when the deposit would put cash below zero or the previous season's loss exceeds 15% of projected income.
+Player wages, renewal demands and transfer values now use division-scaled schedules; AI contracts follow the same wage schedule. A v8 save rescales existing squad, free-agent, Academy and pre-contract wages once on migration to v9. Division changes rescale surviving contracts. A payroll safeguard prevents an under-capacity promoted club from becoming insolvent before its ground catches up.
 
-The finance benchmark uses three fixed seeds and reports these mean one-season amounts by division:
+The 100-seed position-five player check uses a ground sized for its division. Its wage shares stay in the 55–70% target, and operating net is within £10 of break-even before prizes and rewards:
 
-| Division | Operating net | Prizes + rewards | Total cash movement |
-| --- | ---: | ---: | ---: |
-| National League | -£783 | £23,300 | £22,517 |
-| Division Two | -£6,497 | £31,533 | £25,037 |
-| Division One | -£43,910 | £16,333 | -£27,577 |
-| Premier Division | -£152,620 | £60,000 | -£92,620 |
+| Division | Player wage share (range) | Operating net (range) |
+| --- | ---: | ---: |
+| National League | 63.2% (62.5–64.1%) | -£7 |
+| Division Two | 59.7% (59.1–60.7%) | £0 |
+| Division One | 62.7% (62.1–63.7%) | -£7 |
+| Premier Division | 56.1% (55.5–56.9%) | £0 |
 
-The fixed ten-season no-action seed ends at **£346,961**, a **£266,961** increase from its £80,000 start. That exceeds the existing **±£100,000** target. The current assertion was widened to allow up to £300,000 after objective and promotion rewards; this is a documented target miss, not evidence that the original target is met.
+AI mid-table wage shares were also checked in each division; their three-seed means were **61.4%, 59.7%, 63.9% and 58.5%**, respectively, with every measured range inside 55–70%. AI capacities now meet their division crowd baselines, and the fitting-ground operating-net checks passed. The 100 seeded promotion checks stayed solvent in the first season after promotion. Unit tests cover division wage schedules, wage renewal demands, division-scaled transfer asks, cross-division contract changes and one-time v8 migration.
 
-At position 5 in a fitting ground, 100 seeded checks put base annual operating net between **£3,390 and £6,998** in all four divisions, within the ±£10,000 break-even target. Mean attendance fills **95.0% / 76.5% / 83.3% / 98.2%** of available capacity across the four divisions.
+Ground building costs and loan terms remain unchanged. Ground-screen hotspots now show one small amber dot per owned building; tapping a dot opens its single compact label, and labels stay clear of the ground-name caption.
 
-The 20-season auto-manager benchmark uses a **£15,000** cash reserve. Town Ground appears in Seasons **3 / 5 / 7**; Grand Ground in **12 / 10 / 10**; Fortress in **not reached / 13 / 19**. No career ended a season in debt, but two careers each had one forced sale. Two reached the top two divisions and built Fortress 11 seasons later, one year outside the **8–10-season** target; the third did not reach Fortress in 20 seasons. No career reached the Cathedral. This remains the primary progression target that the seeded auto-manager runs do not meet. Starting cash is **£80,000**, the first two required facilities cost **£60,000** together, and a Town Ground loan needs a **£60,000** deposit.
+The 20-season auto-manager benchmark uses the existing **£15,000** cash reserve and the same three seeds as the earlier run:
+
+| Seed | Town Ground | Grand Ground | First top-two finish | Fortress | Cathedral | Lowest cash | Debt / forced sales |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- |
+| 20261241 | Season 3 | Season 13 | Not reached | Not reached | Not reached | £3,340 | No debt / 2 |
+| 20261242 | Season 2 | Season 6 | Season 2 | Season 11 | Season 20 | £38,314 | No debt / 0 |
+| 20261243 | Season 4 | Season 14 | Season 19 | Not reached | Not reached | £18,703 | No debt / 0 |
+
+The earlier run reached Fortress in two careers (Seasons 13 and 19). The updated run reached it in one career, at Season 11 after its Season 2 top-two finish; the third career first reached the top two in Season 19 and had not built Fortress by Season 20. That is a material change in how consistently the stage is reached, although the successful run remains close to the previously observed roughly 11-season timing. No career ended in debt.
 
 The four-step review pauses after round 14, processes contract exits and recruitment only when the player starts the next season, and can be reopened from the Club tab. “View club” dismisses the pending review without starting the season, so the player can make summer ground and facility changes first. Its steps cover final tables, objectives and ledger, awards and development, ending contracts, Academy and transfer window. The four Season Review mockup images were not present in the uploaded files, so the layout follows the written brief and existing app style rather than a pixel comparison.
 

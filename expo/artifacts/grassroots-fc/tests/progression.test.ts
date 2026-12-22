@@ -70,7 +70,7 @@ test('version-3 saves retain stadium progress and every facility already built',
   delete legacy.facilities;
   delete legacy.academy;
   const migrated=parseSave(JSON.stringify(legacy));
-  assert.equal(migrated.version,8);
+  assert.equal(migrated.version,9);
   assert.equal(migrated.progressIndex,4);
   assert.equal(migrated.legacyCapacityFloor,59000);
   assert.ok(migrated.facilities.includes('megastore'));

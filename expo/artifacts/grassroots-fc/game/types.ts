@@ -233,7 +233,7 @@ export interface SeasonTotals extends MatchTotals {
 }
 export interface DivisionState { division: number; table: TableRow[]; schedule: Fixture[][]; totals: MatchTotals }
 export interface GameState {
-  version: 8; rng: number; nextId: number; ownClubId: string; clubs: Club[];
+  version: 9; rng: number; nextId: number; ownClubId: string; clubs: Club[];
   season: number; round: number; division: number; cash: number; progressIndex: number; facilities:string[];
   shopLevel:number;groundBuildSeason:number|null;groundOpeningSeason:number|null;groundOpened:boolean;
   legacyCapacityFloor?:number;legacyAccessCapacityFloor?:number;groundLoans:GroundLoan[];

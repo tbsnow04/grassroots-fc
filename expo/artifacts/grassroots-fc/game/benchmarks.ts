@@ -12,7 +12,9 @@ import {
 } from './progression';
 import { matchdayBudget, projectedClubSeasonEconomics } from './finances';
 import { projectedAiClubSeasonEconomics } from './aiEconomy';
-import { createPlayerContract, renewalDemand } from './contracts';
+import {
+  createPlayerContract, renewalDemand, scaleContractWagesForDivisionChange,
+} from './contracts';
 import { DIVISIONS, promotionBonus, prizeMoney, sortedTable } from './league';
 import type { Club, Formation, PlayStyle } from './types';
 import { assignSeasonObjectives, settleSeasonObjectives } from './objectives';
@@ -24,6 +26,7 @@ import {
 } from './academy';
 import type { AcademyPlayer, LoanPlayingTime } from './types';
 
+const FITTING_GROUND_PROGRESS_INDEX=[0,1,2,4] as const;
 export function benchmarkTeams(rating=60):[Club,Club] {
   const game=createGame(20261202),home:Club=JSON.parse(JSON.stringify(game.clubs[0]));
   home.id='benchmark-home';home.name='Benchmark Home';
@@ -332,11 +335,11 @@ export function runStadiumFinanceBenchmark(seeds=[20261241,20261242,20261243],se
   };
   const configureDivision=(game:ReturnType<typeof createGame>,division:number)=>{
     const club=ownClub(game),previous=club.division;
+    game.progressIndex=FITTING_GROUND_PROGRESS_INDEX[division]??4;
     if(previous!==division) {
       const swap=game.clubs.find(item=>item.division===division&&item.id!==club.id)!;
       swap.division=previous;club.division=division;
-      const wageScale=DIVISIONS[division]!.multiplier/DIVISIONS[previous]!.multiplier;
-      for(const player of club.squad)player.contract.weeklyWage=Math.round(player.contract.weeklyWage*wageScale);
+      scaleContractWagesForDivisionChange(club,previous,division);
     }
     game.division=division;game.leagues=freshLeagues(game.clubs);
     game.objectives=assignSeasonObjectives(game);
@@ -365,10 +368,13 @@ export function runStadiumFinanceBenchmark(seeds=[20261241,20261242,20261243],se
   const crowdEconomics=DIVISIONS.map((division,d)=>{
     const samples=seeds.flatMap(seed=>{
       const game=createGame(seed);
+      const positions=new Map(sortedTable(game.leagues.find(league=>league.division===d)!.table)
+        .map((row,index)=>[row.clubId,index+1] as const));
       return game.clubs.filter(club=>club.division===d).map(club=>{
         const finances=club.id===game.ownClubId
           ?projectedClubSeasonEconomics(game,club):projectedAiClubSeasonEconomics(game,club);
         return {
+          position:positions.get(club.id)??0,isPlayer:club.id===game.ownClubId,
           demand:clubCrowdDemand(game,club,false),attendance:finances.homeAttendance,
           capacity:finances.homeCapacity,annualIncome:finances.annualIncome,
           annualWages:finances.annualWages,operatingCosts:finances.operatingCosts,
@@ -377,8 +383,12 @@ export function runStadiumFinanceBenchmark(seeds=[20261241,20261242,20261243],se
         };
       });
     });
-    const mean=(key:keyof typeof samples[number])=>
+    const mean=(key:'demand'|'attendance'|'capacity'|'annualIncome'|'annualWages'
+      |'operatingCosts'|'operatingNet'|'wageShare'|'transferBudget')=>
       samples.reduce((sum,row)=>sum+row[key],0)/Math.max(1,samples.length);
+    const wageShares=samples.map(row=>row.wageShare);
+    const midTableAi=samples.filter(row=>row.position===5&&!row.isPlayer);
+    const midTableAiWageShares=midTableAi.map(row=>row.wageShare);
     return {
       division:division.name,targetDemand:DIVISION_CROWD_BASELINES[d]!,
       clubs:samples.length,meanDemand:mean('demand'),meanAttendance:mean('attendance'),
@@ -387,12 +397,20 @@ export function runStadiumFinanceBenchmark(seeds=[20261241,20261242,20261243],se
       meanAnnualIncome:mean('annualIncome'),meanAnnualWages:mean('annualWages'),
       meanOperatingCosts:mean('operatingCosts'),meanOperatingNet:mean('operatingNet'),
       meanWageShare:mean('wageShare'),
+      minWageShare:Math.min(...wageShares),maxWageShare:Math.max(...wageShares),
+      midTableAiClubs:midTableAi.length,
+      meanMidTableAiWageShare:midTableAiWageShares.reduce((sum,share)=>sum+share,0)/Math.max(1,midTableAi.length),
+      minMidTableAiWageShare:Math.min(...midTableAiWageShares),
+      maxMidTableAiWageShare:Math.max(...midTableAiWageShares),
+      midTableAiWageShareWithinTarget:midTableAiWageShares.length>0
+        &&midTableAiWageShares.every(share=>share>=.55&&share<=.70),
+      operatingBreakEven:samples.every(row=>Math.abs(row.operatingNet)<=10_000),
       meanTransferBudget:mean('transferBudget'),
     };
   });
   return {
     seeds,seasons,
-    definition:'Operating net is matchday income (tickets, sponsorship and shop) less first-team, academy and venue costs. Prizes + rewards are league prizes, promotion bonuses and board objective rewards. Total cash movement is the actual season-end balance change, including transfers, academy costs, upgrades, deposits, loans and repayments. The benchmark auto-manager keeps a £15,000 cash reserve before optional purchases.',
+    definition:'Position-five division finance samples use a ground sized for their division. Operating net is matchday income (tickets, sponsorship and shop) less first-team, academy and venue costs. Prizes + rewards are league prizes, promotion bonuses and board objective rewards. Total cash movement is the actual season-end balance change, including transfers, academy costs, upgrades, deposits, loans and repayments. The benchmark auto-manager keeps a £15,000 cash reserve before optional purchases.',
     stageCosts:PROGRESSION.map((stage,index)=>({index,label:stage.label,cost:STADIUM_COSTS[index]??0,
       capacity:stage.id==='stadium-womens-ground'?12000:stage.capacity})),
     divisions:divisionReports,crowdEconomics,unmanaged,autoManager,
@@ -432,11 +450,10 @@ export function runFinanceCheck(seeds=100) {
       const swap=game.clubs.find(club=>club.division===division&&club.id!==own.id)!;
       swap.division=own.division;own.division=division;
     }
-    const wageScale=DIVISIONS[division]!.multiplier/DIVISIONS[previousDivision]!.multiplier;
-    for(const player of own.squad)player.contract.weeklyWage=Math.round(player.contract.weeklyWage*wageScale);
+    scaleContractWagesForDivisionChange(own,previousDivision,division);
     game.division=division;
     game.leagues=freshLeagues(game.clubs);
-    game.progressIndex=Math.min(division,4);
+    game.progressIndex=FITTING_GROUND_PROGRESS_INDEX[division]??4;
     const table=game.leagues.find(league=>league.division===division)!.table;
     const ranked=sortedTable(table),ownRow=ranked.find(row=>row.clubId===own.id)!;
     const fifthPlace=[...ranked.filter(row=>row.clubId!==own.id)];
@@ -461,9 +478,12 @@ export function runFinanceCheck(seeds=100) {
   };
   const divisions=DIVISIONS.map((division,d)=>{
     const values:number[]=[],baseValues:number[]=[],mainRewards:number[]=[],sideRewards:number[]=[];
+    const operatingNets:number[]=[],wageShares:number[]=[];
     for(let seed=1;seed<=seeds;seed++) {
       const game=createGame(seed);prepareDivision(game,d);
       const operatingNet=7*(matchdayBudget(game,true).net+matchdayBudget(game,false).net);
+      operatingNets.push(operatingNet);
+      wageShares.push(projectedClubSeasonEconomics(game,ownClub(game)).wageShare);
       const baseNet=operatingNet+prizeMoney(d,5);
       const reward=withObjectiveRewards(game,5);
       mainRewards.push(reward.main);sideRewards.push(reward.side);
@@ -474,13 +494,22 @@ export function runFinanceCheck(seeds=100) {
       min:Math.min(...values),max:Math.max(...values),baseMean:baseValues.reduce((s,n)=>s+n,0)/seeds,
       baseMin:Math.min(...baseValues),baseMax:Math.max(...baseValues),meanMainObjectiveReward:mainRewards.reduce((s,n)=>s+n,0)/seeds,
       meanSideObjectiveReward:sideRewards.reduce((s,n)=>s+n,0)/seeds,
-      baseWithinTenThousand:baseValues.every(n=>Math.abs(n)<=10_000)};
+      meanOperatingNet:operatingNets.reduce((sum,n)=>sum+n,0)/seeds,
+      minOperatingNet:Math.min(...operatingNets),maxOperatingNet:Math.max(...operatingNets),
+      operatingBreakEven:operatingNets.every(n=>Math.abs(n)<=10_000),
+      meanWageShare:wageShares.reduce((sum,n)=>sum+n,0)/seeds,
+      minWageShare:Math.min(...wageShares),maxWageShare:Math.max(...wageShares),
+      wageShareWithinTarget:wageShares.every(share=>share>=.55&&share<=.70),
+      baseWithinTenThousand:operatingNets.every(n=>Math.abs(n)<=10_000)};
   });
   const promoted=Array.from({length:DIVISIONS.length-1},(_,fromDivision)=>{
     const toDivision=fromDivision+1,values:number[]=[],baseValues:number[]=[],mainRewards:number[]=[],sideRewards:number[]=[];
+    const operatingNets:number[]=[],wageShares:number[]=[];
     for(let seed=1;seed<=seeds;seed++) {
       const game=createGame(seed);prepareDivision(game,toDivision);
       const operatingNet=7*(matchdayBudget(game,true).net+matchdayBudget(game,false).net);
+      operatingNets.push(operatingNet);
+      wageShares.push(projectedClubSeasonEconomics(game,ownClub(game)).wageShare);
       const baseNet=operatingNet+prizeMoney(toDivision,5)+promotionBonus(toDivision);
       const reward=withObjectiveRewards(game,5);
       mainRewards.push(reward.main);sideRewards.push(reward.side);
@@ -491,6 +520,10 @@ export function runFinanceCheck(seeds=100) {
       mean:values.reduce((s,n)=>s+n,0)/seeds,min:Math.min(...values),max:Math.max(...values),
       baseMean:baseValues.reduce((s,n)=>s+n,0)/seeds,baseMin:Math.min(...baseValues),baseMax:Math.max(...baseValues),
       meanMainObjectiveReward:mainRewards.reduce((s,n)=>s+n,0)/seeds,meanSideObjectiveReward:sideRewards.reduce((s,n)=>s+n,0)/seeds,
+      meanOperatingNet:operatingNets.reduce((sum,n)=>sum+n,0)/seeds,
+      operatingBreakEven:operatingNets.every(n=>Math.abs(n)<=10_000),
+      meanWageShare:wageShares.reduce((sum,n)=>sum+n,0)/seeds,
+      wageShareWithinTarget:wageShares.every(share=>share>=.55&&share<=.70),
       firstSeasonNeverNegative:baseValues.every(n=>n>=0)};
   });
   return {incomeMatchesWageMultiplier:DIVISIONS.every(item=>item.incomeMultiplier===item.multiplier),

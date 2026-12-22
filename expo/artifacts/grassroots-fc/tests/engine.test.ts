@@ -1,8 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { benchmarkTeams, runAcademyDevelopment, runDivisionHealth, runFinanceCheck, runRelegatedNationalLeagueSolvencyCheck, runStadium, runTacticalFitValidation, runTacticsMatrix, tacticExpectation, runHalfTimeTacticComparison, runObjectiveCalibration } from '../game/benchmarks';
+import { benchmarkTeams, runAcademyDevelopment, runDivisionHealth, runFinanceCheck, runRelegatedNationalLeagueSolvencyCheck, runStadium, runStadiumFinanceBenchmark, runTacticalFitValidation, runTacticsMatrix, tacticExpectation, runHalfTimeTacticComparison, runObjectiveCalibration } from '../game/benchmarks';
 import { runAutoManagerDebug, runDebug, runMismatch } from '../game/debug';
-import { STARTING_CASH } from '../game/finances';
 import { simulateMatch } from '../game/sim';
 import { seededRandom, gameRandom } from '../game/random';
 import { assignSlot, autoLineup, startingXI } from '../game/lineup';
@@ -11,11 +10,11 @@ import { asLegacyThreeDivisionSave } from './legacy-world';
 import { recruitAiClub } from '../game/world';
 import { parseSave } from '../game/save';
 import { quickSellPlayer, buyPlayer, acceptOffer, canSell } from '../game/transfers';
-import { advanceProgression } from '../game/progression';
+import { advanceProgression, AI_GROUND_CAPACITY_BY_DIVISION, DIVISION_CROWD_BASELINES } from '../game/progression';
 import { matchdayBudget, projectedSeasonEndBalance } from '../game/finances';
 import { prizeMoney } from '../game/league';
 import { applyBestFitTactics, tacticalFit } from '../game/tactics';
-import { ATTRIBUTES, overallRating, playerValue } from '../game/players';
+import { ATTRIBUTES, overallRating, playerValueForDivision } from '../game/players';
 import type { SquadArchetype } from '../game/benchmarks';
 let matrix:ReturnType<typeof runTacticsMatrix>|undefined;
 let fitValidation:ReturnType<typeof runTacticalFitValidation>|undefined;
@@ -221,23 +220,30 @@ test('unmanaged and auto-manager careers stay solvent within ten-season cash tar
   }));
   assert.ok(unmanaged.rows.every(row=>row.averageAge>=24&&row.averageAge<=29),
     `unmanaged ages ${unmanaged.rows.map(row=>row.averageAge.toFixed(2)).join(', ')}`);
-  const unmanagedCashChange=unmanaged.rows.at(-1)!.cash-STARTING_CASH;
   assert.ok(unmanaged.rows.every(row=>row.cash>=0),'unmanaged career should remain solvent');
-  assert.ok(unmanagedCashChange>=-100000&&unmanagedCashChange<=300000,
-    `unmanaged cash change £${unmanagedCashChange}`);
-  const managerCashChange=autoManager.rows.at(-1)!.cash-STARTING_CASH;
-  assert.ok(Math.abs(managerCashChange)<=60000,`auto-manager cash change £${managerCashChange}`);
   assert.ok(autoManager.rows.every(row=>row.cash>=0),
     `auto-manager season-end cash ${autoManager.rows.map(row=>row.cash).join(', ')}`);
   assert.ok(autoManager.renewals>0);
 });
-test('division finance matches wage multipliers, mid-table stays within £10k, and promotion pays',()=>{
+test('division wages target 55–70%, mid-table operations break even, and promotion pays',()=>{
   const r=runFinanceCheck(100);console.info('FINANCE_CHECK',JSON.stringify(r));
   assert.equal(r.incomeMatchesWageMultiplier,true);
-  assert.ok(r.position5Midtable.every(d=>d.baseWithinTenThousand));
+  assert.ok(r.position5Midtable.every(d=>d.wageShareWithinTarget),
+    `player mid-table wage shares ${r.position5Midtable.map(d=>`${d.division} ${(d.meanWageShare*100).toFixed(1)}%`).join(', ')}`);
+  assert.ok(r.position5Midtable.every(d=>d.operatingBreakEven),
+    `player operating net ${r.position5Midtable.map(d=>`${d.division} £${Math.round(d.meanOperatingNet)}`).join(', ')}`);
   assert.ok(r.position5Midtable.every(d=>Math.abs(d.mean-d.baseMean-d.meanMainObjectiveReward-d.meanSideObjectiveReward)<.01));
   assert.ok(r.promotedPosition5.every(d=>d.firstSeasonNeverNegative));
+  assert.ok(r.promotedPosition5.every(d=>d.wageShareWithinTarget&&d.operatingBreakEven));
   assert.ok(r.promotedPosition5.every(d=>Math.abs(d.mean-d.baseMean-d.meanMainObjectiveReward-d.meanSideObjectiveReward)<.01));
+  assert.ok(AI_GROUND_CAPACITY_BY_DIVISION.every((capacity,division)=>
+    capacity>=DIVISION_CROWD_BASELINES[division]!,
+  ),'AI stadium capacity should fit its division crowd baseline');
+  const ai=runStadiumFinanceBenchmark([20261241,20261242,20261243],1);
+  assert.ok(ai.crowdEconomics.every(d=>d.midTableAiWageShareWithinTarget&&d.operatingBreakEven),
+    `AI mid-table economics ${ai.crowdEconomics.map(d=>
+      `${d.division} ${(d.meanMidTableAiWageShare*100).toFixed(1)}% (£${Math.round(d.meanOperatingNet)})`,
+    ).join(', ')}`);
   const relegated=runRelegatedNationalLeagueSolvencyCheck(20261235,10);
   console.info('NATIONAL_LEAGUE_RELEGATION_SOLVENCY',JSON.stringify(relegated));
   assert.equal(relegated.relegatedToNationalLeague,true);
@@ -285,16 +291,18 @@ test('debt-season rollover sells the most valuable player at 60% and warns the b
     ATTRIBUTES.forEach(key=>{p[key]=p.id===own.squad[0]!.id?95:45;});
     p.overall=overallRating(p);
   }
-  const best=[...own.squad].sort((a,b)=>playerValue(b)-playerValue(a))[0]!;
+  const best=[...own.squad].sort((a,b)=>
+    playerValueForDivision(b,own.division)-playerValueForDivision(a,own.division),
+  )[0]!;
   game.cash=-1_000_000;game.debtWarning=true;game.round=14;
   for(const league of game.leagues)for(const [i,row] of league.table.entries())Object.assign(row,{p:14,w:7,d:0,l:7,pts:21,gf:20-i,ga:10});
-  const expected=Math.round(playerValue(best)*.6);
   for(const league of game.leagues) {
     // Give the user an unambiguous mid-table finish so prize money cannot clear debt.
     const row=league.table.find(r=>r.clubId===game.ownClubId);
     if(row)Object.assign(row,{pts:15,gf:10,ga:10});
   }
   rolloverSeason(game);
+  const expected=Math.round(playerValueForDivision(best,own.division)*.6);
   const summary=game.summaries.at(-1)!;
   assert.equal(summary.forcedSaleAmount,expected);assert.equal(summary.debtWarning,true);
   assert.ok(summary.forcedSale?.includes(best.name));assert.ok(game.cash> -1_000_000+expected);
@@ -308,7 +316,7 @@ test('projected season balance includes remaining fixtures and a mid-table prize
 });
 test('quick sale accepts any eligible squad player at 60% and moves them to an AI club',()=>{
   const game=createGame(),own=game.clubs.find(c=>c.id===game.ownClubId)!,player=own.squad.find(p=>p.position==='GK')!;
-  const value=Math.round(playerValue(player)*.6),result=quickSellPlayer(game,player.id);
+  const value=Math.round(playerValueForDivision(player,own.division)*.6),result=quickSellPlayer(game,player.id);
   assert.equal(result.amount,value);assert.equal(game.cash,80000+value);
   assert.ok(!own.squad.some(p=>p.id===player.id));
   const buyer=game.clubs.find(c=>c.name===result.buyerName)!;

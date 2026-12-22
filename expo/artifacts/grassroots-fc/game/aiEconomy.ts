@@ -1,14 +1,14 @@
 import type { Club, GameState } from './types';
-import { DIVISIONS, prizeMoney } from './league';
+import { DIVISIONS } from './league';
+import { MAX_CLUB_WAGE_SHARE } from './contracts';
 import {
   AI_GROUND_CAPACITY_BY_DIVISION, AVERAGE_TICKET_PRICE, clubCrowdDemand,
   desiredAttendance,
 } from './progression';
 
-const TARGET_ANNUAL_OPERATING_SURPLUS=7000;
+const TARGET_ANNUAL_OPERATING_SURPLUS=0;
 const MID_TABLE_CROWD_FACTOR=.975;
 const VARIABLE_GATE_OPERATING_COST_SHARE=.9;
-const AI_MAX_WAGE_SHARE=.6;
 
 export function matchdayOperatingCost(
   game:GameState,club:Club,capacity:number,weeklyWages:number,home:boolean,actualTickets:number,
@@ -23,7 +23,7 @@ export function matchdayOperatingCost(
     +(1400+50*15)*multiplier;
   const referenceAnnualIncome=7*(homeIncome+awayIncome);
   const referenceAnnualWages=weeklyWages*14;
-  const targetNetAfterPrize=TARGET_ANNUAL_OPERATING_SURPLUS-prizeMoney(club.division,5);
+  const targetNetAfterPrize=TARGET_ANNUAL_OPERATING_SURPLUS;
   const baseline=Math.max(0,Math.round((referenceAnnualIncome-referenceAnnualWages-targetNetAfterPrize)/14));
   const referenceTickets=home?homeTicketIncome:awayTicketIncome;
   const variableCost=Math.round(Math.max(0,actualTickets-referenceTickets)*VARIABLE_GATE_OPERATING_COST_SHARE);
@@ -43,8 +43,7 @@ export function projectedAiClubSeasonEconomics(game:GameState,club:Club) {
   const weeklyWages=club.squad.filter(player=>!player.onLoan)
     .reduce((sum,player)=>sum+player.contract.weeklyWage,0);
   const annualWages=14*weeklyWages;
-  const operatingCosts=Math.min(Math.round(annualIncome*.25),
-    Math.max(0,annualIncome-annualWages-TARGET_ANNUAL_OPERATING_SURPLUS));
+  const operatingCosts=Math.max(0,annualIncome-annualWages-TARGET_ANNUAL_OPERATING_SURPLUS);
   const operatingNet=annualIncome-annualWages-operatingCosts;
   return {
     division:club.division,homeAttendance:attendance,homeCapacity:capacity,
@@ -58,5 +57,5 @@ export function projectedAiClubSeasonEconomics(game:GameState,club:Club) {
 export function aiWagesFitCrowdBudget(game:GameState,club:Club,nextWeeklyWage:number,replacedWeeklyWage=0):boolean {
   const projected=projectedAiClubSeasonEconomics(game,club);
   const nextAnnualWages=projected.annualWages+(nextWeeklyWage-replacedWeeklyWage)*14;
-  return nextAnnualWages<=projected.annualWages||nextAnnualWages<=projected.annualIncome*AI_MAX_WAGE_SHARE;
+  return nextAnnualWages<=projected.annualWages||nextAnnualWages<=projected.annualIncome*MAX_CLUB_WAGE_SHARE;
 }

@@ -10,7 +10,7 @@ function groundSave(style:GroundStyle,summer=false,lastCashChange=100_000,progre
   club.groundStyle=style;
   club.groundName='Brook Lane';
   game.progressIndex=progressIndex;
-  game.facilities=['academy','clubShop','medical','clubOffices','scouting','playerLodge',
+  game.facilities=['academy','trainingPitch','clubShop','medical','clubOffices','scouting','playerLodge',
     ...(progressIndex>=4?['indoorTraining','clubMuseum']:[])];
   game.shopLevel=progressIndex>=4?3:progressIndex>=3?2:progressIndex>=1?1:0;
   game.cash=cash;
@@ -62,7 +62,13 @@ test('ground, summer build, loan, and facilities screens match the compact layou
   await traditional.page.screenshot({path:testInfo.outputPath('ground-traditional-390x664.png')});
   await expect(traditional.page.getByTestId('ground-hotspot-main-stand')).toHaveCount(0);
   await traditional.page.getByTestId('ground-hotspot-academy').click();
-  await expect(traditional.page.getByText('Ground detail · Youth academy')).toBeVisible();
+  await expect(traditional.page.getByTestId('ground-hotspot-label-academy')).toBeVisible();
+  await expect(traditional.page.getByTestId(/^ground-hotspot-label-/)).toHaveCount(1);
+  await traditional.page.getByTestId('ground-hotspot-trainingPitch').click();
+  await expect(traditional.page.getByTestId('ground-hotspot-label-academy')).toHaveCount(0);
+  await expect(traditional.page.getByTestId('ground-hotspot-label-trainingPitch')).toBeVisible();
+  await expect(traditional.page.getByTestId(/^ground-hotspot-label-/)).toHaveCount(1);
+  await traditional.page.screenshot({path:testInfo.outputPath('ground-hotspots-selected-390x664.png')});
   await traditional.page.getByTestId('ground-tab-finances').click();
   await expect(traditional.page.getByText('Venue costs per matchday')).toBeVisible();
   await traditional.page.screenshot({path:testInfo.outputPath('club-finances-390x664.png'),fullPage:true});

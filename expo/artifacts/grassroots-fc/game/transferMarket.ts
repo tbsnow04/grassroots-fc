@@ -3,9 +3,10 @@ import type {
   GameState, Player, PreContract, TransferBid, TransferWindow,
 } from './types';
 import { gameRandom } from './random';
-import { playerValue } from './players';
+import { playerValueForDivision } from './players';
 import {
-  createPlayerContract, defaultContractLength, isRenewalOfferTooLow, weeklyWageForOverall,
+  createPlayerContract, defaultContractLength, isRenewalOfferTooLow,
+  scalePlayerWageForDivisionChange, scaleWeeklyWageForDivisionChange, weeklyWageForOverall,
   renewalDemand, renewalOfferChance, type RenewalDemand,
 } from './contracts';
 import { autoLineup } from './lineup';
@@ -38,8 +39,8 @@ export function transferWindowStatus(game:TransferState):string {
       :'Summer window opens after season rollover';
 }
 
-export function marketAskingPrice(player:Player,season:number):number {
-  const value=playerValue(player);
+export function marketAskingPrice(player:Player,season:number,division=1):number {
+  const value=playerValueForDivision(player,division);
   const seasonsLeft=player.contract.endSeason-season+1;
   const contractFactor=seasonsLeft<=1?.78:seasonsLeft===2?.94:1.08+Math.min(.12,(seasonsLeft-3)*.03);
   const importance=player.contract.role==='Key player'?1.24:player.contract.role==='Starter'?1.12:1;
@@ -50,7 +51,9 @@ export function rebuildTransferMarket(game:GameState):void {
   const own=game.clubs.find(club=>club.id===game.ownClubId);
   game.market=[
     ...game.clubs.filter(club=>club.id!==game.ownClubId)
-      .flatMap(club=>club.squad.map(player=>({player,clubId:club.id,price:marketAskingPrice(player,game.season)}))),
+      .flatMap(club=>club.squad.map(player=>({
+        player,clubId:club.id,price:marketAskingPrice(player,game.season,club.division),
+      }))),
     ...game.freeAgents.map(player=>({player,price:0})),
   ];
   const ids=new Set(game.market.map(item=>item.player.id));
@@ -206,6 +209,7 @@ function completeSaleToClub(game:GameState,player:Player,buyerId:string,amount:n
   replacement.joinedSeason=transferActivitySeason(game);
   game.freeAgents.push(replacement);
   player.joinedSeason=transferActivitySeason(game);
+  scalePlayerWageForDivisionChange(player,own.division,buyer.division);
   buyer.squad.push(player);buyer.lineup=[];
   applyBestFitTactics(buyer);
   own.squad=own.squad.filter(item=>item.id!==player.id);
@@ -228,7 +232,9 @@ export function advanceTransferMarket(game:GameState,rng:()=>number):void {
   for(const bid of game.transferBids) {
     if(bid.status==='waiting'&&game.round>bid.submittedRound) {
       const target=playerInMarket(game,bid.playerId);
-      const asking=target?marketAskingPrice(target,game.season):Infinity;
+      const marketItem=game.market.find(item=>item.player.id===bid.playerId);
+      const seller=marketItem?.clubId?game.clubs.find(club=>club.id===marketItem.clubId):undefined;
+      const asking=target?marketAskingPrice(target,game.season,seller?.division??game.division):Infinity;
       if(!target){bid.status='rejected';continue;}
       if(bid.amount>=asking){bid.status='contract talks';bid.agreedAmount=bid.amount;}
       else if(bid.amount>=asking*.8){bid.status='countered';bid.counterAmount=asking;}
@@ -262,8 +268,8 @@ export function advanceTransferMarket(game:GameState,rng:()=>number):void {
       +(player.contract.weeklyWage<average*28?.012:0);
     if(rng()>=chance)continue;
     const asking=listed
-      ?game.listings.find(listing=>listing.playerId===player.id)?.askingPrice??playerValue(player)
-      :marketAskingPrice(player,game.season);
+      ?game.listings.find(listing=>listing.playerId===player.id)?.askingPrice??playerValueForDivision(player,own.division)
+      :marketAskingPrice(player,game.season,own.division);
     const buyers=game.clubs.filter(club=>club.id!==own.id&&club.division===own.division&&
       club.squad.length+game.preContracts.filter(item=>item.toClubId===club.id&&item.season===game.season).length<MAX_SQUAD_SIZE&&
       aiWagesFitCrowdBudget(game,club,renewalDemand(player,club.division).weeklyWage));
@@ -347,8 +353,10 @@ export function resolvePreContractsAtRollover(game:GameState,moves:Map<string,nu
     from.lineup=from.lineup.map(id=>id===player.id?null:id);
     game.freeAgents=game.freeAgents.filter(item=>item.id!==player.id);
     player.joinedSeason=game.season+1;
-    player.contract=createPlayerContract(player,game.season+1,moves.get(to.id)??to.division,{
-      weeklyWage:entry.weeklyWage,length:entry.length,role:entry.role,
+    const destinationDivision=moves.get(to.id)??to.division;
+    player.contract=createPlayerContract(player,game.season+1,destinationDivision,{
+      weeklyWage:scaleWeeklyWageForDivisionChange(entry.weeklyWage,to.division,destinationDivision),
+      length:entry.length,role:entry.role,
     });
     to.squad.push(player);
     to.lineup=autoLineup(to);

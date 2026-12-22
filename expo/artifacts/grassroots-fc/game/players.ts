@@ -2,6 +2,7 @@ import type { Attributes, Player, Position, PotentialRange, Random } from './typ
 import { choose, clamp, integer } from './random';
 import { createPlayerName } from './playerNames';
 import { createPlayerContract } from './contracts';
+import { DIVISIONS } from './league';
 export const POSITIONS: Position[] = ['GK', 'DEF', 'MID', 'FWD'];
 export const ATTRIBUTES: (keyof Attributes)[] = ['passing','shooting','tackling','speed','stamina','composure'];
 const SUB: Record<Position, string[]> = {
@@ -88,4 +89,8 @@ export function agePlayer(
   return false;
 }
 export const playerValue = (p: Player) => Math.round(Math.pow(Math.max(p.overall-25,5),2.15)*35/500)*500;
+export function playerValueForDivision(p:Player,division:number):number {
+  const multiplier=DIVISIONS[Math.max(0,Math.min(DIVISIONS.length-1,Math.floor(division)))]!.incomeMultiplier;
+  return Math.round(playerValue(p)*multiplier/500)*500;
+}
 export const averageAge = (squad: Player[]) => squad.reduce((sum,p) => sum+p.age,0)/squad.length;

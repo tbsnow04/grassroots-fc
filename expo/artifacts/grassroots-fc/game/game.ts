@@ -7,7 +7,7 @@ import { agePlayer, averageAge, potentialRangeWidth } from './players';
 import { autoLineup, available, FORMATIONS } from './lineup';
 import { applyTableResult, countMatch, createSchedule, divisionState, emptyMatchTotals, sortedTable, prizeMoney, promotionBonus } from './league';
 import { applyHalftimeSubstitutions, simulateFirstHalf, simulateMatch, simulateSecondHalf } from './sim';
-import { applyFinances, STARTING_CASH } from './finances';
+import { applyFinances, projectedClubSeasonEconomics, STARTING_CASH } from './finances';
 import {
   buildFacility as buildProgressionFacility, clubCrowdDemand, hasFacility, migrateLegacyDevelopment,
   openGroundAtHomeMatch, playerLodgeRatingBoost, settleGroundLoanRepayments,
@@ -17,19 +17,19 @@ import { refreshMarket, tickOffers, transferPlayerToAi } from './transfers';
 import { CLUB_NAMES, assignInitialClubIdentities, assignClubIdentity, clubSnapshot, DEFAULT_AI_TARGETS, fillClubFromFreeAgents, freshLeagues, generateClub, recruitAiClub } from './world';
 import { AI_CLUB_LOCATIONS, NATIONAL_LEAGUE_CLUBS } from './clubCreation';
 import type { ClubSetup } from './clubCreation';
-import { playerValue } from './players';
+import { playerValueForDivision } from './players';
 import { assignSeasonObjectives, settleSeasonObjectives, updateSeasonObjectiveAfterRound } from './objectives';
 import { MAX_MATCH_SUBSTITUTIONS } from './constants';
 import {
-  applyRelegationClause, createPlayerContract, refreshSquadRoles, renewalDemand,
-  scaleContractWagesForPromotion, weeklyWageForOverall,
+  createPlayerContract, legacyWeeklyWageForOverall, MAX_CLUB_WAGE_SHARE, refreshSquadRoles, renewalDemand,
+  scalePlayerWageForDivisionChange,
 } from './contracts';
 import {
   advanceTransferMarket, resolvePreContractsAtRollover, transferWindow,
 } from './transferMarket';
 import { recordPlayerSeasonStats } from './playerStats';
 import {
-  academyCapacity, assertAcademyAgeLimitResolved, createAcademyState, generateAcademyIntake,
+  academyCapacity, academyWages, assertAcademyAgeLimitResolved, createAcademyState, generateAcademyIntake,
   recordLoanRound, releaseUndecidedAcademyCandidates, rolloverAcademy,
 } from './academy';
 
@@ -42,7 +42,7 @@ export function buildFacility(game:GameState,id:string):number {
 }
 export function createGame(seed=20261202,setup?:ClubSetup):GameState {
   const game:GameState={
-  version:8,rng:seed>>>0||1,nextId:1,ownClubId:'club-0',clubs:[],season:1,round:0,division:1,cash:STARTING_CASH,
+  version:9,rng:seed>>>0||1,nextId:1,ownClubId:'club-0',clubs:[],season:1,round:0,division:1,cash:STARTING_CASH,
     progressIndex:0,facilities:[],shopLevel:0,groundBuildSeason:null,groundOpeningSeason:null,groundOpened:true,
     groundLoans:[],leagues:[],market:[],listings:[],freeAgents:[],shortlist:[],
     transferBids:[],incomingBids:[],preContracts:[],
@@ -445,6 +445,8 @@ export function startNextSeason(game:GameState):void {
   const moves=movementMap(game,rankings),previousDivisions=new Map(game.clubs.map(club=>[club.id,club.division]));
   const oldDivision=game.division,newDivision=moves.get(game.ownClubId)??oldDivision;
   const departedThisSeason=new Map<string,Set<number>>();
+  const pricedForNextDivision=new Set(game.preContracts
+    .filter(entry=>entry.season<=game.season+1).map(entry=>entry.playerId));
   syncReviewContractStatuses(game);
   for(const club of game.clubs) {
     const targetDivision=moves.get(club.id)??club.division;
@@ -460,8 +462,9 @@ export function startNextSeason(game:GameState):void {
       const goodAiPlayer=club.id!==game.ownClubId&&
         player.overall>=(game.aiQualityTargets?.[targetDivision]??player.overall)-3;
       if(club.id!==game.ownClubId&&rng()<(goodAiPlayer ? .88 : .3)) {
-        const demand=renewalDemand(player,club.division);
+        const demand=renewalDemand(player,targetDivision);
         player.contract=createPlayerContract(player,game.season+1,targetDivision,demand);
+        pricedForNextDivision.add(player.id);
         retained.push(player);
       } else {
         player.onLoan=false;
@@ -480,8 +483,11 @@ export function startNextSeason(game:GameState):void {
   game.division=newDivision;
   for(const club of game.clubs) {
     const previousDivision=previousDivisions.get(club.id)!;
-    if(club.division<previousDivision)applyRelegationClause(club);
-    else if(club.division>previousDivision)scaleContractWagesForPromotion(club,previousDivision,club.division);
+    if(club.division!==previousDivision) {
+      for(const player of club.squad)if(!pricedForNextDivision.has(player.id)) {
+        scalePlayerWageForDivisionChange(player,previousDivision,club.division);
+      }
+    }
   }
   const divisionAverages=game.leagues.map((_,division)=>{
     const players=game.clubs.filter(club=>club.division===division).flatMap(club=>club.squad);
@@ -495,11 +501,24 @@ export function startNextSeason(game:GameState):void {
     if(club.id!==game.ownClubId)recruitAiClub(game,club,rng,club.division);
   }
   const own=ownClub(game);
+  const annualIncome=projectedClubSeasonEconomics(game,own).annualIncome;
+  const academyPayroll=14*academyWages(game);
+  const squadPayroll=own.squad.filter(player=>!player.onLoan)
+    .reduce((sum,player)=>sum+player.contract.weeklyWage,0);
+  const permittedSquadPayroll=Math.max(0,annualIncome*MAX_CLUB_WAGE_SHARE-academyPayroll)/14;
+  if(squadPayroll>permittedSquadPayroll) {
+    const adjustment=permittedSquadPayroll/squadPayroll;
+    for(const player of own.squad)if(!player.onLoan) {
+      player.contract.weeklyWage=Math.floor(player.contract.weeklyWage*adjustment/50)*50;
+    }
+  }
   own.lineup=autoLineup(own);
   let forcedSale:string|null=null,forcedSaleAmount=0;
   game.season++;game.round=0;
   if(game.cash<0) {
-    const mostValuable=[...own.squad].sort((a,b)=>playerValue(b)-playerValue(a)||a.id-b.id)[0];
+    const mostValuable=[...own.squad].sort((a,b)=>
+      playerValueForDivision(b,own.division)-playerValueForDivision(a,own.division)||a.id-b.id,
+    )[0];
     if(mostValuable) {
       const sale=transferPlayerToAi(game,mostValuable.id,'board');
       forcedSaleAmount=sale.amount;
@@ -545,7 +564,9 @@ export function migrateLegacyGame(old:LegacyGameState):any {
     transferBids:[],incomingBids:[],preContracts:[],
     aiQualityTargets:old.aiQualityTargets??[62,69,76],
     market:market.map(item=>({...item,player:{
-      ...item.player,contract:item.player.contract??createPlayerContract(item.player,old.season,old.division+1),
+      ...item.player,contract:item.player.contract??createPlayerContract(item.player,old.season,old.division+1,{
+        weeklyWage:legacyWeeklyWageForOverall(item.player.overall,old.division+1),
+      }),
       seasonStats:item.player.seasonStats??[],
     }})),
     academy:createAcademyState(development.facilities.includes('academy')?1:0),
@@ -563,7 +584,9 @@ export function migrateLegacyGame(old:LegacyGameState):any {
     const {tempo,...rest}=club;
     const next={...rest,division:old.division,style:styleFromTempo[tempo],
       squad:club.squad.map((player:LegacyPlayer)=>({
-        ...player,contract:player.contract??createPlayerContract(player,old.season,old.division+1),
+        ...player,contract:player.contract??createPlayerContract(player,old.season,old.division+1,{
+          weeklyWage:legacyWeeklyWageForOverall(player.overall,old.division+1),
+        }),
         seasonStats:player.seasonStats??[],
       }))};
     return next;
@@ -574,7 +597,7 @@ export function migrateLegacyGame(old:LegacyGameState):any {
   for(let i=8;i<24;i++) {
     const division=missing[Math.floor((i-8)/8)]!;
     const club=generateClub(game,rng,i,division);
-    for(const player of club.squad)player.contract.weeklyWage=weeklyWageForOverall(player.overall,division+1);
+    for(const player of club.squad)player.contract.weeklyWage=legacyWeeklyWageForOverall(player.overall,division+1);
     game.clubs.push(club);
   }
   game.leagues=[0,1,2].map(division=>{
@@ -597,7 +620,9 @@ export function migrateLegacyGame(old:LegacyGameState):any {
   assignInitialClubIdentities(game.clubs,game.ownClubId,old.rng);
   game.listings=(game.listings as GameState['listings']).map(listing=>{
     const listed=ownClub(game).squad.find(player=>player.id===listing.playerId);
-    return {...listing,askingPrice:listing.askingPrice??(listed?playerValue(listed):0)};
+    return {...listing,askingPrice:listing.askingPrice??(
+      listed?playerValueForDivision(listed,ownClub(game).division):0
+    )};
   });
   return game;
 }

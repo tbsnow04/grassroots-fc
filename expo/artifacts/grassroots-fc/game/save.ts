@@ -7,9 +7,12 @@ import {
 } from './academy';
 import { hasFacility, migrateLegacyDevelopment, migrateLegacyStage } from './progression';
 import { MAX_MATCH_SUBSTITUTIONS } from './constants';
-import { createPlayerContract } from './contracts';
+import {
+  createPlayerContract, legacyWeeklyWageForOverall, rescaleLegacyWeeklyWage,
+} from './contracts';
 import { playerValue } from './players';
 import { rebuildTransferMarket } from './transferMarket';
+import { DIVISIONS } from './league';
 import { BADGE_BACKGROUNDS, BADGE_SHAPES, COLLARS, PATTERNS, isSupportedBadgeSymbol, randomIdentity } from './clubIdentity';
 import { AI_CLUB_LOCATIONS, badgeEstText, NATIONAL_LEAGUE_CLUBS } from './clubCreation';
 import { seededRandom } from './random';
@@ -322,10 +325,13 @@ const worldSchema=worldV7Schema.extend({
   legacyAccessCapacityFloor:nonnegative.optional(),
   groundLoans:groundLoan.array().default([]),
 });
+const worldV9Schema=worldSchema.extend({version:z.literal(9)});
 function upgradePlayer(playerData:LegacyPlayer,season:number,division:number):Player {
   return {
     ...playerData,
-    contract:playerData.contract??createPlayerContract(playerData,season,division),
+    contract:playerData.contract??createPlayerContract(playerData,season,division,{
+      weeklyWage:legacyWeeklyWageForOverall(playerData.overall,division),
+    }),
     seasonStats:playerData.seasonStats??[],
   };
 }
@@ -392,6 +398,7 @@ function upgradeV6World(data:any):any {
     const club=generateClub(upgraded,rng,index+24,0);
     club.id=NATIONAL_LEAGUE_CLUBS[index]!.id;
     for(const player of club.squad) {
+      player.contract.weeklyWage=legacyWeeklyWageForOverall(player.overall,0);
       const originalLength=Math.max(1,player.contract.endSeason);
       player.contract.endSeason=old.season+originalLength-1;
       player.contract.attemptsSeason=old.season;
@@ -485,6 +492,39 @@ function upgradeV7World(data:any):any {
     clubs:old.clubs.map((club:any)=>({...club,groundName:club.groundName??'The Rec'})),
   };
 }
+function upgradeV8World(data:any):any {
+  const parsed=worldSchema.safeParse(data);
+  if(!parsed.success)throw new Error('This save is damaged or belongs to an unsupported version. It has not been overwritten.');
+  const old=parsed.data;
+  const rescalePlayers=(players:Player[],division:number)=>players.map(player=>({
+    ...player,contract:{
+      ...player.contract,
+      weeklyWage:rescaleLegacyWeeklyWage(player.contract.weeklyWage,division),
+    },
+  }));
+  const clubs=old.clubs.map(club=>({...club,squad:rescalePlayers(club.squad,club.division)}));
+  const destinationDivision=(clubId:string)=>clubs.find(club=>club.id===clubId)?.division??old.division;
+  const oldAcademy=old.academy??createAcademyState(old.facilities.includes('academy')?1:0);
+  const listings=old.listings.map(listing=>{
+    const player=clubs.find(club=>club.id===old.ownClubId)?.squad.find(item=>item.id===listing.playerId);
+    if(listing.askingPrice===undefined||!player)return listing;
+    const multiplier=DIVISIONS[old.division]!.incomeMultiplier;
+    return {...listing,askingPrice:Math.round(listing.askingPrice*multiplier/500)*500};
+  });
+  const academy={
+    ...oldAcademy,
+    players:rescalePlayers(oldAcademy.players,old.division),
+    candidates:rescalePlayers(oldAcademy.candidates,old.division),
+  };
+  return {
+    ...old,version:9,clubs,listings,
+    freeAgents:rescalePlayers(old.freeAgents,old.division),
+    academy,
+    preContracts:old.preContracts.map(entry=>({
+      ...entry,weeklyWage:rescaleLegacyWeeklyWage(entry.weeklyWage,destinationDivision(entry.toClubId)),
+    })),
+  };
+}
 export function parseSave(raw:string):GameState {
   let data=JSON.parse(raw);
   if(data?.version<7&&Array.isArray(data?.clubs)&&Array.isArray(data?.academy?.offers)) {
@@ -555,7 +595,8 @@ export function parseSave(raw:string):GameState {
   if(data.version===5)data=upgradeV5World(data);
   if(data.version===6)data=upgradeV6World(data);
   if(data.version===7)data=upgradeV7World(data);
-  const parsed=worldSchema.safeParse(data);
+  if(data.version===8)data=upgradeV8World(data);
+  const parsed=worldV9Schema.safeParse(data);
   if(!parsed.success) {
     const fields=parsed.error.issues.slice(0,6).map(issue=>issue.path.join('.')||'root').join(', ');
     throw new Error(`This save is damaged or belongs to an unsupported version. It has not been overwritten. Invalid fields: ${fields}.`);

@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { buildFacility, createGame, ownClub, playRound, rolloverSeason } from '../game/game';
-import { createPlayerContract, defaultContractLength, MATCHWEEKS_PER_SEASON, renewalDemand, seasonalWageCost,
+import { createPlayerContract, defaultContractLength, legacyWeeklyWageForOverall,
+  MATCHWEEKS_PER_SEASON, renewalDemand, rescaleLegacyWeeklyWage, seasonalWageCost,
   submitRenewalOffer, weeklyWageForOverall } from '../game/contracts';
 import { recordPlayerSeasonStats, summarizePlayerStats } from '../game/playerStats';
 import { buyPlayer, quickSellPlayer } from '../game/transfers';
@@ -27,13 +28,13 @@ function resultFor(game:ReturnType<typeof createGame>,home:PlayerMatchStats[],aw
   };
 }
 
-test('starting club contracts preserve the former division-scaled wage formula',()=>{
+test('starting club contracts use the division-specific wage schedule',()=>{
   const game=createGame(12001);
   for(const club of game.clubs) {
     const wageTotal=club.squad.reduce((sum,player)=>sum+player.contract.weeklyWage,0);
-    const previousFormula=club.squad.reduce((sum,player)=>
-      sum+Math.round(Math.max(0,1218+(player.overall-60)*4)*[.7,1,1.4,2][club.division]!),0);
-    assert.equal(wageTotal,previousFormula,club.name);
+    const scheduled=club.squad.reduce((sum,player)=>
+      sum+weeklyWageForOverall(player.overall,club.division),0);
+    assert.equal(wageTotal,scheduled,club.name);
     assert.equal(club.squad.length,18);
     assert.ok(club.squad.every(player=>player.contract.endSeason>=game.season));
   }
@@ -69,6 +70,7 @@ test('starting contract lengths stay spread across all clubs in 50 new worlds',(
 
 test('rollover fills first-team vacancies from free agents on normal division wages',()=>{
   const game=createGame(55060),before=new Map(game.clubs.map(club=>[club.id,new Set(club.squad.map(player=>player.id))]));
+  game.progressIndex=4;
   const logStart=game.aiTransfers?.length??0;
   for(const club of game.clubs)for(const player of club.squad) {
     player.age=25;
@@ -204,10 +206,50 @@ test('expiring contracts leave the managed squad and old saves gain contract def
   for(const item of old.market)strip(item.player as unknown as Record<string,unknown>);
   for(const player of [...old.academy.players,...old.academy.candidates])strip(player as unknown as Record<string,unknown>);
   const migrated=parseSave(JSON.stringify(old));
-  assert.equal(migrated.version,8);
+  assert.equal(migrated.version,9);
   assert.ok(migrated.clubs.every(club=>club.squad.every(player=>
-    player.contract.weeklyWage===weeklyWageForOverall(player.overall,club.division)&&player.seasonStats.length===0,
+    Math.abs(player.contract.weeklyWage-weeklyWageForOverall(player.overall,club.division))<=2
+      &&player.seasonStats.length===0,
   )));
+});
+
+test('version 8 salaries migrate once for clubs, free agents, academy, and pre-contracts',()=>{
+  const legacy=JSON.parse(JSON.stringify(createGame(12005))) as any;
+  legacy.version=8;
+  for(const club of legacy.clubs)for(const player of club.squad) {
+    player.contract.weeklyWage=legacyWeeklyWageForOverall(player.overall,club.division);
+  }
+  for(const player of legacy.freeAgents) {
+    player.contract.weeklyWage=legacyWeeklyWageForOverall(player.overall,legacy.division);
+  }
+  for(const player of [...legacy.academy.players,...legacy.academy.candidates]) {
+    player.contract.weeklyWage=legacyWeeklyWageForOverall(player.overall,legacy.division);
+  }
+  const destination=legacy.clubs.find((club:any)=>club.id===legacy.ownClubId);
+  const source=legacy.clubs.find((club:any)=>club.id!==legacy.ownClubId&&club.division===3);
+  const preContractPlayer=source.squad[0];
+  legacy.preContracts=[{
+    playerId:preContractPlayer.id,fromClubId:source.id,toClubId:destination.id,
+    season:legacy.season+1,weeklyWage:legacyWeeklyWageForOverall(preContractPlayer.overall,destination.division),
+    length:3,role:preContractPlayer.contract.role,source:'ai',
+  }];
+  const migrated=parseSave(JSON.stringify(legacy));
+  assert.equal(migrated.version,9);
+  for(const club of migrated.clubs)for(const player of club.squad) {
+    assert.equal(player.contract.weeklyWage,
+      rescaleLegacyWeeklyWage(legacyWeeklyWageForOverall(player.overall,club.division),club.division));
+  }
+  assert.ok(migrated.freeAgents.every(player=>player.contract.weeklyWage===
+    rescaleLegacyWeeklyWage(legacyWeeklyWageForOverall(player.overall,migrated.division),migrated.division)));
+  assert.ok([...migrated.academy.players,...migrated.academy.candidates].every(player=>
+    player.contract.weeklyWage===rescaleLegacyWeeklyWage(
+      legacyWeeklyWageForOverall(player.overall,migrated.division),migrated.division,
+    )));
+  assert.equal(migrated.preContracts[0]?.weeklyWage,
+    rescaleLegacyWeeklyWage(legacyWeeklyWageForOverall(preContractPlayer.overall,destination.division),destination.division));
+  const reloaded=parseSave(JSON.stringify(migrated));
+  assert.deepEqual(reloaded.clubs.map(club=>club.squad.map(player=>player.contract.weeklyWage)),
+    migrated.clubs.map(club=>club.squad.map(player=>player.contract.weeklyWage)));
 });
 
 test('AI renews most good players whose contracts expire',()=>{

@@ -157,7 +157,7 @@ test('legacy version-five careers receive identity and location without changing
   }
   const oldRng=old.rng;
   const migrated=parseSave(JSON.stringify(old));
-  assert.equal(migrated.version,8);
+  assert.equal(migrated.version,9);
   assert.equal(migrated.clubs.length,32);
   assert.equal(migrated.rng,oldRng);
   assert.equal(migrated.clubs.find(club=>club.id===migrated.ownClubId)?.name,clubName);

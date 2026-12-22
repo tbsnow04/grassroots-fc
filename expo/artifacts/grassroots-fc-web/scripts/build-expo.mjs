@@ -1,6 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { cp, mkdir, mkdtemp, rm, symlink, writeFile } from 'node:fs/promises';
-import os from 'node:os';
+import { access, cp, mkdir, mkdtemp, rm, symlink, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -20,7 +19,7 @@ function normalizeBasePath(value) {
 
 const basePath = normalizeBasePath(process.env.BASE_PATH);
 const gameBaseUrl = `${basePath}game`.replace(/\/$/, '');
-const tempProjectDir = await mkdtemp(path.join(os.tmpdir(), 'grassroots-fc-web-export-'));
+const tempProjectDir = await mkdtemp(path.join(packageDir, '.expo-web-export-'));
 
 try {
   await cp(expoDir, tempProjectDir, {
@@ -29,7 +28,7 @@ try {
       const name = path.basename(source);
       const relativePath = path.relative(expoDir, source);
       return (
-        !['node_modules', '.expo', '.git', 'dist', 'web-build', 'coverage'].includes(name) &&
+        !['node_modules', '.git', 'dist', 'web-build', 'coverage'].includes(name) &&
         relativePath !== path.join('public', 'canvaskit.wasm')
       );
     },
@@ -57,13 +56,16 @@ try {
   console.log(`Exporting Grassroots FC for web at ${basePath}game/`);
   execFileSync(
     path.join(expoDir, 'node_modules/.bin/expo'),
-    ['export', '--platform', 'web', '--output-dir', outputDir],
+    ['export', '--platform', 'web', '--output-dir', outputDir, '--clear'],
     {
       cwd: tempProjectDir,
       stdio: 'inherit',
       env: { ...process.env, NODE_ENV: 'production' },
     },
   );
+  await access(path.join(outputDir, 'index.html')).catch(() => {
+    throw new Error(`Expo static export did not produce ${path.join(outputDir, 'index.html')}.`);
+  });
   execFileSync(
     path.join(tempProjectDir, 'node_modules/.bin/setup-skia-web'),
     ['public'],

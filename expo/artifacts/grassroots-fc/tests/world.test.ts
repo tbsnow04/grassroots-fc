@@ -4,7 +4,7 @@ import { buildFacility, createGame, ownClub, playRound, rolloverSeason, finalize
 import { divisionState, sortedTable } from '../game/league';
 import { NATIONAL_LEAGUE_CLUBS } from '../game/clubCreation';
 import { createLoanOffers, generateAcademyIntake, signAcademyCandidate } from '../game/academy';
-import { weeklyWageForOverall } from '../game/contracts';
+import { divisionWageMultiplier, weeklyWageForOverall } from '../game/contracts';
 import { parseSave } from '../game/save';
 import { runDebug, runMismatch } from '../game/debug';
 import type { LegacyGameState } from '../game/types';
@@ -62,7 +62,7 @@ test('promotion and relegation swap actual clubs at both boundaries without casc
   assert.ok(game.leagues.every(l=>l.table.length===8));
   assert.equal(ownClub(game).division,game.division);
 });
-test('relegation cuts every retained player contract by 25% for the next season',()=>{
+test('relegation rescales every retained contract to the lower division schedule',()=>{
   const game=createGame(2027),own=ownClub(game);
   const relegatedAi=game.clubs.find(club=>club.division===1&&club.id!==own.id)!;
   for(const club of [own,relegatedAi])for(const player of club.squad) {
@@ -70,7 +70,7 @@ test('relegation cuts every retained player contract by 25% for the next season'
     player.contract.endSeason=game.season+3;
   }
   const expectedWages=new Map([own,relegatedAi].flatMap(club=>club.squad.map(player=>[
-    player.id,Math.round(player.contract.weeklyWage*.75),
+    player.id,Math.round(player.contract.weeklyWage*divisionWageMultiplier(0)/divisionWageMultiplier(1)),
   ] as const)));
   game.cash=1_000_000;game.round=14;
   for(const league of game.leagues) {
@@ -96,15 +96,16 @@ test('relegation cuts every retained player contract by 25% for the next season'
   }
   assert.ok(checked>=expectedWages.size-3,`${checked} of ${expectedWages.size} players remained after normal AI recruitment`);
 });
-test('promotion updates existing contracts to the new division wage multiplier',()=>{
+test('promotion rescales existing contracts to the new division schedule',()=>{
   const game=createGame(2028),own=ownClub(game),before=new Map(own.squad.map(player=>[
-    player.id,Math.round(player.contract.weeklyWage*1.4),
+    player.id,Math.round(player.contract.weeklyWage*divisionWageMultiplier(2)/divisionWageMultiplier(1)),
   ]));
   for(const player of own.squad) {
     player.age=25;
     player.contract.endSeason=game.season+3;
   }
   game.cash=1_000_000;game.round=14;
+  game.progressIndex=3;
   for(const league of game.leagues) {
     const clubs=game.clubs.filter(club=>club.division===league.division).sort((a,b)=>a.id.localeCompare(b.id));
     const ranked=league.division===1?[own,...clubs.filter(club=>club.id!==own.id)]:clubs;
@@ -159,7 +160,7 @@ test('midseason v2 save migration preserves career data and catches up only adde
     summaries:[],
   };
   const raw=JSON.stringify(legacy),upgraded=parseSave(raw);
-  assert.equal(upgraded.version,8);assert.equal(upgraded.clubs.length,32);
+  assert.equal(upgraded.version,9);assert.equal(upgraded.clubs.length,32);
   assert.equal(upgraded.cash,legacy.cash);assert.equal(upgraded.round,4);assert.equal(upgraded.rng,legacy.rng);
   assert.deepEqual(upgraded.clubs.slice(0,8).map(({division,style,squad,identity,town,region,
     nickname,managerName,groundStyle,groundName,rivalId,rivalDistanceMiles,derbyName,...c})=>({
@@ -170,7 +171,7 @@ test('midseason v2 save migration preserves career data and catches up only adde
   assert.deepEqual(divisionState(upgraded).table,legacy.table);
   assert.equal(upgraded.totals.games,64);assert.ok(upgraded.leagues.every(l=>l.totals.games===16));
   assert.ok(upgraded.clubs.every(club=>club.squad.every(player=>
-    player.contract.weeklyWage===weeklyWageForOverall(player.overall,club.division),
+    Math.abs(player.contract.weeklyWage-weeklyWageForOverall(player.overall,club.division))<=2,
   )));
   const copy=parseSave(JSON.stringify(upgraded));playRound(upgraded);playRound(copy);
   assert.deepEqual(upgraded,copy);assert.equal(JSON.stringify(legacy),raw);
@@ -187,7 +188,7 @@ test('v6 saves keep all existing clubs in their division and add seeded National
   const oldDivisions=new Map((legacy.clubs as {id:string;division:number}[])
     .map(club=>[club.id,club.division]));
   const upgraded=parseSave(JSON.stringify(legacy));
-  assert.equal(upgraded.version,8);
+  assert.equal(upgraded.version,9);
   assert.equal(upgraded.clubs.length,32);
   for(const [id,oldDivision] of oldDivisions) {
     assert.equal(upgraded.clubs.find(club=>club.id===id)?.division,oldDivision+1);

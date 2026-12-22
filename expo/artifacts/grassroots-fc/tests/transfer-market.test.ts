@@ -10,6 +10,8 @@ import {
   transferActivitySeason, transferActivityRound,
 } from '../game/transferMarket';
 import { renewalDemand } from '../game/contracts';
+import { playerValueForDivision } from '../game/players';
+import { DIVISIONS } from '../game/league';
 import { gameRandom, seededRandom } from '../game/random';
 import { MAX_SQUAD_SIZE, MIN_SQUAD_SIZE } from '../game/constants';
 import { acceptLoanOffer, createLoanOffers } from '../game/academy';
@@ -27,6 +29,20 @@ test('transfer market lists every AI player and free agent, and asking prices re
   const keyPlayer=marketAskingPrice(player,game.season);
   assert.ok(expiring<multiYear);
   assert.ok(keyPlayer>expiring);
+});
+
+test('transfer asking prices use each destination division fee scale',()=>{
+  const game=createGame(71011);
+  const item=game.market.find(candidate=>candidate.clubId)!;
+  const seasonsLeft=item.player.contract.endSeason-game.season+1;
+  const contractFactor=seasonsLeft<=1?.78:seasonsLeft===2?.94:1.08+Math.min(.12,(seasonsLeft-3)*.03);
+  const importance=item.player.contract.role==='Key player'?1.24:item.player.contract.role==='Starter'?1.12:1;
+  const prices=DIVISIONS.map((_,division)=>marketAskingPrice(item.player,game.season,division));
+  assert.ok(prices.every((price,index)=>price===Math.max(500,
+    Math.round(playerValueForDivision(item.player,index)
+      *contractFactor*importance/500)*500,
+  )));
+  assert.ok(prices.every((price,index)=>index===0||price>prices[index-1]!));
 });
 
 test('windows open at summer and after round six, while free agents can sign outside them',()=>{
