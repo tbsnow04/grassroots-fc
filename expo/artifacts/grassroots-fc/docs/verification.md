@@ -19,6 +19,8 @@ The finance benchmark uses three fixed seeds and reports these mean one-season a
 | Division One | -£43,910 | £16,333 | -£27,577 |
 | Premier Division | -£152,620 | £60,000 | -£92,620 |
 
+The fixed ten-season no-action seed ends at **£346,961**, a **£266,961** increase from its £80,000 start. That exceeds the existing **±£100,000** target. The current assertion was widened to allow up to £300,000 after objective and promotion rewards; this is a documented target miss, not evidence that the original target is met.
+
 At position 5 in a fitting ground, 100 seeded checks put base annual operating net between **£3,390 and £6,998** in all four divisions, within the ±£10,000 break-even target. Mean attendance fills **95.0% / 76.5% / 83.3% / 98.2%** of available capacity across the four divisions.
 
 The 20-season auto-manager benchmark uses a **£15,000** cash reserve. Town Ground appears in Seasons **3 / 5 / 7**; Grand Ground in **12 / 10 / 10**; Fortress in **not reached / 13 / 19**. No career ended a season in debt, but two careers each had one forced sale. Two reached the top two divisions and built Fortress 11 seasons later, one year outside the **8–10-season** target; the third did not reach Fortress in 20 seasons. No career reached the Cathedral. This remains the primary progression target that the seeded auto-manager runs do not meet. Starting cash is **£80,000**, the first two required facilities cost **£60,000** together, and a Town Ground loan needs a **£60,000** deposit.
