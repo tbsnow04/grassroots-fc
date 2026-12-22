@@ -6,12 +6,14 @@ import { gameRandom, integer, seededRandom } from './random';
 import { simulateFirstHalf, simulateMatch, simulateSecondHalf } from './sim';
 import { tacticalFit } from './tactics';
 import {
-  buildFacility, buildGround, FACILITIES, loanEligibility, progressionCost,
-  PROGRESSION, stageRequirements, stadiumHomeBonus, STADIUM_COSTS,
+  buildFacility, buildGround, clubCrowdDemand, DIVISION_CROWD_BASELINES,
+  FACILITIES, loanEligibility, progressionCost, PROGRESSION, stageRequirements,
+  stadiumHomeBonus, STADIUM_COSTS,
 } from './progression';
-import { matchdayBudget } from './finances';
+import { matchdayBudget, projectedClubSeasonEconomics } from './finances';
+import { projectedAiClubSeasonEconomics } from './aiEconomy';
 import { createPlayerContract, renewalDemand } from './contracts';
-import { DIVISIONS, promotionBonus, prizeMoney } from './league';
+import { DIVISIONS, promotionBonus, prizeMoney, sortedTable } from './league';
 import type { Club, Formation, PlayStyle } from './types';
 import { assignSeasonObjectives, settleSeasonObjectives } from './objectives';
 import {
@@ -184,8 +186,12 @@ export function runDivisionHealth(seasons=20,seed=20261202) {
     season:s.season,divisions:DIVISIONS.map((_,division)=>{
       const clubs=s.aiClubs.filter(c=>c.division===division);
       const total=clubs.reduce((sum,c)=>sum+c.overall,0);
+      const includesPlayer=s.division===division;
+      const aiTarget=game.aiQualityTargets?.[division]??total/clubs.length;
       return {division,clubs:clubs.length,overall:total/clubs.length,
-        allClubOverall:(total+(s.division===division?s.clubOverall!:0))/8};
+        allClubOverall:(total+(includesPlayer?s.clubOverall!:0))/8,
+        allClubTarget:(aiTarget*clubs.length
+          +(includesPlayer?s.clubOverall!:0))/8};
     }),
   }));
   return {seed,seasons,definition:'AI clubs only; full-squad OVR before annual ageing/recruitment; actual promotion/relegation enabled',
@@ -246,8 +252,9 @@ function setScenarioPosition(game:ReturnType<typeof createGame>,position:number)
 }
 
 export function runStadiumFinanceBenchmark(seeds=[20261241,20261242,20261243],seasons=10) {
-  // Do not let an optional summer project trigger the game's forced-sale safeguard.
-  const managerCashReserve=25_000;
+  // Mirror the player's rule: optional spending may reach £0 but never trigger
+  // the game's forced-sale safeguard by sending cash below zero.
+  const managerCashReserve=15_000;
   const summarize=(game:ReturnType<typeof createGame>,seed:number,managed:boolean)=>{
     const seasonRows:{season:number;division:string;divisionIndex:number;position:number;operatingNet:number;
       prizesAndRewards:number;totalCashMovement:number;startingCash:number;endingCash:number;
@@ -307,14 +314,21 @@ export function runStadiumFinanceBenchmark(seeds=[20261241,20261242,20261243],se
       }
     }
     const topTwoEntry=seasonRows.find(row=>row.divisionIndex>=2)?.season??null;
+    const townGround=seasonRows.find(row=>row.stageIndex>=1)?.season??null;
+    const grandGround=seasonRows.find(row=>row.stageIndex>=2)?.season??null;
     const fortress=seasonRows.find(row=>row.stageIndex>=3)?.season??null;
+    const cathedral=seasonRows.find(row=>row.stageIndex>=4)?.season??null;
+    const seasonsFromTopTwoToFortress=topTwoEntry!==null&&fortress!==null?fortress-topTwoEntry:null;
     return {seed,seasons:seasonRows,minimumCash:Math.min(...seasonRows.map(row=>row.endingCash)),
       unrecoverableDebt:seasonRows.some(row=>row.endingCash<0),
       forcedSales:seasonRows.filter(row=>row.forcedSale!==null).length,
       topTwoEntrySeason:topTwoEntry,
+      townGroundSeason:townGround,grandGroundSeason:grandGround,cathedralSeason:cathedral,
       fortressSeason:fortress,
-      seasonsFromTopTwoToFortress:topTwoEntry!==null&&fortress!==null?fortress-topTwoEntry:null,
-      fortressWithinTenSeasonsOfTopTwo:topTwoEntry!==null&&fortress!==null&&fortress-topTwoEntry<=10};
+      seasonsFromTopTwoToFortress,
+      fortressWithinTenSeasonsOfTopTwo:seasonsFromTopTwoToFortress!==null&&seasonsFromTopTwoToFortress<=10,
+      fortressInTargetWindow:seasonsFromTopTwoToFortress!==null
+        &&seasonsFromTopTwoToFortress>=8&&seasonsFromTopTwoToFortress<=10};
   };
   const configureDivision=(game:ReturnType<typeof createGame>,division:number)=>{
     const club=ownClub(game),previous=club.division;
@@ -348,11 +362,40 @@ export function runStadiumFinanceBenchmark(seeds=[20261241,20261242,20261243],se
   });
   const unmanaged=seeds.map(seed=>summarize(createGame(seed),seed,false));
   const autoManager=seeds.map(seed=>summarize(createGame(seed),seed,true));
+  const crowdEconomics=DIVISIONS.map((division,d)=>{
+    const samples=seeds.flatMap(seed=>{
+      const game=createGame(seed);
+      return game.clubs.filter(club=>club.division===d).map(club=>{
+        const finances=club.id===game.ownClubId
+          ?projectedClubSeasonEconomics(game,club):projectedAiClubSeasonEconomics(game,club);
+        return {
+          demand:clubCrowdDemand(game,club,false),attendance:finances.homeAttendance,
+          capacity:finances.homeCapacity,annualIncome:finances.annualIncome,
+          annualWages:finances.annualWages,operatingCosts:finances.operatingCosts,
+          operatingNet:finances.operatingNet,
+          wageShare:finances.wageShare,transferBudget:finances.transferBudget,
+        };
+      });
+    });
+    const mean=(key:keyof typeof samples[number])=>
+      samples.reduce((sum,row)=>sum+row[key],0)/Math.max(1,samples.length);
+    return {
+      division:division.name,targetDemand:DIVISION_CROWD_BASELINES[d]!,
+      clubs:samples.length,meanDemand:mean('demand'),meanAttendance:mean('attendance'),
+      meanCapacity:mean('capacity'),meanFullness:samples.reduce((sum,row)=>
+        sum+(row.capacity?row.attendance/row.capacity:0),0)/Math.max(1,samples.length),
+      meanAnnualIncome:mean('annualIncome'),meanAnnualWages:mean('annualWages'),
+      meanOperatingCosts:mean('operatingCosts'),meanOperatingNet:mean('operatingNet'),
+      meanWageShare:mean('wageShare'),
+      meanTransferBudget:mean('transferBudget'),
+    };
+  });
   return {
     seeds,seasons,
-    definition:'Operating net is matchday income (tickets, sponsorship and shop) less first-team and academy wages. Prizes + rewards are league prizes, promotion bonuses and board objective rewards. Total cash movement is the actual season-end balance change, including transfers, academy costs, upgrades, deposits, loans and repayments. The auto-manager keeps a £25,000 cash reserve before optional purchases.',
-    stageCosts:PROGRESSION.map((stage,index)=>({index,label:stage.label,cost:STADIUM_COSTS[index]??0,capacity:stage.capacity})),
-    divisions:divisionReports,unmanaged,autoManager,
+    definition:'Operating net is matchday income (tickets, sponsorship and shop) less first-team, academy and venue costs. Prizes + rewards are league prizes, promotion bonuses and board objective rewards. Total cash movement is the actual season-end balance change, including transfers, academy costs, upgrades, deposits, loans and repayments. The benchmark auto-manager keeps a £15,000 cash reserve before optional purchases.',
+    stageCosts:PROGRESSION.map((stage,index)=>({index,label:stage.label,cost:STADIUM_COSTS[index]??0,
+      capacity:stage.id==='stadium-womens-ground'?12000:stage.capacity})),
+    divisions:divisionReports,crowdEconomics,unmanaged,autoManager,
   };
 }
 export function runObjectiveCalibration(seeds=[20261221,20261222,20261223],seasons=20) {
@@ -384,6 +427,7 @@ export function runFinanceCheck(seeds=100) {
   const prepareDivision=(game:ReturnType<typeof createGame>,division:number)=>{
     const own=game.clubs.find(club=>club.id===game.ownClubId)!;
     const previousDivision=own.division;
+    own.fanInterest=50;
     if(own.division!==division) {
       const swap=game.clubs.find(club=>club.division===division&&club.id!==own.id)!;
       swap.division=own.division;own.division=division;
@@ -392,6 +436,12 @@ export function runFinanceCheck(seeds=100) {
     for(const player of own.squad)player.contract.weeklyWage=Math.round(player.contract.weeklyWage*wageScale);
     game.division=division;
     game.leagues=freshLeagues(game.clubs);
+    game.progressIndex=Math.min(division,4);
+    const table=game.leagues.find(league=>league.division===division)!.table;
+    const ranked=sortedTable(table),ownRow=ranked.find(row=>row.clubId===own.id)!;
+    const fifthPlace=[...ranked.filter(row=>row.clubId!==own.id)];
+    fifthPlace.splice(4,0,ownRow);
+    fifthPlace.forEach((row,index)=>{row.pts=(fifthPlace.length-index)*3;});
     game.facilities=['academy'];
     game.academy=createAcademyState(2);
     const rng=gameRandom(game);

@@ -67,7 +67,7 @@ test('screen content scrolls independently from the bottom navigation',()=>{
   assert.match(screenSource,/styles\.header/);
   assert.match(screenSource,/styles\.navigation/);
   assert.match(screenSource,/styles\.content/);
-  assert.match(screenSource,/styles\.footer/);
+  assert.doesNotMatch(screenSource,/styles\.footer/);
   assert.match(screenSource,/screenScrollContent:\{flexGrow:1\}/);
   assert.ok(screenSource.lastIndexOf('<BottomNavigation')>screenSource.lastIndexOf('</ScrollView>'));
 });
@@ -79,8 +79,8 @@ test('five primary destinations preserve the existing navigation paths',()=>{
   }
   assert.match(screenSource,/id="nav-tactics"/);
   assert.match(screenSource,/testID="nav-settings"/);
-  assert.match(screenSource,/onPress=\{\(\)=>navigateSection\('Debug'\)\}/);
-  assert.match(screenSource,/\['Club','Ground','Finances'\]/);
+  assert.match(screenSource,/onPress=\{\(\)=>onNavigate\('Debug'\)\}/);
+  assert.match(screenSource,/Ground','Facilities','Finances/);
   assert.match(screenSource,/\['Squad','Transfers','Academy'\]/);
 });
 
@@ -205,17 +205,26 @@ test('Club screen warns about intake deadlines and the age-19 academy rule',()=>
 });
 
 test('Ground screen shows only current and next stadium steps with independent facilities',()=>{
-  assert.match(clubSource,/<Panel title=\{entry\.label\}>/);
+  assert.match(clubSource,/<Panel>/);
   assert.match(clubSource,/testID="ground-stadium-stage"/);
   assert.match(clubSource,/accessibilityLabel=\{`\$\{entry\.label\}, stage \$\{stage\} of 5`\}/);
   assert.match(clubSource,/ground-hotspot-\$\{item\.id\}/);
   assert.match(clubSource,/progressionCost\(game\.progressIndex\+1\)/);
   assert.doesNotMatch(clubSource,/17-step stadium path/);
-  assert.match(clubSource,/ground-tab-\$\{tab\.id\}/);
+  assert.match(screenSource,/ground-tab-\$\{name\.toLowerCase\(\)\}/);
+  assert.match(clubSource,/Modal visible=\{sheet==='build'\}/);
+  assert.match(clubSource,/Modal visible=\{sheet==='loan'\}/);
+  assert.match(clubSource,/game\.facilities\.includes\(item\.id\)/);
+  assert.doesNotMatch(clubSource,/label:'Pitch'|label:'Home end'|label:'Main stand'/);
   assert.match(clubSource,/facility-row-\$\{facility\.id\}/);
   assert.match(clubSource,/ground-plan-summer-build/);
   assert.match(clubSource,/source=\{stadiumImage\(style,nextIndex\+1\)\}/);
   assert.match(clubSource,/source=\{womensGroundImage\(style\)\}/);
+  assert.match(screenSource,/section==='Facilities'&&<FacilitiesPanel\/>/);
+  assert.match(screenSource,/testID="nav-settings"/);
+  assert.match(screenSource,/id="new-game"/);
+  assert.match(screenSource,/usesThirdPartyBadgeSymbol\(club\.identity\.badge\.symbol\)/);
+  assert.match(screenSource,/Game-icons\.net \(CC BY 3\.0\)/);
 });
 
 test('Club tiles use Feather line icons instead of letter placeholders',()=>{
@@ -234,4 +243,6 @@ test('club creation puts badge before kits and exposes only the new emblem picke
   assert.match(creationSource,/shortsFollowShirt:false/);
   assert.match(creationSource,/socksFollowShirt:false/);
   assert.doesNotMatch(creationSource,/\bSYMBOLS\b/);
+  assert.match(creationSource,/groundChoices:\{flexDirection:'row',flexWrap:'wrap'/);
+  assert.match(creationSource,/groundChoiceShade/);
 });

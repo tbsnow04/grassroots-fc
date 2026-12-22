@@ -38,11 +38,11 @@ export function Button({title,onPress,disabled=false,secondary=false,id}:{title:
     <Text style={[s.buttonText,{color:secondary?theme.primary:theme.onPrimary}]}>{title}</Text>
   </Pressable>;
 }
-export function Panel({title,children,testID}:{title:string;children:React.ReactNode;testID?:string}) {
+export function Panel({title,children,testID}:{title?:string;children:React.ReactNode;testID?:string}) {
   const {game}=useGame();
   const theme=clubTheme(game?.clubs.find(club=>club.id===game.ownClubId));
   return <View testID={testID} style={[s.panel,{borderColor:theme.border,backgroundColor:theme.card}]}>
-    <Text style={[s.heading,{color:theme.text}]}>{title}</Text>{children}</View>;
+    {title&&<Text style={[s.heading,{color:theme.text}]}>{title}</Text>}{children}</View>;
 }
 export function Line({label,value,onPress}:{label:React.ReactNode;value:React.ReactNode;onPress?:()=>void}) {
   const contents=<><Text style={[s.text,{flex:1}]}>{label}</Text><Text style={s.value}>{value}</Text></>;

@@ -449,7 +449,7 @@ export function ClubCreationWizard({onCreate,onSaveIdentity,onCancel,canCancel=f
               <Image testID="creation-ground-preview-stage1" source={stadiumImage(draft.groundStyle,1)}
                 resizeMode="cover" style={styles.groundInsetImage}
                 accessibilityLabel={`${draft.groundStyle} ground at stage one`}/>
-              <Text style={styles.groundInsetLabel}>FIRST SEASON</Text>
+              <Text style={styles.groundInsetLabel}>WHERE YOU START</Text>
             </View>
           </View>
           <Label>Ground name</Label>
@@ -459,13 +459,14 @@ export function ClubCreationWizard({onCreate,onSaveIdentity,onCancel,canCancel=f
             accessibilityLabel="Ground name" style={styles.input}/>
           <View style={styles.groundChoices}>{GROUND_STYLES.map(style=><Pressable key={style}
             testID={`creation-ground-${style.toLowerCase()}`} accessibilityRole="button"
+            accessibilityLabel={`${style}, ${groundDescription(style)}`}
             accessibilityState={{selected:draft.groundStyle===style}}
             onPress={()=>setDraft(current=>({...current,groundStyle:style}))}
             style={[styles.groundCard,draft.groundStyle===style&&styles.groundCardSelected]}>
             <Image source={stadiumImage(style,5)} resizeMode="cover" style={styles.groundChoiceImage}
               accessibilityLabel={`${style} stadium preview`}/>
-            <View style={styles.groundText}><Text style={styles.groundTitle}>{style}</Text>
-              <Text style={styles.groundDescription}>{groundDescription(style)}</Text></View>
+            <View pointerEvents="none" style={styles.groundChoiceShade}/>
+            <Text numberOfLines={1} style={styles.groundTitle}>{style}</Text>
             <View style={[styles.radio,draft.groundStyle===style&&styles.radioSelected]}>
               {draft.groundStyle===style&&<View style={styles.radioDot}/>}
             </View>
@@ -785,15 +786,15 @@ const styles=StyleSheet.create({
   groundInsetLabel:{position:'absolute',left:compact(3),right:compact(3),bottom:compact(3),paddingVertical:compact(2),
     backgroundColor:'rgba(24,42,73,.86)',borderBottomLeftRadius:compact(5),borderBottomRightRadius:compact(5),
     color:'#ffffff',fontSize:compact(7),fontWeight:'800',letterSpacing:.5,textAlign:'center'},
-  groundChoices:{gap:colors.space[2]},
-  groundCard:{minHeight:compact(78,44),flexDirection:'row',alignItems:'center',gap:colors.space[2],padding:colors.space[2],
-    backgroundColor:c.card,borderWidth:1,borderColor:c.border,borderRadius:colors.radiusLarge},
-  groundCardSelected:{borderColor:c.primary,borderWidth:2},
-  groundChoiceImage:{width:compact(112),height:compact(60),borderRadius:compact(8),backgroundColor:c.secondary},
-  groundText:{flex:1,gap:compact(2)},
-  groundTitle:{fontSize:colors.text.lg,fontWeight:'700',color:c.foreground},
-  groundDescription:{fontSize:colors.text.sm,lineHeight:colors.lineHeight.compact,color:c.mutedForeground},
-  radio:{width:compact(20),height:compact(20),borderRadius:colors.radiusPill,borderWidth:2,borderColor:c.border,alignItems:'center',justifyContent:'center'},
+   groundChoices:{flexDirection:'row',flexWrap:'wrap',justifyContent:'space-between',rowGap:colors.space[2]},
+   groundCard:{width:'48%',height:compact(88),minHeight:64,justifyContent:'flex-end',padding:compact(8),
+     backgroundColor:c.primary,borderWidth:2,borderColor:'transparent',borderRadius:colors.radiusLarge,overflow:'hidden'},
+   groundCardSelected:{borderColor:c.accent,borderWidth:3},
+   groundChoiceImage:{position:'absolute',top:0,right:0,bottom:0,left:0,width:'100%',height:'100%',backgroundColor:c.secondary},
+   groundChoiceShade:{position:'absolute',top:0,right:0,bottom:0,left:0,backgroundColor:'rgba(10,22,42,.34)'},
+   groundTitle:{fontSize:colors.text.md,fontWeight:'700',color:'#ffffff',textShadowColor:'rgba(0,0,0,.55)',textShadowRadius:3},
+   radio:{position:'absolute',top:compact(6),right:compact(6),width:22,height:22,borderRadius:colors.radiusPill,
+     borderWidth:2,borderColor:'#ffffff',backgroundColor:'rgba(18,35,65,.65)',alignItems:'center',justifyContent:'center'},
   radioSelected:{borderColor:c.primary},
   radioDot:{width:compact(10),height:compact(10),borderRadius:colors.radiusPill,backgroundColor:c.primary},
   rivalList:{gap:colors.space[1]},

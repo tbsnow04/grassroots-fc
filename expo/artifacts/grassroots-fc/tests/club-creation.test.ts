@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
   BADGE_BACKGROUNDS, BADGE_EMBLEMS, BADGE_SHAPES, COLLAR_LABELS, COLLARS,
-  PATTERNS, SYMBOLS, badgeSvg, isSupportedBadgeSymbol, randomIdentity, shirtSvg, shortsSvg, socksSvg,
+  PATTERNS, SYMBOLS, badgeSvg, isBadgeEmblemSymbol, isSupportedBadgeSymbol, randomIdentity, shirtSvg, shortsSvg, socksSvg,
 } from '../game/clubIdentity';
 import {
   AI_CLUB_LOCATIONS, CLUB_REGIONS, DEFAULT_BADGE, DEFAULT_HOME_KIT, ENGLISH_TOWNS, STARTING_SQUADS,
@@ -94,8 +94,10 @@ test('new kits match lower colours to the shirt until those colours are edited',
 });
 
 test('seeded club identities are repeatable',()=>{
-  assert.deepEqual(randomIdentity(seededRandom(8812),'Ashbrook Town','EST. 2026'),
+  const identity=randomIdentity(seededRandom(8812),'Ashbrook Town','EST. 2026');
+  assert.deepEqual(identity,
     randomIdentity(seededRandom(8812),'Ashbrook Town','EST. 2026'));
+  assert.ok(isBadgeEmblemSymbol(identity.badge.symbol));
   const roundel=badgeSvg({...DEFAULT_BADGE,shape:'roundel',est:badgeEstText('roundel')});
   assert.doesNotMatch(roundel,/<textPath\b/i);
   assert.match(roundel,/font-family="Cinzel"/);

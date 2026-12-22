@@ -7,7 +7,7 @@ import { overallRating } from '../game/players';
 import { parseSave } from '../game/save';
 import { acceptOffer, buyPlayer, listPlayer, refreshMarket } from '../game/transfers';
 import { gameRandom } from '../game/random';
-import { divisionState } from '../game/league';
+import { divisionState, sortedTable } from '../game/league';
 
 test('rollover preserves clubs and surviving players, ages once and resets fixtures/table',()=>{
   const game=createGame(64),clubs=game.clubs.map(c=>c.id),ages=new Map(game.clubs.flatMap(c=>c.squad.map(p=>[p.id,p.age] as const)));
@@ -42,6 +42,12 @@ test('an unchanged mid-table club is near operating break-even',()=>{
   let net=0;
   for(let seed=1;seed<=100;seed++) {
     const game=createGame(seed);
+    ownClub(game).fanInterest=50;
+    const table=divisionState(game).table,ranked=sortedTable(table);
+    const ownRow=ranked.find(row=>row.clubId===game.ownClubId)!;
+    const positionFive=[...ranked.filter(row=>row.clubId!==game.ownClubId)];
+    positionFive.splice(4,0,ownRow);
+    positionFive.forEach((row,index)=>{row.pts=(positionFive.length-index)*3;});
     net+=7*(matchdayBudget(game,true).net+matchdayBudget(game,false).net);
   }
   const meanNet=net/100;

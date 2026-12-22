@@ -152,6 +152,7 @@ const currentClubV7=currentClubV6.extend({division:z.number().int().min(0).max(3
 const summaryBase=totals.extend({
   season:nonnegative,division:nonnegative,position:z.number(),cash:z.number(),averageAge:z.number(),
   retired:nonnegative,outcome:z.string(),clubOverall:z.number().min(1).max(99).optional(),
+  totalOperatingCosts:nonnegative.default(0),
   objectiveReview:objectiveReview.optional(),
 });
 const legacySchema=z.object({
@@ -169,7 +170,9 @@ const legacySchema=z.object({
   totals,
 });
 const aiSnapshot=z.object({clubId:z.string(),name:z.string(),division:z.number().int().min(0).max(2),overall:z.number()});
-const worldTotals=totals.extend({totalIncome:nonnegative,totalWages:nonnegative});
+const worldTotals=totals.extend({
+  totalIncome:nonnegative,totalWages:nonnegative,totalOperatingCosts:nonnegative.default(0),
+});
 const worldV3Schema=legacySchema.omit({table:true,schedule:true}).extend({
   version:z.literal(3),
   debtWarning:z.boolean().optional(),
@@ -671,7 +674,7 @@ export function parseSave(raw:string):GameState {
     (game.pendingRound!==undefined&&game.round>=14)||
     game.clubs.find(c=>c.id===game.ownClubId)?.division!==game.division||
     game.totals.games!==game.leagues.reduce((s,l)=>s+l.totals.games,0)||
-     game.totals.totalIncome-game.totals.totalWages!==game.totals.operatingNet||
+      game.totals.totalIncome-game.totals.totalWages-game.totals.totalOperatingCosts!==game.totals.operatingNet||
      !pendingIsValid||!academyReferencesValid||!shortlistValid) {
     throw new Error('Save contains invalid club or player records. It has not been overwritten.');
   }

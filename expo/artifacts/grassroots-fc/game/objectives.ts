@@ -3,7 +3,7 @@ import { choose, seededRandom } from './random';
 import { sortedTable, divisionState } from './league';
 import { DIVISIONS } from './league';
 import { matchdayBudget } from './finances';
-import { accessCapacity, desiredAttendance, hasFacility, stadiumCapacity } from './progression';
+import { accessCapacity, clubCrowdDemand, hasFacility, stadiumCapacity } from './progression';
 
 const ACADEMY_APPEARANCES=5;
 const POSITIVE_CASH_ROUNDS=14;
@@ -47,7 +47,7 @@ function sideObjectivePool(game:GameState):SeasonObjective[] {
   ];
   const own=game.clubs.find(club=>club.id===game.ownClubId)!;
   const accessibleCapacity=Math.min(stadiumCapacity(game),accessCapacity(game));
-  if(desiredAttendance(own.fanInterest)/accessibleCapacity>=STADIUM_FILL_THRESHOLD)goals.push({
+  if(clubCrowdDemand(game,own)/accessibleCapacity>=STADIUM_FILL_THRESHOLD)goals.push({
     id:'stadium-occupancy',kind:'stadium_occupancy',title:'Fill 85% of accessible seats in 5 home matches',
     target:STADIUM_FILL_TARGET,progress:0,completed:false,
   });

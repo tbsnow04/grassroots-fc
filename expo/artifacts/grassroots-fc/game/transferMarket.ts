@@ -5,7 +5,7 @@ import type {
 import { gameRandom } from './random';
 import { playerValue } from './players';
 import {
-  createPlayerContract, defaultContractLength, isRenewalOfferTooLow,
+  createPlayerContract, defaultContractLength, isRenewalOfferTooLow, weeklyWageForOverall,
   renewalDemand, renewalOfferChance, type RenewalDemand,
 } from './contracts';
 import { autoLineup } from './lineup';
@@ -13,6 +13,7 @@ import { applyBestFitTactics } from './tactics';
 import { MIN_SQUAD_SIZE, MAX_SQUAD_SIZE } from './constants';
 import { recordYoungSigning } from './objectives';
 import { surnameKeyForName } from './playerNames';
+import { aiWagesFitCrowdBudget, projectedAiClubSeasonEconomics } from './aiEconomy';
 
 type TransferState=Pick<GameState,'round'> & Partial<Pick<GameState,'season'|'seasonReviewPending'>>;
 export function transferActivitySeason(game:TransferState):number {
@@ -260,14 +261,23 @@ export function advanceTransferMarket(game:GameState,rng:()=>number):void {
     const chance=.008+(listed?.09:0)+(player.overall>=average+5?.025:0)
       +(player.contract.weeklyWage<average*28?.012:0);
     if(rng()>=chance)continue;
-    const buyers=game.clubs.filter(club=>club.id!==own.id&&club.division===own.division&&
-      club.squad.length+game.preContracts.filter(item=>item.toClubId===club.id&&item.season===game.season).length<MAX_SQUAD_SIZE);
-    if(!buyers.length)continue;
-    const buyer=buyers[Math.floor(rng()*buyers.length)]!;
     const asking=listed
       ?game.listings.find(listing=>listing.playerId===player.id)?.askingPrice??playerValue(player)
       :marketAskingPrice(player,game.season);
+    const buyers=game.clubs.filter(club=>club.id!==own.id&&club.division===own.division&&
+      club.squad.length+game.preContracts.filter(item=>item.toClubId===club.id&&item.season===game.season).length<MAX_SQUAD_SIZE&&
+      aiWagesFitCrowdBudget(game,club,renewalDemand(player,club.division).weeklyWage));
+    const affordableBuyers=buyers.filter(buyer=>{
+      const committed=game.incomingBids.filter(bid=>bid.clubId===buyer.id&&bid.season===game.season&&
+        ['waiting','countered','accepted'].includes(bid.status)).reduce((sum,bid)=>sum+bid.amount,0);
+      return projectedAiClubSeasonEconomics(game,buyer).transferBudget-committed>=asking*.82;
+    });
+    if(!affordableBuyers.length)continue;
+    const buyer=affordableBuyers[Math.floor(rng()*affordableBuyers.length)]!;
     const amount=Math.round(asking*(.82+rng()*.35)/500)*500;
+    const committed=game.incomingBids.filter(bid=>bid.clubId===buyer.id&&bid.season===game.season&&
+      ['waiting','countered','accepted'].includes(bid.status)).reduce((sum,bid)=>sum+bid.amount,0);
+    if(amount+committed>projectedAiClubSeasonEconomics(game,buyer).transferBudget)continue;
     game.incomingBids.push({
       id:game.nextId++,playerId:player.id,clubId:buyer.id,amount,
       season:game.season,window,submittedRound:game.round,status:'waiting',
@@ -363,7 +373,9 @@ export function simulateAiTransferWindow(game:GameState,rng:()=>number):void {
         .filter(b=>!negotiating.has(a.id)&&!negotiating.has(b.id)
           &&a.position===b.position&&Math.abs(a.overall-b.overall)<=4
           &&!second.squad.some(player=>player.id!==b.id&&surnameKeyForName(player.name)===surnameKeyForName(a.name))
-          &&!first.squad.some(player=>player.id!==a.id&&surnameKeyForName(player.name)===surnameKeyForName(b.name)))
+          &&!first.squad.some(player=>player.id!==a.id&&surnameKeyForName(player.name)===surnameKeyForName(b.name))
+          &&aiWagesFitCrowdBudget(game,first,weeklyWageForOverall(b.overall,division),a.contract.weeklyWage)
+          &&aiWagesFitCrowdBudget(game,second,weeklyWageForOverall(a.overall,division),b.contract.weeklyWage))
         .map(b=>({a,b,gap:Math.abs(a.overall-b.overall)})))
         .sort((x,y)=>x.gap-y.gap||x.a.id-y.a.id||x.b.id-y.b.id);
       const pair=pairs[0];
@@ -382,6 +394,7 @@ export function simulateAiTransferWindow(game:GameState,rng:()=>number):void {
         const outgoing=club.squad.filter(item=>item.position===player.position&&!negotiating.has(item.id))
           .sort((a,b)=>a.overall-b.overall||a.id-b.id)[0];
         return outgoing&&player.age<35&&Math.abs(player.overall-outgoing.overall)<=1
+          &&aiWagesFitCrowdBudget(game,club,weeklyWageForOverall(player.overall,division),outgoing.contract.weeklyWage)
           &&!club.squad.some(item=>item.id!==outgoing.id&&surnameKeyForName(item.name)===surnameKeyForName(player.name))
           ?[{player,club,outgoing}]:[];
       })).sort((a,b)=>Math.abs(a.player.overall-a.outgoing.overall)-Math.abs(b.player.overall-b.outgoing.overall)

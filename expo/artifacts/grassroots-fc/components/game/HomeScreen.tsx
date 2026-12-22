@@ -6,7 +6,7 @@ import { useGame } from '@/context/GameContext';
 import { ownClub } from '@/game/game';
 import { DIVISIONS, divisionState, sortedTable } from '@/game/league';
 import { matchdayBudget } from '@/game/finances';
-import { accessCapacity, desiredAttendance } from '@/game/progression';
+import { accessCapacity, clubCrowdDemand } from '@/game/progression';
 import { academyAgeLimitPlayers } from '@/game/academy';
 import { ClubBadge } from './ClubBadge';
 import { AppText as Text } from './AppText';
@@ -28,7 +28,7 @@ export function HomeScreen({onOpenMatch,onOpenLeague,onOpenClub,onOpenSquad,onOp
   const atHome=fixture?.homeId===club.id;
   const opponent=fixture?game.clubs.find(team=>team.id===(atHome?fixture.awayId:fixture.homeId)):undefined;
   const budget=fixture?matchdayBudget(game,Boolean(atHome)):null;
-  const capacity=atHome?accessCapacity(game):desiredAttendance(club.fanInterest);
+  const capacity=atHome?accessCapacity(game):clubCrowdDemand(game,club);
   const attendance=budget?.attendance??0;
   const attendanceFill=capacity?Math.min(1,attendance/capacity):0;
   const injured=club.squad.filter(player=>player.injury>0).length;

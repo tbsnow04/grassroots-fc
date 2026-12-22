@@ -4,24 +4,30 @@ The latest four-division results are actual seeded outputs, not hand-entered tar
 
 ## Current four-division verification
 
-The app typecheck passed. The full unit suite passed **195/195**, and all **15/15 Playwright tests** passed against a freshly exported Expo web build at **390×664**. The responsive lineup checks also passed at 375×667, 390×550 and 390×844. The static-run screenshots are saved under ignored `generated-artifacts/playwright-results/`; a downloadable archive covers the redesigned screens and creation flow.
+The app typecheck passed. The full unit suite passed **197/197**, and all **15/15 Playwright tests** passed against a freshly exported Expo web build at **390×664**. The responsive lineup checks also passed at 375×667, 390×550 and 390×844. The 66 static-run screenshots, covering redesigned screens and the creation flow, are packaged in `generated-artifacts/grassroots-fc-screenshots.zip`.
 
-## Ground development and affordability findings (2026-12-21)
+## Ground development and affordability findings (2026-12-22)
 
-All agreed ground costs remain fixed: The Rec **£0**, The Town Ground **£250,000**, The Grand Ground **£750,000**, The Fortress **£2,500,000**, The Cathedral **£7,000,000**, and the separate women's ground **£4,000,000**. The women's ground has its own **12,000-seat** capacity. Ground loans still require a 50% deposit, add 6% total interest, and repay across five seasons.
+Ground costs are The Rec **£0**, The Town Ground **£120,000**, The Grand Ground **£750,000**, The Fortress **£2,500,000**, The Cathedral **£7,000,000**, and the separate women's ground **£4,000,000**. The women's ground has its own **12,000-seat** capacity. Ground loans require a 50% deposit, add 6% total interest, and repay across five seasons. Loans are denied only when the deposit would put cash below zero or the previous season's loss exceeds 15% of projected income.
 
 The finance benchmark uses three fixed seeds and reports these mean one-season amounts by division:
 
 | Division | Operating net | Prizes + rewards | Total cash movement |
 | --- | ---: | ---: | ---: |
-| National League | -£2,054 | £22,300 | £20,246 |
-| Division Two | -£6,226 | £34,533 | £28,308 |
-| Division One | -£16,692 | £12,667 | -£4,026 |
-| Premier Division | -£22,409 | £31,667 | £9,257 |
+| National League | -£783 | £23,300 | £22,517 |
+| Division Two | -£6,497 | £31,533 | £25,037 |
+| Division One | -£43,910 | £16,333 | -£27,577 |
+| Premier Division | -£152,620 | £60,000 | -£92,620 |
 
-In three ten-season unmanaged careers, final cash ranged from **£67,474 to £223,730**; none had negative season-end cash or a forced sale. The auto-manager keeps a **£25,000** reserve before optional spending. Its three careers ended with **£98,378**, **£22,481**, and **£82,497**, with no negative season-end cash or forced sales. None progressed beyond The Rec or reached The Fortress or The Cathedral; one career entered the top two divisions in Season 2. Starting cash is **£80,000**, while the first two required facilities cost **£60,000** together and the Town Ground loan needs a **£125,000** deposit. The Fortress target therefore misses under the current costs and loan approval rule. The prices and loan terms were not changed.
+At position 5 in a fitting ground, 100 seeded checks put base annual operating net between **£3,390 and £6,998** in all four divisions, within the ±£10,000 break-even target. Mean attendance fills **95.0% / 76.5% / 83.3% / 98.2%** of available capacity across the four divisions.
+
+The 20-season auto-manager benchmark uses a **£15,000** cash reserve. Town Ground appears in Seasons **3 / 5 / 7**; Grand Ground in **12 / 10 / 10**; Fortress in **not reached / 13 / 19**. No career ended a season in debt, but two careers each had one forced sale. Two reached the top two divisions and built Fortress 11 seasons later, one year outside the **8–10-season** target; the third did not reach Fortress in 20 seasons. No career reached the Cathedral. This remains the primary progression target that the seeded auto-manager runs do not meet. Starting cash is **£80,000**, the first two required facilities cost **£60,000** together, and a Town Ground loan needs a **£60,000** deposit.
 
 The four-step review pauses after round 14, processes contract exits and recruitment only when the player starts the next season, and can be reopened from the Club tab. “View club” dismisses the pending review without starting the season, so the player can make summer ground and facility changes first. Its steps cover final tables, objectives and ledger, awards and development, ending contracts, Academy and transfer window. The four Season Review mockup images were not present in the uploaded files, so the layout follows the written brief and existing app style rather than a pixel comparison.
+
+## Earlier project snapshots
+
+The following measurements and design notes are retained from earlier verification runs; use the current results above for the latest status.
 
 ### Badge-first club creation and kit patterns (2026-12-20)
 

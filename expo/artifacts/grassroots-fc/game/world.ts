@@ -11,6 +11,7 @@ import {
 import { MAX_SQUAD_SIZE } from './constants';
 import { surnameKeyForName } from './playerNames';
 import { randomIdentity } from './clubIdentity';
+import { aiWagesFitCrowdBudget } from './aiEconomy';
 import {
   AI_CLUB_LOCATIONS, applyStartingSquad, badgeEstText, clubNameFor, NATIONAL_LEAGUE_CLUBS,
 } from './clubCreation';
@@ -191,14 +192,16 @@ export function recruitAiClub(game:GameState,club:Club,rng:Random,division:numbe
   const squadMean=club.squad.reduce((sum,p)=>sum+p.overall,0)/Math.max(1,club.squad.length);
   const target=squadMean+(divisionTarget-squadMean)*.65;
   const log=game.aiTransfers??(game.aiTransfers=[]);
-  const sign=(position:typeof POSITIONS[number],rating:number,replacedId?:number)=>{
+  const sign=(position:typeof POSITIONS[number],rating:number,replacedId?:number,weeklyWage?:number)=>{
     const p=createPlayer(rng,game.nextId++,position,false,club.squad);
     p.age=integer(rng,22,28);
     const delta=rating-p.overall;
     ATTRIBUTES.forEach(key=>{p[key]=clamp(p[key]+delta,1,99);});
     p.overall=overallRating(p);p.potential=clamp(p.overall+integer(rng,5,13),p.overall,99);
     p.joinedSeason=game.season+1;
-    p.contract=createPlayerContract(p,game.season+1,division);
+    p.contract=createPlayerContract(p,game.season+1,division,{
+      weeklyWage:weeklyWage??weeklyWageForOverall(p.overall,division),
+    });
     club.squad.push(p);
     log.push({season:game.season,clubId:club.id,playerId:p.id,replacedId,reason:replacedId===undefined?'vacancy':'signing'});
   };
@@ -211,8 +214,10 @@ export function recruitAiClub(game:GameState,club:Club,rng:Random,division:numbe
     // the external market instead of silently downgrading surviving players.
     const out=[...club.squad].sort((a,b)=>(deficit>0?a.overall-b.overall:b.overall-a.overall)||b.age-a.age)[0]!;
     const rating=clamp(out.overall+deficit/(3-n),Math.max(40,target-12),96);
+    const nextWeeklyWage=weeklyWageForOverall(rating,division);
+    if(!aiWagesFitCrowdBudget(game,club,nextWeeklyWage,out.contract.weeklyWage))break;
     club.squad=club.squad.filter(p=>p.id!==out.id);
-    sign(out.position,rating,out.id);
+    sign(out.position,rating,out.id,nextWeeklyWage);
   }
   applyBestFitTactics(club);
 }

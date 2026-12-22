@@ -2,10 +2,11 @@ import type { GameState } from './types';
 import { gameRandom } from './random';
 import { narrowPotentialRange, potentialRangeWidth } from './players';
 import type { GroundLoan } from './types';
+import { DIVISIONS, sortedTable } from './league';
 export interface Checkpoint { id: string; label: string; kind:'stadium'|'facility'; cost?:number; effect:string;capacity?:number }
 export const PROGRESSION:Checkpoint[]=[
   {id:'stadium-rec',label:'The Rec',kind:'stadium',capacity:3000,effect:'A muddy rec with room for 3,000.'},
-  {id:'stadium-town',label:'The Town Ground',kind:'stadium',cost:250000,capacity:8000,effect:'8,000 seats, a kiosk and a louder home end.'},
+  {id:'stadium-town',label:'The Town Ground',kind:'stadium',cost:120000,capacity:8000,effect:'8,000 seats, a kiosk and a louder home end.'},
   {id:'stadium-grand',label:'The Grand Ground',kind:'stadium',cost:750000,capacity:18000,effect:'18,000 seats with room for the club to grow.'},
   {id:'stadium-fortress',label:'The Fortress',kind:'stadium',cost:2500000,capacity:32000,effect:'32,000 seats, hospitality boxes and a glass club shop.'},
   {id:'stadium-cathedral',label:'The Cathedral',kind:'stadium',cost:7000000,capacity:52000,effect:'52,000 seats, a megastore, indoor hall and club museum.'},
@@ -44,7 +45,7 @@ export const LEGACY_PROGRESSION:Checkpoint[]=[
   legacyFacility('indoorTraining','Indoor Training Facility',60000,'Adds another +20% young-player growth.'),
   legacyStadium(16),
 ];
-export const STADIUM_COSTS=[0,250000,750000,2500000,7000000,4000000] as const;
+export const STADIUM_COSTS=[0,120000,750000,2500000,7000000,4000000] as const;
 const STAGE_REQUIREMENTS:Record<number,string[]>={1:['academy','clubShop'],2:['medical','clubOffices','scouting'],3:['playerLodge']};
 export const stageRequirements=(stageIndex:number)=>STAGE_REQUIREMENTS[stageIndex]??[];
 export const hasFacility=(game:GameState,id:string) => game.facilities.includes(id);
@@ -61,11 +62,47 @@ export const stadiumCapacity=(game:GameState) => {
 };
 export const womenGroundCapacity=(game:GameState)=>game.progressIndex>=5?12000:0;
 export const accessCapacity=(game:GameState) => {
-  const effectiveStage=isGroundOpeningPending(game)?game.progressIndex-1:game.progressIndex;
-  const accessible=effectiveStage>=3?stadiumCapacity(game):Math.round(stadiumCapacity(game)*.6);
-  return Math.max(accessible,game.legacyAccessCapacityFloor??0);
+  return Math.max(stadiumCapacity(game),game.legacyAccessCapacityFloor??0);
 };
-export const desiredAttendance=(fans:number) => 1800+Math.round(fans*55);
+export const DIVISION_CROWD_BASELINES=[3000,6000,15000,35000] as const;
+export const AI_GROUND_CAPACITY_BY_DIVISION=[3000,8000,18000,32000] as const;
+export const NEW_GROUND_CROWD_BOOST=1.2;
+export const AVERAGE_TICKET_PRICE=12;
+export function desiredAttendance(fans:number,division=1,successMultiplier=1):number {
+  const baseline=DIVISION_CROWD_BASELINES[Math.max(0,Math.min(3,division))]!;
+  const interestMultiplier=.5+Math.max(0,Math.min(100,fans))/100;
+  return Math.round(baseline*interestMultiplier*successMultiplier);
+}
+export function clubCrowdDemand(game:GameState,club=game.clubs.find(item=>item.id===game.ownClubId)!,
+  includeOpeningBoost=true):number {
+  const league=game.leagues.find(item=>item.division===club.division);
+  const table=league?.table??[];
+  const ordered=table.length?sortedTable(table):[];
+  const standing=ordered.findIndex(row=>row.clubId===club.id);
+  const position=standing<0?(table.length+1)/2:standing+1;
+  const midpoint=(table.length+1)/2;
+  const successMultiplier=1+(midpoint-position)*.05;
+  const openingBoost=includeOpeningBoost&&club.id===game.ownClubId
+    &&game.groundOpeningSeason===game.season?NEW_GROUND_CROWD_BOOST:1;
+  return desiredAttendance(club.fanInterest,club.division,successMultiplier*openingBoost);
+}
+export function projectedGroundIncome(game:GameState,stageIndex:number):number {
+  const club=game.clubs.find(item=>item.id===game.ownClubId)!;
+  const nextCapacity=stageIndex>=0&&stageIndex<5
+    ?Math.max(stageCapacity(stageIndex),game.legacyCapacityFloor??0)
+    :stadiumCapacity(game);
+  const demand=clubCrowdDemand(game,club,false)*NEW_GROUND_CROWD_BOOST;
+  const homeAttendance=Math.min(demand,nextCapacity);
+  const multiplier=DIVISIONS[club.division]!.incomeMultiplier;
+  const offices=hasFacility(game,'clubOffices');
+  const projectedShopLevel=Math.max(game.shopLevel,stageIndex>=4?3:stageIndex>=3?2:stageIndex>=1?1:0);
+  const shopIncome=[0,2400,4800,7200][Math.min(3,projectedShopLevel)]??0;
+  const shop=ownsShop(game)?shopIncome*multiplier:0;
+  const sponsorship=(1400+club.fanInterest*15)*multiplier*(offices?1.15:1);
+  const homeTickets=homeAttendance*AVERAGE_TICKET_PRICE*multiplier*(offices?1.09:1);
+  const awayTickets=demand*.15*AVERAGE_TICKET_PRICE*multiplier*(offices?1.09:1);
+  return Math.round(7*(homeTickets+awayTickets+2*sponsorship+2*shop));
+}
 /** fill is occupied/capacity. Returns the existing 0..2 ground-bonus units. */
 export const stadiumHomeBonus=(fill:number,tier:number)=>(fill>=.95?1:fill>=.5?.5:0)+(tier>=3?1:0);
 export function progressionCost(index:number):number {
@@ -81,6 +118,7 @@ export type GroundPayment='full'|'loan';
 export interface LoanEligibility {
   approved:boolean;reason:string;deposit:number;principal:number;interest:number;annualPayment:number;
   annualRepayments:number;lastSeasonIncome:number;lastSeasonCashChange:number;
+  projectedAnnualIncome:number;projectedLossRatio:number;
 }
 export function loanEligibility(game:GameState,stageIndex=game.progressIndex+1):LoanEligibility {
   const price=progressionCost(stageIndex),principal=Math.round(price/2),deposit=price-principal;
@@ -88,16 +126,19 @@ export function loanEligibility(game:GameState,stageIndex=game.progressIndex+1):
   const annualPayment=Math.floor(totalRepayment/5);
   const lastSeasonIncome=game.summaries.at(-1)?.totalIncome??0;
   const lastSeasonCashChange=game.lastSeasonReview?.cashChange??0;
+  const projectedAnnualIncome=projectedGroundIncome(game,stageIndex);
+  const projectedLossRatio=projectedAnnualIncome>0
+    ?Math.max(0,-lastSeasonCashChange)/projectedAnnualIncome
+    :lastSeasonCashChange<0?Number.POSITIVE_INFINITY:0;
   const annualRepayments=game.groundLoans.filter(loan=>loan.paymentsRemaining>0)
     .reduce((sum,loan)=>sum+loan.annualPayment,0)+annualPayment;
   let reason='Approved';
-  if(!game.lastSeasonReview)reason='Complete a season before applying.';
-  else if(lastSeasonCashChange<0)reason='Your club lost money last season.';
-  else if(annualRepayments>lastSeasonIncome*.25)reason='Repayments would exceed 25% of last season’s income.';
-  else if(game.cash<deposit)reason=`You need ${deposit.toLocaleString('en-GB')} for the 50% deposit.`;
+  if(game.cash-deposit<0)reason=`The ${moneyText(deposit)} deposit would leave the club below £0.`;
+  else if(projectedLossRatio>.15)reason=`Last season’s loss was more than 15% of projected income (${Math.round(projectedLossRatio*100)}%).`;
   return {approved:reason==='Approved',reason,deposit,principal,interest,annualPayment,
-    annualRepayments,lastSeasonIncome,lastSeasonCashChange};
+    annualRepayments,lastSeasonIncome,lastSeasonCashChange,projectedAnnualIncome,projectedLossRatio};
 }
+function moneyText(value:number):string{return value.toLocaleString('en-GB');}
 export function buildGround(game:GameState,payment:GroundPayment):void {
   if(game.cash<0) throw new Error('The board has frozen development spending while the club is in debt.');
   const index=game.progressIndex+1, entry=PROGRESSION[index];

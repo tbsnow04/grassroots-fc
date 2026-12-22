@@ -48,7 +48,7 @@ async function openGround(browser:Browser,save:string,reducedMotion=false) {
   }
   await page.getByTestId('nav-club').waitFor();
   await page.getByTestId('nav-club').click();
-  await page.getByTestId('nav-ground').click();
+  await page.getByTestId('ground-tab-ground').click();
   await expect(page.getByTestId('ground-stadium-stage')).toBeVisible();
   await page.waitForTimeout(600);
   return {context,page};
@@ -58,9 +58,25 @@ test('ground, summer build, loan, and facilities screens match the compact layou
   test.setTimeout(120_000);
   const traditional=await openGround(browser,groundSave('Traditional'));
   await expect(traditional.page.getByText('TRADITIONAL · STAGE 3 OF 5')).toBeVisible();
+  await expect(traditional.page.getByText('Saved on this device')).toHaveCount(0);
   await traditional.page.screenshot({path:testInfo.outputPath('ground-traditional-390x664.png')});
-  await traditional.page.getByTestId('ground-hotspot-main-stand').click();
-  await expect(traditional.page.getByText('Ground detail · Main stand')).toBeVisible();
+  await expect(traditional.page.getByTestId('ground-hotspot-main-stand')).toHaveCount(0);
+  await traditional.page.getByTestId('ground-hotspot-academy').click();
+  await expect(traditional.page.getByText('Ground detail · Youth academy')).toBeVisible();
+  await traditional.page.getByTestId('ground-tab-finances').click();
+  await expect(traditional.page.getByText('Venue costs per matchday')).toBeVisible();
+  await traditional.page.screenshot({path:testInfo.outputPath('club-finances-390x664.png'),fullPage:true});
+  await traditional.page.getByTestId('ground-tab-club').click();
+  await traditional.page.screenshot({path:testInfo.outputPath('club-overview-390x664.png')});
+  await traditional.page.getByTestId('nav-settings').click();
+  await expect(traditional.page.getByText('Saved on this device')).toBeVisible();
+  await traditional.page.screenshot({path:testInfo.outputPath('club-settings-390x664.png')});
+  await traditional.page.getByTestId('new-game').click();
+  await expect(traditional.page.getByTestId('confirm-new-game')).toBeVisible();
+  await traditional.page.screenshot({path:testInfo.outputPath('club-settings-new-game-confirm-390x664.png')});
+  await traditional.page.getByTestId('new-game').click();
+  await traditional.page.getByTestId('nav-club').click();
+  await traditional.page.getByTestId('ground-tab-ground').click();
   await traditional.page.getByTestId('ground-tab-facilities').click();
   await expect(traditional.page.getByTestId('facility-row-playerLodge')).toBeVisible();
   await traditional.page.screenshot({path:testInfo.outputPath('ground-facilities-390x664.png'),fullPage:true});
@@ -80,7 +96,6 @@ test('ground, summer build, loan, and facilities screens match the compact layou
   await women.page.waitForTimeout(600);
   await women.page.screenshot({path:testInfo.outputPath('ground-womens-build-390x664.png'),fullPage:true});
   await women.page.getByTestId('ground-build-full').click();
-  await women.page.getByTestId('ground-build-back').click();
   await expect(women.page.getByTestId('womens-ground-panel')).toBeVisible();
   await expect(women.page.getByLabel('Parkland women’s ground aerial view')).toBeVisible();
   await women.page.getByTestId('womens-ground-panel').scrollIntoViewIfNeeded();
@@ -107,11 +122,11 @@ test('ground, summer build, loan, and facilities screens match the compact layou
   await summer.page.screenshot({path:testInfo.outputPath('ground-finances-loan-390x664.png'),fullPage:true});
   await summer.context.close();
 
-  const refused=await openGround(browser,groundSave('Traditional',true,-1));
+  const refused=await openGround(browser,groundSave('Traditional',true,-1_000_000));
   await refused.page.getByTestId('ground-plan-summer-build').click();
   await refused.page.getByTestId('ground-open-loan').click();
   await expect(refused.page.getByText('NOT APPROVED')).toBeVisible();
-  await expect(refused.page.getByText('Your club lost money last season.')).toBeVisible();
+  await expect(refused.page.getByText(/more than 15% of projected income/)).toBeVisible();
   await refused.page.waitForTimeout(600);
   await refused.page.screenshot({path:testInfo.outputPath('ground-loan-refused-390x664.png'),fullPage:true});
   await refused.context.close();

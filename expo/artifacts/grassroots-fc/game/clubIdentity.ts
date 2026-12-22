@@ -2,9 +2,8 @@
 // Render with react-native-svg's <SvgXml xml={...} width={..} height={..} />.
 // Pure TypeScript, no React. Matches the "Club Creation Mockups" canvas exactly.
 //
-// CREDIT REQUIRED: most badge symbols are from Game-icons.net (https://game-icons.net),
-// licensed CC BY 3.0. Show "Symbols by Game-icons.net (CC BY 3.0)" on a credits/about screen.
-// castle, rose, anchor, star, ship and hammers are original drawings (no credit needed).
+// Legacy third-party symbols remain supported for older saves; Settings shows their
+// attribution only when one of those legacy symbols is still in use.
 import { halftoneDotGrid } from './colorMath';
 
 export const COLOURS = {
@@ -241,6 +240,9 @@ export function socksSvg(k: Kit): string {
 
 // ---------- BADGES ----------
 /** One symbol centred on 0,0 in a ~46-unit box. c = symbol colour, f = field colour. */
+export function usesThirdPartyBadgeSymbol(symbol:string):boolean {
+  return Object.prototype.hasOwnProperty.call(GAME_ICONS,symbol);
+}
 export function symbolSvg(sym: string, c: string, f: string): string {
   const body = GAME_ICONS[sym];
   if (body) {
@@ -358,6 +360,6 @@ export function randomIdentity(rng: () => number, name: string, est?: string): {
     shortsFollowShirt: true, socksFollowShirt: true,
   };
   const metal = s === COLOURS.white || s === COLOURS.amber || s === COLOURS.yellow ? s : COLOURS.amber;
-  const badge: Badge = { shape: pick(BADGE_SHAPES), symbol: pick(SYMBOLS).id, background: rng() < 0.5 ? 'plain' : pick(BADGE_BACKGROUNDS), field: m, second: s, metal, name, est };
+  const badge: Badge = { shape: pick(BADGE_SHAPES), symbol: pick(BADGE_EMBLEMS).id, background: rng() < 0.5 ? 'plain' : pick(BADGE_BACKGROUNDS), field: m, second: s, metal, name, est };
   return { home, away, badge };
 }

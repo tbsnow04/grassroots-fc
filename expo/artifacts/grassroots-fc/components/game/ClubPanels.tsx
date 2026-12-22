@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Image, Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { Image, Modal, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import Animated, { FadeInUp, SlideInLeft, SlideInRight, ZoomIn, useAnimatedStyle, useReducedMotion, useSharedValue, withSequence, withTiming } from 'react-native-reanimated';
 import { useGame } from '@/context/GameContext';
@@ -10,7 +10,7 @@ import { academyWages } from '@/game/academy';
 import { averageAge } from '@/game/players';
 import { startingXI, teamStrength } from '@/game/lineup';
 import {
-  buildFacility, buildGround, desiredAttendance, FACILITIES, loanEligibility,
+  buildFacility, buildGround, clubCrowdDemand, FACILITIES, loanEligibility,
   ownsShop, PROGRESSION, progressionCost, stageRequirements, stadiumCapacity,
   womenGroundCapacity,
 } from '@/game/progression';
@@ -329,17 +329,18 @@ export function FinancesPanel() {
   duplicateSurnamePlayerIds([...own.squad,...game.academy.players,...game.academy.candidates,...game.market.map(item=>item.player)])
     .forEach(id=>duplicateIds.add(id));
   return <>
-    <Panel title="Club finances">
+    <Panel>
       <Line label="Available cash" value={money(game.cash)}/>
       <Line label="Operating net this season" value={money(game.totals.operatingNet)}/>
       <Line label="Wages per matchday" value={money(home.wages)}/>
+      <Line label="Venue costs per matchday" value={money(home.operatingCosts)}/>
       <Line label="Academy payroll per matchday" value={money(academyWages(game))}/>
       <Line label="Projected home / away net" value={`${money(home.net)} / ${money(away.net)}`}/>
       <Line label="14-round net at current levels" value={money(7*(home.net+away.net))}/>
       <Line label="Projected season-end balance" value={money(projectedSeasonEndBalance(game))}/>
       <Line label="Mid-table prize at current division" value={money(prizeMoney(game.division,5))}/>
       {game.summaries.at(-1)?.forcedSale&&<Line label="Last board-forced sale" value={formatPlayerNamesInText(game.summaries.at(-1)!.forcedSale!,nameRecords,duplicateIds)}/>}
-      <Note>Projection uses current fan demand, squad costs and a mid-table prize; it excludes transfers, upgrades and any promotion bonus.</Note>
+      <Note>Venue costs scale with a division-average ground and squad budget. Projection uses current fan demand and a mid-table prize; it excludes transfers, upgrades and any promotion bonus.</Note>
       <Note>Income, wages and prizes scale by division; the wage spread is moderated so mid-table budgets stay predictable.</Note>
     </Panel>
     {game.groundLoans.length>0&&<Panel title="Ground loans">
@@ -358,10 +359,10 @@ export function FinancesPanel() {
     </Panel>
   </>;
 }
-export function GroundPanel({onOpenClub,onOpenFinances}:{onOpenClub?:()=>void;onOpenFinances?:()=>void}) {
+export function GroundPanel() {
   const {game,act}=useGame();
   const reduceMotion=useReducedMotion();
-  const [screen,setScreen]=useState<'club'|'ground'|'build'|'loan'|'facilities'|'finances'>('ground');
+  const [sheet,setSheet]=useState<'build'|'loan'|null>(null);
   const [selectedHotspot,setSelectedHotspot]=useState<string|null>(null);
   if(!game)return null;
   const club=ownClub(game);
@@ -370,7 +371,7 @@ export function GroundPanel({onOpenClub,onOpenFinances}:{onOpenClub?:()=>void;on
   const entry=PROGRESSION[Math.min(game.progressIndex,4)]??PROGRESSION[0]!;
   const next=PROGRESSION[game.progressIndex+1];
   const capacity=stadiumCapacity(game);
-  const demand=desiredAttendance(club.fanInterest);
+  const demand=clubCrowdDemand(game,club);
   const attendance=Math.min(demand,capacity);
   const fullness=capacity?Math.round(attendance/capacity*100):0;
   const nextIndex=game.progressIndex+1;
@@ -381,34 +382,11 @@ export function GroundPanel({onOpenClub,onOpenFinances}:{onOpenClub?:()=>void;on
   const loan=next?loanEligibility(game,nextIndex):null;
   const buildAvailable=Boolean(next&&game.seasonReviewPending&&game.groundBuildSeason!==game.season
     &&missing.length===0&&game.cash>=0);
-  const tabs=[
-    {id:'club' as const,label:'Club'},
-    {id:'ground' as const,label:'Ground'},
-    {id:'facilities' as const,label:'Facilities'},
-    {id:'finances' as const,label:'Finances'},
-  ];
-  const hotSpots=GROUND_HOTSPOTS[style]?.[stage]??GROUND_HOTSPOTS[style]?.[1]??[];
+  const hotSpots=(GROUND_HOTSPOTS[style]?.[stage]??GROUND_HOTSPOTS[style]?.[1]??[])
+    .filter(item=>game.facilities.includes(item.id));
   return <>
-    <Animated.View entering={reduceMotion?undefined:FadeInUp.duration(320)} style={styles.groundHeader}>
-      <View style={styles.groundHeaderCopy}>
-        <Text style={styles.groundHeaderKicker}>{style.toLocaleUpperCase('en-GB')} · STAGE {stage} OF 5</Text>
-        <Text style={styles.groundHeaderTitle}>{entry.label}</Text>
-      </View>
-      <Text style={styles.groundHeaderCash}>{money(game.cash)}</Text>
-    </Animated.View>
-    <View style={styles.groundTabs} accessibilityRole="tablist">
-      {tabs.map(tab=><Pressable key={tab.id} testID={`ground-tab-${tab.id}`} accessibilityRole="tab"
-        accessibilityState={{selected:screen===tab.id}} onPress={()=>{
-          if(tab.id==='club'){onOpenClub?.();return;}
-          if(tab.id==='finances'){onOpenFinances?.();return;}
-          setScreen(tab.id);
-        }}
-        style={[styles.groundTab,screen===tab.id&&styles.groundTabSelected]}>
-        <Text style={[styles.groundTabText,screen===tab.id&&styles.groundTabTextSelected]}>{tab.label}</Text>
-      </Pressable>)}
-    </View>
-    {screen==='ground'&&<Animated.View entering={reduceMotion?undefined:FadeInUp.delay(50).duration(320)}>
-      <Panel title={entry.label}>
+    <Animated.View entering={reduceMotion?undefined:FadeInUp.duration(320)}>
+      <Panel>
         <View testID="ground-stadium-stage" accessibilityLabel={`${entry.label}, stage ${stage} of 5`}
           style={styles.stadiumPhotoFrame}>
           <Image source={stadiumImage(style,stage)} resizeMode="cover" style={styles.stadiumPhoto}
@@ -455,7 +433,7 @@ export function GroundPanel({onOpenClub,onOpenFinances}:{onOpenClub?:()=>void;on
           })}
         </View>}
         {next&&<Button title={`Plan summer build · ${money(nextCost)}`}
-          secondary id="ground-plan-summer-build" onPress={()=>setScreen('build')}/>}
+          secondary id="ground-plan-summer-build" onPress={()=>setSheet('build')}/>}
         {game.groundOpeningSeason===game.season&&!game.groundOpened&&
           <Note>The new ground opens at your first home match this season.</Note>}
         <Note>{selectedHotspot?`Ground detail · ${hotSpots.find(item=>item.id===selectedHotspot)?.label}`:'Tap a marker to explore the ground.'}</Note>
@@ -465,9 +443,19 @@ export function GroundPanel({onOpenClub,onOpenFinances}:{onOpenClub?:()=>void;on
           accessibilityLabel={`${style} women’s ground aerial view`}/>
         <Line label="Separate capacity" value={`${womenGroundCapacity(game).toLocaleString('en-GB')} seats`}/>
       </Panel>}
-    </Animated.View>}
-    {screen==='build'&&<Animated.View entering={reduceMotion?undefined:FadeInUp.duration(320)}><Panel title="Build in the summer">
-      <Button title="Back to ground" secondary id="ground-build-back" onPress={()=>setScreen('ground')}/>
+    </Animated.View>
+    <Modal visible={sheet==='build'} transparent animationType="slide" onRequestClose={()=>setSheet(null)}>
+      <View style={styles.sheetBackdrop}>
+        <Pressable style={StyleSheet.absoluteFill} accessibilityRole="button" accessibilityLabel="Close summer build"
+          onPress={()=>setSheet(null)}/>
+        <Animated.View style={styles.actionSheet}>
+          <View style={styles.sheetHandle}/>
+          <View style={styles.sheetHeading}>
+            <Text style={styles.sheetTitle}>Build in the summer</Text>
+            <Pressable testID="ground-build-close" accessibilityRole="button" accessibilityLabel="Close"
+              onPress={()=>setSheet(null)} style={styles.sheetClose}><Feather name="x" size={compact(18)} color={colors.light.primary}/></Pressable>
+          </View>
+          <ScrollView style={styles.sheetScroll} contentContainerStyle={styles.sheetContent} showsVerticalScrollIndicator>
       {next?<>
         <View style={styles.buildImagePair}>
           <View style={styles.buildImageColumn}>
@@ -498,13 +486,26 @@ export function GroundPanel({onOpenClub,onOpenFinances}:{onOpenClub?:()=>void;on
         {game.cash<0&&<Note>The board has frozen development spending until the balance is positive.</Note>}
         <Button title={`Build in full · ${money(nextCost)}`} id="ground-build-full"
           disabled={!buildAvailable||game.cash<nextCost}
-          onPress={()=>act(nextGame=>buildGround(nextGame,'full'))}/>
+          onPress={()=>{if(act(nextGame=>buildGround(nextGame,'full')))setSheet(null);}}/>
         <Button title="See bank loan" secondary id="ground-open-loan"
-          disabled={!next} onPress={()=>setScreen('loan')}/>
+          disabled={!next} onPress={()=>setSheet('loan')}/>
       </>:<Note>The Cathedral is complete. Your ground is fully developed.</Note>}
-    </Panel></Animated.View>}
-    {screen==='loan'&&<Animated.View entering={reduceMotion?undefined:FadeInUp.duration(320)}><Panel title="Bank loan">
-      <Button title="Back to summer build" secondary id="ground-loan-back" onPress={()=>setScreen('build')}/>
+          </ScrollView>
+        </Animated.View>
+      </View>
+    </Modal>
+    <Modal visible={sheet==='loan'} transparent animationType="slide" onRequestClose={()=>setSheet(null)}>
+      <View style={styles.sheetBackdrop}>
+        <Pressable style={StyleSheet.absoluteFill} accessibilityRole="button" accessibilityLabel="Close bank loan"
+          onPress={()=>setSheet(null)}/>
+        <Animated.View style={styles.actionSheet}>
+          <View style={styles.sheetHandle}/>
+          <View style={styles.sheetHeading}>
+            <Text style={styles.sheetTitle}>Bank loan</Text>
+            <Pressable testID="ground-loan-close" accessibilityRole="button" accessibilityLabel="Close"
+              onPress={()=>setSheet(null)} style={styles.sheetClose}><Feather name="x" size={compact(18)} color={colors.light.primary}/></Pressable>
+          </View>
+          <ScrollView style={styles.sheetScroll} contentContainerStyle={styles.sheetContent} showsVerticalScrollIndicator>
       {next&&loan?<>
         <Text style={s.text}>A five-year ground loan covers half the build price. The other half is paid up front.</Text>
         <Line label="Build price" value={money(nextCost)}/>
@@ -519,13 +520,24 @@ export function GroundPanel({onOpenClub,onOpenFinances}:{onOpenClub?:()=>void;on
           <Text style={s.note}>{loan.reason}</Text>
         </View>
         <Button title={`Build with loan · ${money(loan.deposit)} deposit`} id="ground-build-loan"
-          disabled={!buildAvailable||!loan.approved} onPress={()=>act(nextGame=>buildGround(nextGame,'loan'))}/>
+          disabled={!buildAvailable||!loan.approved}
+          onPress={()=>{if(act(nextGame=>buildGround(nextGame,'loan')))setSheet(null);}}/>
         {!game.seasonReviewPending&&<Note>Loan applications are available during the summer break.</Note>}
         {game.groundBuildSeason===game.season&&<Note>This summer’s ground build is already complete.</Note>}
-        <Note>Approval uses last season’s cash result and income, existing repayments, and the deposit available now.</Note>
+        <Note>Approval uses the new ground’s projected income, last season’s cash result, and the deposit available now.</Note>
       </>:<Note>There is no further ground build to finance.</Note>}
-    </Panel></Animated.View>}
-    {screen==='facilities'&&<Animated.View entering={reduceMotion?undefined:FadeInUp.duration(320)}><Panel title="Club facilities">
+          </ScrollView>
+        </Animated.View>
+      </View>
+    </Modal>
+  </>;
+}
+
+export function FacilitiesPanel() {
+  const {game,act}=useGame();
+  const reduceMotion=useReducedMotion();
+  if(!game)return null;
+  return <Animated.View entering={reduceMotion?undefined:FadeInUp.duration(320)}><Panel>
       <Line label="Club shop" value={ownsShop(game)?`Level ${game.shopLevel} · open`:'Not built'}/>
       <Note>Build facilities independently of the ground. Each facility can be owned once.</Note>
       {FACILITIES.map((facility,index)=>{
@@ -544,18 +556,17 @@ export function GroundPanel({onOpenClub,onOpenFinances}:{onOpenClub?:()=>void;on
         </Animated.View>;
       })}
       {game.cash<0&&<Note>The board has frozen facility spending until the balance is positive.</Note>}
-    </Panel></Animated.View>}
-  </>;
+  </Panel></Animated.View>;
 }
 
 type GroundHotspot={id:string;label:string;x:number;y:number};
 const hotspotSet:Record<number,GroundHotspot[]>={
-  1:[{id:'pitch',label:'Pitch',x:48,y:49},{id:'turnstiles',label:'Turnstiles',x:17,y:72}],
-  2:[{id:'pitch',label:'Pitch',x:48,y:48},{id:'main-stand',label:'Main stand',x:68,y:68},{id:'kiosk',label:'Kiosk',x:18,y:67}],
-  3:[{id:'pitch',label:'Pitch',x:48,y:47},{id:'main-stand',label:'Main stand',x:68,y:68},{id:'home-end',label:'Home end',x:48,y:20}],
-  4:[{id:'pitch',label:'Pitch',x:48,y:47},{id:'hospitality',label:'Hospitality',x:68,y:68},{id:'club-shop',label:'Club shop',x:18,y:67}],
-  5:[{id:'pitch',label:'Pitch',x:48,y:47},{id:'megastore',label:'Megastore',x:18,y:67},{id:'indoor-hall',label:'Indoor hall',x:76,y:22}],
-  6:[{id:'pitch',label:'Pitch',x:47,y:46},{id:'main-stand',label:'Main stand',x:68,y:68},{id:'women-ground',label:'Women’s ground',x:18,y:67}],
+  1:[{id:'trainingPitch',label:'Training ground',x:75,y:20},{id:'academy',label:'Youth academy',x:77,y:42},{id:'clubShop',label:'Club shop',x:18,y:69}],
+  2:[{id:'trainingPitch',label:'Training ground',x:76,y:20},{id:'academy',label:'Youth academy',x:77,y:42},{id:'clubShop',label:'Club shop',x:18,y:69},{id:'clubOffices',label:'Offices',x:78,y:72},{id:'medical',label:'Medical',x:24,y:32},{id:'scouting',label:'Scouting',x:48,y:78}],
+  3:[{id:'trainingPitch',label:'Training ground',x:76,y:20},{id:'academy',label:'Youth academy',x:77,y:42},{id:'clubShop',label:'Club shop',x:18,y:69},{id:'clubOffices',label:'Offices',x:78,y:72},{id:'medical',label:'Medical',x:24,y:32},{id:'scouting',label:'Scouting',x:48,y:78},{id:'playerLodge',label:'Player lodge',x:32,y:25}],
+  4:[{id:'trainingPitch',label:'Training ground',x:76,y:20},{id:'academy',label:'Youth academy',x:77,y:42},{id:'clubShop',label:'Club shop',x:18,y:69},{id:'clubOffices',label:'Offices',x:78,y:72},{id:'medical',label:'Medical',x:24,y:32},{id:'scouting',label:'Scouting',x:48,y:78},{id:'playerLodge',label:'Player lodge',x:32,y:25}],
+  5:[{id:'trainingPitch',label:'Training ground',x:76,y:20},{id:'academy',label:'Youth academy',x:77,y:42},{id:'clubShop',label:'Club shop',x:18,y:69},{id:'clubOffices',label:'Offices',x:78,y:72},{id:'medical',label:'Medical',x:24,y:32},{id:'scouting',label:'Scouting',x:48,y:78},{id:'playerLodge',label:'Player lodge',x:32,y:25},{id:'indoorTraining',label:'Indoor hall',x:82,y:25},{id:'clubMuseum',label:'Club museum',x:26,y:49},{id:'megastore',label:'Megastore',x:18,y:69}],
+  6:[{id:'trainingPitch',label:'Training ground',x:76,y:20},{id:'academy',label:'Youth academy',x:77,y:42},{id:'clubShop',label:'Club shop',x:18,y:69},{id:'clubOffices',label:'Offices',x:78,y:72},{id:'medical',label:'Medical',x:24,y:32},{id:'scouting',label:'Scouting',x:48,y:78},{id:'playerLodge',label:'Player lodge',x:32,y:25},{id:'indoorTraining',label:'Indoor hall',x:82,y:25},{id:'clubMuseum',label:'Club museum',x:26,y:49},{id:'megastore',label:'Megastore',x:18,y:69}],
 };
 const hotspotOffsets:Record<GroundStyle,{x:number;y:number}>={
   Traditional:{x:0,y:0},Industrial:{x:3,y:-2},Modern:{x:-2,y:3},Coastal:{x:2,y:2},
@@ -616,6 +627,18 @@ const styles=StyleSheet.create({
   imageCaption:{fontSize:compact(8),fontWeight:'800',letterSpacing:.5,color:colors.light.mutedForeground},
   loanDecision:{padding:compact(10),borderRadius:compact(10),backgroundColor:colors.light.secondary,gap:compact(3)},
   loanDecisionTitle:{fontSize:compact(10),fontWeight:'800',letterSpacing:.8},
+  sheetBackdrop:{flex:1,justifyContent:'flex-end',backgroundColor:'rgba(8,17,34,.56)'},
+  actionSheet:{maxHeight:'88%',backgroundColor:colors.light.background,borderTopLeftRadius:compact(22),
+    borderTopRightRadius:compact(22),paddingTop:compact(8),paddingHorizontal:compact(14),paddingBottom:compact(10)},
+  sheetHandle:{alignSelf:'center',width:compact(42),height:compact(4),borderRadius:compact(4),
+    backgroundColor:colors.light.border,marginBottom:compact(8)},
+  sheetHeading:{minHeight:compact(48),flexDirection:'row',alignItems:'center',justifyContent:'space-between',
+    gap:compact(8),paddingBottom:compact(6)},
+  sheetTitle:{fontFamily:'Fraunces_600SemiBold',fontSize:compact(21),color:colors.light.foreground},
+  sheetClose:{width:44,height:44,alignItems:'center',justifyContent:'center',borderRadius:compact(12),
+    backgroundColor:colors.light.secondary},
+  sheetScroll:{flexGrow:0},
+  sheetContent:{gap:compact(7),paddingBottom:compact(12)},
   nextMatchTeams:{width:'100%',flexDirection:'row',flexWrap:'nowrap',alignItems:'center',gap:colors.space[1]},
   matchStage:{position:'relative',overflow:'hidden',minHeight:compact(260),borderRadius:compact(16),padding:compact(14),alignItems:'center',justifyContent:'flex-start'},
   matchStageAway:{position:'absolute',top:0,right:0,bottom:0,width:'52%',opacity:.88},

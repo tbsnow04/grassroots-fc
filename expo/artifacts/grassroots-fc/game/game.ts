@@ -9,7 +9,7 @@ import { applyTableResult, countMatch, createSchedule, divisionState, emptyMatch
 import { applyHalftimeSubstitutions, simulateFirstHalf, simulateMatch, simulateSecondHalf } from './sim';
 import { applyFinances, STARTING_CASH } from './finances';
 import {
-  buildFacility as buildProgressionFacility, desiredAttendance, hasFacility, migrateLegacyDevelopment,
+  buildFacility as buildProgressionFacility, clubCrowdDemand, hasFacility, migrateLegacyDevelopment,
   openGroundAtHomeMatch, playerLodgeRatingBoost, settleGroundLoanRepayments,
   stadiumCapacity, stadiumTier, stadiumHomeBonus,
 } from './progression';
@@ -33,7 +33,7 @@ import {
   recordLoanRound, releaseUndecidedAcademyCandidates, rolloverAcademy,
 } from './academy';
 
-export const emptyTotals=():SeasonTotals=>({...emptyMatchTotals(),operatingNet:0,totalIncome:0,totalWages:0});
+export const emptyTotals=():SeasonTotals=>({...emptyMatchTotals(),operatingNet:0,totalIncome:0,totalWages:0,totalOperatingCosts:0});
 export const ownClub=(game:GameState) => game.clubs.find(c=>c.id===game.ownClubId)!;
 export function buildFacility(game:GameState,id:string):number {
   const cost=buildProgressionFacility(game,id);
@@ -149,7 +149,7 @@ export function beginRoundToHalfTime(game:GameState):void {
       let bonus=0;
       if(home.id===game.ownClubId) {
         openGroundAtHomeMatch(game,home.id);
-        const fill=Math.min(1,desiredAttendance(home.fanInterest)/stadiumCapacity(game));
+        const fill=Math.min(1,clubCrowdDemand(game,home)/stadiumCapacity(game));
         bonus=stadiumHomeBonus(fill,stadiumTier(game));
       }
       const match=simulateFirstHalf(home,away,rng,bonus);
@@ -240,7 +240,7 @@ export function playRound(game:GameState,deferRollover=false):void {
     let bonus=0;
     if(home.id===game.ownClubId) {
       openGroundAtHomeMatch(game,home.id);
-      const fill=Math.min(1,desiredAttendance(home.fanInterest)/stadiumCapacity(game));
+        const fill=Math.min(1,clubCrowdDemand(game,home)/stadiumCapacity(game));
       bonus=stadiumHomeBonus(fill,stadiumTier(game));
     }
     const result=simulateMatch(home,away,rng,bonus);
@@ -538,7 +538,8 @@ export function migrateLegacyGame(old:LegacyGameState):any {
     const ledger=old.ledger.filter(e=>e.season===season);
     const totalWages=-ledger.filter(e=>e.description==='Matchday wages').reduce((s,e)=>s+e.amount,0);
     const totalIncome=ledger.filter(e=>['Home ticket receipts','Away allocation','Sponsorship & commercial','Club Store'].includes(e.description)).reduce((s,e)=>s+e.amount,0);
-    return {totalIncome,totalWages};
+    const totalOperatingCosts=-ledger.filter(e=>e.description==='Venue operating costs').reduce((s,e)=>s+e.amount,0);
+    return {totalIncome,totalWages,totalOperatingCosts};
   };
   const game:any={...rest,...development,version:6,clubs:[],leagues:[],freeAgents:[],shortlist:[],derbyHistory:[],
     transferBids:[],incomingBids:[],preContracts:[],

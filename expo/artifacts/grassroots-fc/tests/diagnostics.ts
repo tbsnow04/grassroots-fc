@@ -10,21 +10,21 @@ import {
 const report=runDebug(10,20261202),autoManager=runAutoManagerDebug(10,20261202),mismatch=runMismatch(5000,500015);
 const nationalLeagueSolvency=runRelegatedNationalLeagueSolvencyCheck(20261235,10);
 const potentialRange=runPotentialRangeValidation(5000,20261240);
-const stadiumFinance=runStadiumFinanceBenchmark([20261241,20261242,20261243],10);
+const stadiumFinance=runStadiumFinanceBenchmark([20261241,20261242,20261243],20);
 console.info('UNMANAGED_NO_ACTION_10_SEASONS');
 console.info(`seed=${report.seed} seasons=${report.seasons} clubs=32 divisions=4 matches=${report.games} goals=${report.goals}`);
 console.info(`goals_per_match=${report.goalsPerMatch.toFixed(6)} home=${report.homeWinPct.toFixed(4)}% draw=${report.drawPct.toFixed(4)}% away=${report.awayWinPct.toFixed(4)}%`);
-console.info('Season | Division | Pos | Age | Cash | Income | Wages | Debt warning | Forced sale | Games NL/D2/D1/Premier | Top 3 AI by final position (squad OVR)');
+console.info('Season | Division | Pos | Age | Cash | Income | Wages | Venue costs | Debt warning | Forced sale | Games NL/D2/D1/Premier | Top 3 AI by final position (squad OVR)');
 for(const r of report.rows) console.info([
   r.season,DIVISIONS[r.division]!.name,r.position,r.averageAge.toFixed(2),r.cash,r.totalIncome,r.totalWages,
-  r.debtWarning?'YES':'no',r.forcedSale??'none',
+  r.totalOperatingCosts,r.debtWarning?'YES':'no',r.forcedSale??'none',
   r.divisionStats.map(d=>d.games).join('/'),r.topAiClubs.map(c=>`${c.name} [${c.clubId}] ${c.overall.toFixed(2)}`).join('; '),
 ].join(' | '));
 console.info(`AUTO_MANAGER_10_SEASONS seed=${autoManager.seed} renewals=${autoManager.renewals}`);
-console.info('Season | Division | Pos | Renewals | Age | Cash | Income | Wages | Operating net');
+console.info('Season | Division | Pos | Renewals | Age | Cash | Income | Wages | Venue costs | Operating net');
 for(const [index,r] of autoManager.rows.entries())console.info([
   r.season,DIVISIONS[r.division]!.name,r.position,autoManager.renewalsBySeason[index],r.averageAge.toFixed(2),r.cash,
-  r.totalIncome,r.totalWages,r.operatingNet,
+  r.totalIncome,r.totalWages,r.totalOperatingCosts,r.operatingNet,
 ].join(' | '));
 console.info('ORIGINAL_SEVEN_AI_PERSISTENCE: club-id name | S1..S10 squad OVR (division)');
 for(let i=1;i<=7;i++) {
@@ -35,7 +35,7 @@ console.info('MISMATCH_5000');
 console.info(JSON.stringify(mismatch,null,2));
 console.info('POTENTIAL_RANGE_VALIDATION_5000_REAL_CANDIDATES');
 console.info(JSON.stringify(potentialRange,null,2));
-console.info('STADIUM_FINANCE_BENCHMARK_3_SEEDS_10_SEASONS');
+console.info('STADIUM_FINANCE_BENCHMARK_3_SEEDS_20_SEASONS');
 console.info(stadiumFinance.definition);
 console.info('Ground chapter | Fixed price | Capacity');
 for(const row of stadiumFinance.stageCosts)console.info([
@@ -47,10 +47,19 @@ for(const row of stadiumFinance.divisions)console.info([
   row.division,Math.round(row.meanOperatingNet),Math.round(row.meanPrizesAndRewards),
   Math.round(row.meanTotalCashMovement),
 ].join(' | '));
+console.info('CROWD_AND_AI_ECONOMICS: 3 seeds × 8 clubs per division; projected season income/wages use current squad and ground');
+console.info('Division | Target/mean demand | Mean attendance/capacity | Fullness | Annual income | Annual wages | Venue costs | Operating net | Wage share | Transfer budget');
+for(const row of stadiumFinance.crowdEconomics)console.info([
+  row.division,`${row.targetDemand}/${Math.round(row.meanDemand)}`,
+  `${Math.round(row.meanAttendance)}/${Math.round(row.meanCapacity)}`,
+  `${(row.meanFullness*100).toFixed(1)}%`,Math.round(row.meanAnnualIncome),
+  Math.round(row.meanAnnualWages),Math.round(row.meanOperatingCosts),Math.round(row.meanOperatingNet),
+  `${(row.meanWageShare*100).toFixed(1)}%`,Math.round(row.meanTransferBudget),
+].join(' | '));
 for(const [label,careers] of [['UNMANAGED',stadiumFinance.unmanaged],['AUTO_MANAGER',stadiumFinance.autoManager]] as const) {
-  console.info(`${label} 10-SEASON CAREERS`);
+  console.info(`${label} 20-SEASON CAREERS`);
   for(const career of careers) {
-    console.info(`Seed ${career.seed} · minimum cash £${career.minimumCash.toLocaleString('en-GB')} · unresolved debt ${career.unrecoverableDebt?'YES':'no'} · forced sales ${career.forcedSales} · top-two entry S${career.topTwoEntrySeason??'not reached'} · Fortress S${career.fortressSeason??'not reached'} · seasons to Fortress ${career.seasonsFromTopTwoToFortress??'not reached'} · Fortress within 10 seasons ${career.fortressWithinTenSeasonsOfTopTwo?'YES':'NO'}`);
+    console.info(`Seed ${career.seed} · minimum cash £${career.minimumCash.toLocaleString('en-GB')} · unresolved debt ${career.unrecoverableDebt?'YES':'no'} · forced sales ${career.forcedSales} · Town Ground S${career.townGroundSeason??'not reached'} · Grand Ground S${career.grandGroundSeason??'not reached'} · top-two entry S${career.topTwoEntrySeason??'not reached'} · Fortress S${career.fortressSeason??'not reached'} · seasons to Fortress ${career.seasonsFromTopTwoToFortress??'not reached'} · Fortress in 8–10-season target ${career.fortressInTargetWindow?'YES':'NO'} · Cathedral S${career.cathedralSeason??'not reached'}`);
     console.info('Season | Division | Place | Operating net | Prizes + rewards | Total cash movement | Ground | Loan balance');
     for(const row of career.seasons)console.info([
       row.season,row.division,row.position,`£${row.operatingNet.toLocaleString('en-GB')}`,

@@ -137,7 +137,7 @@ test('compact player rows open profiles and standings rows open club details',as
   await expect(page.getByTestId(`league-selected-${clubId}`)).toBeVisible();
 
   await page.getByTestId('nav-club').click();
-  await page.getByTestId('nav-ground').click();
+  await page.getByTestId('ground-tab-ground').click();
   await expect(page.getByTestId('ground-stadium-stage')).toBeVisible();
   await expect(page.getByTestId('ground-next-build-requirements')).toBeVisible();
   await expect(page.getByTestId('ground-plan-summer-build')).toBeVisible();
@@ -157,7 +157,7 @@ test('five bottom tabs retain Home, match flow, tactics and Club settings',async
   await page.getByTestId('nav-league').click();
   await expect(page.getByTestId('league-screen')).toBeVisible();
   await page.getByTestId('nav-club').click();
-  await expect(page.getByTestId('nav-ground')).toBeVisible();
+  await expect(page.getByTestId('ground-tab-ground')).toBeVisible();
   await page.getByTestId('nav-settings').click();
   await expect(page.getByTestId('run-debug')).toBeVisible();
   await context.close();

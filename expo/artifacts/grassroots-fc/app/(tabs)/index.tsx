@@ -7,7 +7,7 @@ import { useGame } from '@/context/GameContext';
 import { beginRoundToHalfTime, finishHalfTimeRound, markHalfTimeReached, startNextSeason } from '@/game/game';
 import { getPartialMatchResult } from '@/game/sim';
 import type { HalfTimeChoices, MatchResult } from '@/game/types';
-import { ClubPanel, FinancesPanel, GroundPanel } from '@/components/game/ClubPanels';
+import { ClubPanel, FacilitiesPanel, FinancesPanel, GroundPanel } from '@/components/game/ClubPanels';
 import { MatchPlayback } from '@/components/game/MatchPlayback';
 import { SquadPanel, TransfersPanel } from '@/components/game/SquadPanels';
 import { LineupScreen } from '@/components/game/LineupScreen';
@@ -21,7 +21,10 @@ import { Button, money, Note, Panel, s } from '@/components/game/UI';
 import { HomeScreen } from '@/components/game/HomeScreen';
 import { LeagueScreen } from '@/components/game/LeagueScreen';
 import { clubTheme } from '@/components/game/clubTheme';
-const sections=['Home','Match','League','Club','Squad','Tactics','Transfers','Academy','Finances','Ground','Debug'] as const;
+import { ownClub } from '@/game/game';
+import { FACILITIES, PROGRESSION } from '@/game/progression';
+import { usesThirdPartyBadgeSymbol } from '@/game/clubIdentity';
+const sections=['Home','Match','League','Club','Squad','Tactics','Transfers','Academy','Finances','Ground','Facilities','Debug'] as const;
 type Section=typeof sections[number];
 export default function GameScreen() {
   const {game,ready,error,saveStatus,creationOpen,act,retryLoad,retrySave,beginNewGame,cancelNewGame,newGame,restoreBackup,clearError}=useGame();
@@ -111,7 +114,7 @@ export default function GameScreen() {
   return <View style={[styles.page,pageInsets]}>
     <ScrollView key={section} testID="whole-screen-scroll" style={styles.screenScroll} contentContainerStyle={styles.screenScrollContent} keyboardShouldPersistTaps="handled">
       <View style={styles.container}>
-        {section!=='Home'&&section!=='League'&&<View style={styles.header}>
+        {section!=='Home'&&section!=='League'&&!['Club','Ground','Facilities','Finances','Debug'].includes(section)&&<View style={styles.header}>
           <View>
             <Text style={styles.title}>{section==='Match'?'Matchday':section==='Club'?'Club':section==='Squad'?'Your squad':section}</Text>
             {!!playerClub?.nickname&&<Text style={styles.clubNickname}>“{playerClub.nickname}”</Text>}
@@ -127,19 +130,8 @@ export default function GameScreen() {
             </ScrollView>
             <Button title="Tactics" secondary id="nav-tactics" onPress={()=>navigateSection('Tactics')}/>
           </View>}
-        {ready&&game&&(section==='Club'||section==='Ground'||section==='Finances'||section==='Debug')&&
-          <View style={styles.navigation}>
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.navContent}>
-              {(['Club','Ground','Finances'] as const).map(name=><Button key={name}
-                title={name} secondary={section!==name} id={name==='Club'?'nav-club-overview':'nav-'+name.toLowerCase()}
-                onPress={()=>navigateSection(name)}/>)}
-            </ScrollView>
-            <Pressable testID="nav-settings" accessibilityRole="button" accessibilityLabel="Settings and debug"
-              onPress={()=>navigateSection('Debug')} style={({pressed})=>[styles.settingsEntry,{opacity:pressed?.7:1}]}>
-              <Feather name="settings" size={compact(16)} color={section==='Debug'?theme.primary:colors.light.mutedForeground}/>
-              <Text style={[styles.settingsLabel,{color:section==='Debug'?theme.primary:colors.light.mutedForeground}]}>Settings</Text>
-            </Pressable>
-          </View>}
+        {ready&&game&&['Club','Ground','Facilities','Finances','Debug'].includes(section)&&
+          <ClubSectionHeader section={section as Section} theme={theme} onNavigate={navigateSection}/>}
         {ready&&game&&(game.cash<0||game.debtWarning)&&<View style={styles.debtNotice} accessibilityRole="alert">
           <Text style={styles.debtText}>{game.cash<0
             ?`Board warning: club is ${money(Math.abs(game.cash))} in debt. Player purchases and development are frozen until cash is positive.`
@@ -183,20 +175,23 @@ export default function GameScreen() {
             {section==='Academy'&&<AcademyPanel/>}
           {section==='League'&&<LeagueScreen/>}
           {section==='Finances'&&<FinancesPanel/>}
-          {section==='Ground'&&<GroundPanel onOpenClub={()=>navigateSection('Club')}
-            onOpenFinances={()=>navigateSection('Finances')}/>}
-          {section==='Debug'&&<DebugPanel/>}
+            {section==='Ground'&&<GroundPanel/>}
+            {section==='Facilities'&&<FacilitiesPanel/>}
+          {section==='Debug'&&<>
+            <Panel title="Settings">
+              <Note>{saveStatus}. Saves stay on this browser or phone and are not synced between devices.</Note>
+              {game.clubs.some(club=>club.identity&&usesThirdPartyBadgeSymbol(club.identity.badge.symbol))&&
+                <Note>Legacy badge symbols by Game-icons.net (CC BY 3.0).</Note>}
+              {saveStatus.startsWith('Not saved')&&<Button title="Retry save" secondary onPress={retrySave}/>}
+              <Button title={confirmReset?'Cancel new game':'New game'} secondary onPress={()=>setConfirmReset(!confirmReset)} id="new-game"/>
+              {confirmReset&&<>
+                <Note>Your current career stays saved until you finish creating a new club. It then remains in recovery.</Note>
+                <Button title="Continue: create new club" onPress={()=>{beginNewGame();setConfirmReset(false);}} id="confirm-new-game"/>
+              </>}
+            </Panel>
+            <DebugPanel/>
+          </>}
         </>}
-        <View style={styles.footer}>
-          <Note>{saveStatus}. Saves are local to this browser or phone, not synced between devices.</Note>
-          <Note>Badge symbols by Game-icons.net (CC BY 3.0)</Note>
-          {saveStatus.startsWith('Not saved')&&<Button title="Retry save" secondary onPress={retrySave}/>}
-          <Button title={confirmReset?'Cancel new game':'New game'} secondary onPress={()=>setConfirmReset(!confirmReset)} id="new-game"/>
-          {confirmReset&&<Panel title="Replace this career?">
-            <Note>Your current career stays saved until you finish creating a new club. It then remains in recovery.</Note>
-            <Button title="Continue: create new club" onPress={()=>{beginNewGame();setConfirmReset(false);}} id="confirm-new-game"/>
-          </Panel>}
-        </View>
         </View>
       </View>
     </ScrollView>
@@ -212,7 +207,7 @@ function BottomNavigation({section,theme,onNavigate}:{
     {name:'Squad' as Section,label:'Squad',icon:'users' as const,active:['Squad','Transfers','Academy','Tactics'].includes(section)},
     {name:'Match' as Section,label:'Match',icon:'play-circle' as const,active:section==='Match'},
     {name:'League' as Section,label:'League',icon:'award' as const,active:section==='League'},
-    {name:'Club' as Section,label:'Club',icon:'shield' as const,active:['Club','Ground','Finances','Debug'].includes(section)},
+    {name:'Club' as Section,label:'Club',icon:'shield' as const,active:['Club','Ground','Facilities','Finances','Debug'].includes(section)},
   ];
   return <View testID="primary-navigation" style={[styles.bottomBar,{backgroundColor:theme.primary}]}>
     {items.map(item=><Pressable key={item.name} testID={`nav-${item.name.toLowerCase()}`}
@@ -222,6 +217,43 @@ function BottomNavigation({section,theme,onNavigate}:{
       <Feather name={item.icon} size={compact(20)} color={item.active?theme.accent:'#c3ccdc'}/>
       <Text style={[styles.bottomTabLabel,{color:item.active?theme.accent:'#c3ccdc'}]}>{item.label}</Text>
     </Pressable>)}
+  </View>;
+}
+function ClubSectionHeader({section,theme,onNavigate}:{
+  section:Section;theme:ReturnType<typeof clubTheme>;onNavigate:(section:Section)=>void;
+}) {
+  const {game}=useGame();
+  if(!game)return null;
+  const club=ownClub(game),stage=Math.min(game.progressIndex+1,5);
+  const screenTitle=section==='Ground'?(PROGRESSION[Math.min(game.progressIndex,4)]?.label??'Ground')
+    :section==='Facilities'?'Facilities':section==='Finances'?'Finances'
+      :section==='Debug'?'Settings':'Your club';
+  const kicker=section==='Ground'
+    ?`${(club.groundStyle??'Traditional').toLocaleUpperCase('en-GB')} · STAGE ${stage} OF 5`
+    :section==='Facilities'?`${game.facilities.length} OF ${FACILITIES.length} BUILT`
+      :section==='Finances'?'CLUB ACCOUNTS':section==='Debug'?'CLUB · SETTINGS':'YOUR CLUB';
+  const tabs=[['Club','Club'],['Ground','Ground'],['Facilities','Facilities'],['Finances','Finances']] as const;
+  return <View style={[styles.clubAreaHeader,{backgroundColor:theme.primary}]}>
+    <View style={styles.clubAreaTitleRow}>
+      <View style={styles.clubAreaTitleCopy}>
+        <Text style={[styles.clubAreaKicker,{color:theme.accent}]}>{kicker}</Text>
+        <Text style={styles.clubAreaTitle}>{screenTitle}</Text>
+      </View>
+      <Text style={styles.clubAreaCash}>{money(game.cash)}</Text>
+      <Pressable testID="nav-settings" accessibilityRole="button" accessibilityLabel="Settings"
+        accessibilityState={{selected:section==='Debug'}} onPress={()=>onNavigate('Debug')}
+        style={({pressed})=>[styles.settingsEntry,{opacity:pressed?.7:1}]}>
+        <Feather name="settings" size={compact(17)} color={section==='Debug'?theme.accent:'#d8dfeb'}/>
+      </Pressable>
+    </View>
+    <View style={styles.clubAreaTabs} accessibilityRole="tablist">
+      {tabs.map(([name,label])=><Pressable key={name} testID={`ground-tab-${name.toLowerCase()}`}
+        accessibilityRole="tab" accessibilityState={{selected:section===name}}
+        onPress={()=>onNavigate(name as Section)}
+        style={[styles.clubAreaTab,section===name&&{backgroundColor:theme.accent}]}>
+        <Text style={[styles.clubAreaTabText,section===name&&{color:theme.primary}]}>{label}</Text>
+      </Pressable>)}
+    </View>
   </View>;
 }
 const styles=StyleSheet.create({
@@ -238,13 +270,23 @@ const styles=StyleSheet.create({
     debtNotice:{marginHorizontal:colors.space[3],marginTop:colors.space[1],padding:colors.space[2],borderRadius:colors.radius,backgroundColor:colors.light.warning},
     debtText:{color:colors.light.warningForeground,fontSize:colors.text.md,fontWeight:'600'},
     content:{flexGrow:1,padding:colors.space[2],gap:colors.space[2],paddingBottom:colors.space[3]},
-    footer:{paddingHorizontal:colors.space[2],paddingVertical:colors.space[2],gap:colors.space[1]},
+     clubAreaHeader:{paddingHorizontal:compact(16),paddingTop:compact(14),paddingBottom:compact(10),
+       borderBottomLeftRadius:compact(22),borderBottomRightRadius:compact(22),gap:compact(8)},
+     clubAreaTitleRow:{minHeight:compact(44),flexDirection:'row',alignItems:'center',gap:compact(8)},
+     clubAreaTitleCopy:{flex:1,minWidth:0,gap:compact(1)},
+     clubAreaKicker:{fontFamily:'Inter_700Bold',fontSize:compact(9),letterSpacing:.9},
+     clubAreaTitle:{fontFamily:'Fraunces_600SemiBold',fontSize:compact(25),fontWeight:'700',color:'#ffffff'},
+     clubAreaCash:{fontFamily:'Inter_700Bold',fontSize:compact(12),color:'#ffffff',fontVariant:['tabular-nums']},
+     clubAreaTabs:{flexDirection:'row',gap:compact(5)},
+     clubAreaTab:{flex:1,minWidth:44,minHeight:44,alignItems:'center',justifyContent:'center',
+       borderRadius:compact(15),paddingHorizontal:compact(4),backgroundColor:'rgba(255,255,255,.12)'},
+     clubAreaTabText:{fontFamily:'Inter_600SemiBold',fontSize:compact(9),color:'#ffffff',textAlign:'center'},
     bottomBar:{minHeight:44,flexDirection:'row',justifyContent:'space-around',alignItems:'center',paddingHorizontal:compact(8),
       paddingBottom:Platform.OS==='web'?34:4},
     bottomTab:{flex:1,minHeight:44,justifyContent:'center',alignItems:'center',gap:compact(3)},
     bottomTabLabel:{fontFamily:'Inter_600SemiBold',fontSize:compact(10)},
     matchActionHeader:{flexDirection:'row',alignItems:'center',justifyContent:'space-between'},
     matchEyebrow:{fontFamily:'Inter_700Bold',fontSize:compact(11),letterSpacing:.8},
-    settingsEntry:{minHeight:44,minWidth:44,alignItems:'center',justifyContent:'center',gap:compact(1)},
-    settingsLabel:{fontFamily:'Inter_500Medium',fontSize:compact(8)},
+     settingsEntry:{minHeight:44,minWidth:44,alignItems:'center',justifyContent:'center',
+       borderRadius:compact(12),backgroundColor:'rgba(255,255,255,.12)'},
 });

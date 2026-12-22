@@ -125,7 +125,7 @@ test('season income and wage totals reconcile with cash and division match count
   const report=runDebug(3);
   let cash=80000;
   for(const row of report.rows) {
-    assert.equal(row.totalIncome-row.totalWages,row.operatingNet);
+    assert.equal(row.totalIncome-row.totalWages-row.totalOperatingCosts,row.operatingNet);
     const objectiveCash=(row.objectiveReview?.mainCashReward??0)+(row.objectiveReview?.sideCashReward??0);
     cash+=row.operatingNet+row.prizeMoney+row.promotionBonus+row.forcedSaleAmount+objectiveCash;assert.equal(row.cash,cash);
     assert.deepEqual(row.divisionStats.map(d=>d.games),[56,56,56,56]);assert.equal(row.games,224);

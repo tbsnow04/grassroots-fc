@@ -165,7 +165,7 @@ export interface SeasonSummary {
   season: number; division: number; position: number; cash: number; averageAge: number;
   goals: number; games: number; homeWins: number; draws: number; awayWins: number;
   retired: number; operatingNet: number; outcome: string;
-  totalIncome: number; totalWages: number; topAiClubs: AiClubSnapshot[];
+  totalIncome: number; totalWages: number; totalOperatingCosts:number; topAiClubs: AiClubSnapshot[];
   divisionStats: { division: number; games: number; goals: number }[];
   aiClubs: AiClubSnapshot[];
   clubOverall?:number;prizeMoney:number;promotionBonus:number;debtWarning:boolean;forcedSale:string|null;forcedSaleAmount:number;
@@ -228,7 +228,9 @@ export interface SeasonReview {
 }
 export interface AiClubSnapshot { clubId: string; name: string; division: number; overall: number }
 export interface MatchTotals { goals: number; games: number; homeWins: number; draws: number; awayWins: number }
-export interface SeasonTotals extends MatchTotals { operatingNet: number; totalIncome: number; totalWages: number }
+export interface SeasonTotals extends MatchTotals {
+  operatingNet:number;totalIncome:number;totalWages:number;totalOperatingCosts:number;
+}
 export interface DivisionState { division: number; table: TableRow[]; schedule: Fixture[][]; totals: MatchTotals }
 export interface GameState {
   version: 8; rng: number; nextId: number; ownClubId: string; clubs: Club[];
@@ -255,7 +257,7 @@ export type LegacyGameState = Omit<GameState,'version'|'facilities'|'leagues'|'c
   version: 2; clubs: (Omit<Club,'division'|'style'|'squad'> & {squad:LegacyPlayer[];tempo:LegacyTempo})[];
   market:{player:LegacyPlayer;price:number}[];
   table: TableRow[]; schedule: Fixture[][];
-  totals: Omit<SeasonTotals,'totalIncome'|'totalWages'>;
-  summaries: Omit<SeasonSummary,'totalIncome'|'totalWages'|'topAiClubs'|'divisionStats'|'aiClubs'|'prizeMoney'|'promotionBonus'|'debtWarning'|'forcedSale'|'forcedSaleAmount'>[];
+  totals: Omit<SeasonTotals,'totalIncome'|'totalWages'|'totalOperatingCosts'>;
+  summaries: Omit<SeasonSummary,'totalIncome'|'totalWages'|'totalOperatingCosts'|'topAiClubs'|'divisionStats'|'aiClubs'|'prizeMoney'|'promotionBonus'|'debtWarning'|'forcedSale'|'forcedSaleAmount'>[];
 };
 export type Random = () => number;
