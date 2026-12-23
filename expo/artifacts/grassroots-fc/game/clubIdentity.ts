@@ -4,7 +4,7 @@
 //
 // Legacy third-party symbols remain supported for older saves; Settings shows their
 // attribution only when one of those legacy symbols is still in use.
-import { halftoneDotGrid } from './colorMath';
+import { colorContrast, halftoneDotGrid } from './colorMath';
 
 export const COLOURS = {
   navy: '#1c2f5e', royal: '#1f4fb5', sky: '#79b4e2', claret: '#76203d', red: '#c41f2f',
@@ -46,16 +46,25 @@ const ANIMAL_EMBLEMS = new Set([
 ]);
 const PLACE_EMBLEMS = new Set([
   'castle','tower','city-gate','spire','cathedral','clock-tower','bridge','viaduct',
-  'lighthouse','windmill','waterwheel','mill','pithead','locomotive',
+  'lighthouse','windmill','waterwheel','mill','pithead','locomotive','tall-ship',
+  'longship','anchor','crane','hammer-anvil','pickaxes','oak-tree','pines','mountains','waves',
 ]);
 const emblemData = require('../assets/badge-emblems/emblems.json') as { emblems: string[] };
 const titleForEmblem = (name: string) => name.split('-')
   .map(word => word[0]!.toLocaleUpperCase('en-GB') + word.slice(1)).join(' ');
+const SHORT_EMBLEM_LABELS: Record<string,string> = {
+  'lion-rampant':'Lion','lion-head':'Lion','wolf-howl':'Wolf','horse-rearing':'Horse',
+  'clock-tower':'Clock','waterwheel':'Wheel','locomotive':'Train','lighthouse':'Beacon',
+  'tall-ship':'Ship','longship':'Ship','hammer-anvil':'Hammer','pickaxes':'Pick',
+  'oak-tree':'Oak','mountains':'Hills','knight-helmet':'Helmet','crossed-swords':'Swords',
+  'battle-axe':'Axe','knight-horse':'Horse','compass-star':'Compass','celtic-knot':'Knot',
+  'fleur-de-lis':'Fleur','tudor-rose':'Rose',
+};
 export const BADGE_EMBLEMS: { id: string; name: string; label: string; category: BadgeEmblemCategory }[] =
   emblemData.emblems.map(name => ({
     id: `emblem-${name}`,
     name,
-    label: titleForEmblem(name),
+    label: SHORT_EMBLEM_LABELS[name]??titleForEmblem(name),
     category: ANIMAL_EMBLEMS.has(name) ? 'animals' : PLACE_EMBLEMS.has(name) ? 'places' : 'symbols',
   }));
 const BADGE_EMBLEM_IDS = new Set(BADGE_EMBLEMS.map(emblem => emblem.id));
@@ -64,6 +73,19 @@ export function isBadgeEmblemSymbol(symbol: string): boolean {
 }
 export function isSupportedBadgeSymbol(symbol: string): boolean {
   return isBadgeEmblemSymbol(symbol) || SYMBOLS.some(item => item.id === symbol);
+}
+
+/** Selects an AI badge metal that stays distinct from both field colours. */
+export function contrastingBadgeMetal(field: string, second: string, preferred?: string): string {
+  const candidates=[preferred,...Object.values(COLOURS)].filter((value,index,all):value is string=>
+    Boolean(value)&&all.indexOf(value)===index);
+  const readable=candidates.filter(candidate=>colorContrast(field,candidate)>=3);
+  const pool=readable.length?readable:candidates;
+  return pool.reduce((best,candidate)=>{
+    const score=Math.min(colorContrast(field,candidate),colorContrast(second,candidate));
+    const bestScore=Math.min(colorContrast(field,best),colorContrast(second,best));
+    return score>bestScore?candidate:best;
+  },pool[0]??COLOURS.white);
 }
 
 export type SymbolCategory = 'animals'|'town'|'nature'|'trades';
@@ -359,7 +381,7 @@ export function randomIdentity(rng: () => number, name: string, est?: string): {
     collar: pick(COLLARS), shorts: awayMain, socks: awayMain, sockBand: m,
     shortsFollowShirt: true, socksFollowShirt: true,
   };
-  const metal = s === COLOURS.white || s === COLOURS.amber || s === COLOURS.yellow ? s : COLOURS.amber;
+  const metal = contrastingBadgeMetal(m,s,s);
   const badge: Badge = { shape: pick(BADGE_SHAPES), symbol: pick(BADGE_EMBLEMS).id, background: rng() < 0.5 ? 'plain' : pick(BADGE_BACKGROUNDS), field: m, second: s, metal, name, est };
   return { home, away, badge };
 }

@@ -26,16 +26,16 @@ async function openCareer(browser:Browser,round:number) {
   return {context,page,career};
 }
 
-test('contract expiry alert opens Ending filter and names imminent departures',async({browser},testInfo)=>{
+test('contract expiry alert opens the squad and names imminent departures',async({browser},testInfo)=>{
   test.setTimeout(90_000);
   const {context,page,career}=await openCareer(browser,7);
   await page.getByTestId('nav-club').click();
   const expiryLink=page.getByTestId('club-contract-expiry-link');
   await expect(expiryLink).toHaveText('2 contracts end this season');
   await expiryLink.click();
-  await expect(page.getByTestId('transfers-title')).toBeVisible();
-  await expect(page.locator('[data-testid^="compact-hub-player-"]')).toHaveCount(2);
-  for(const playerId of career.playerIds)await expect(page.getByTestId(`compact-hub-player-${playerId}`)).toBeVisible();
+  await expect(page.getByText('Your squad',{exact:true})).toBeVisible();
+  await expect(page.getByTestId('squad-filter-all')).toBeVisible();
+  for(const playerId of career.playerIds)await expect(page.getByTestId(`compact-squad-player-${playerId}`)).toBeVisible();
   await page.screenshot({path:testInfo.outputPath('club-contract-expiry-redirect-390x664.png')});
   await context.close();
 

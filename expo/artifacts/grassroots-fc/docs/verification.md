@@ -4,7 +4,13 @@ The latest four-division results are actual seeded outputs, not hand-entered tar
 
 ## Current four-division verification
 
-The app typecheck passed. The full unit suite passed **199/199**, and all **15/15 Playwright tests** passed against a clean static Expo export at **390×664**. Responsive lineup checks also passed at 375×667, 390×550 and 390×844. The export contains four static routes. Existing redesigned-screen and creation-flow screenshots remain packaged in `generated-artifacts/grassroots-fc-screenshots.zip`.
+The app typecheck passed. The full unit suite passed **203/203**, and all **22/22 Playwright tests** passed against a clean static Expo export at **390×664**. Responsive lineup checks also passed at 375×667, 390×550 and 390×844. The export contains four static routes. All **42** tall stadium images are **1080×1920** and map to the seven ground styles. The before-and-after archive contains **67** earlier screenshots and **73** current screenshots at `generated-artifacts/grassroots-fc-before-after-screenshots.zip`.
+
+## Management screen polish (2026-12-23)
+
+Home now shows up to three recent results with both club badges and a separate latest-news card. Match, Squad, Transfers and Academy use the club-colour header. Player actions now live in Squad, injuries use a filter chip, and the separate Squad Hub tab is gone. Finances show season income, wages, other costs, net, projected closing cash and ground loans without developer copy. Season Review and live match use compact layouts; live playback retains 1×/2× and skip controls. Player-facing schedule copy uses “Matchday”.
+
+The app keeps the latest three player-club results in saves; older saves without that field remain valid and can fall back to their last match. The 203 unit tests include this save round-trip. The 22 browser tests cover the redesigned screens, reduced motion, match controls, 44-pixel tap targets, stadium-style swiping and zoom, and draggable building markers in Place dots mode. No economy or stadium-progression values changed in this polish batch, so the diagnostics tables below remain current.
 
 ## Division wages, transfer values and ground markers (2026-12-22)
 

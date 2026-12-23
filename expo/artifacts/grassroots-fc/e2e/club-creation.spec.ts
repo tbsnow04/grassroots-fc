@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { e2eStartPath } from './startPath';
 
-test('the seven-step club flow edits the review and starts a saved Division Two career',async({page},testInfo)=>{
+test('the eight-step club flow edits the review and starts a saved Division Two career',async({page},testInfo)=>{
   test.setTimeout(90_000);
   let releaseCanvasKit=()=>{};
   const canvasKitGate=new Promise<void>(resolve=>{releaseCanvasKit=resolve;});
@@ -14,7 +14,7 @@ test('the seven-step club flow edits the review and starts a saved Division Two 
   await page.setViewportSize({width:390,height:664});
   await page.goto(e2eStartPath,{waitUntil:'domcontentloaded'});
 
-  await expect(page.getByText('FOUND YOUR CLUB · STEP 1 OF 7')).toBeVisible({timeout:20_000});
+  await expect(page.getByText('FOUND YOUR CLUB · STEP 1 OF 8')).toBeVisible({timeout:20_000});
   await expect(page.getByTestId('creation-town-input')).toHaveValue('Ashbrook');
   await page.screenshot({path:testInfo.outputPath('creation-town-390x664.png')});
   await page.getByTestId('creation-next-1').click();
@@ -106,13 +106,45 @@ test('the seven-step club flow edits the review and starts a saved Division Two 
   await page.getByTestId('creation-pattern-sash').click();
   await page.getByTestId('creation-next-3').click();
 
-  await expect(page.getByText(/Choose your ground/)).toBeVisible();
-  await page.screenshot({path:testInfo.outputPath('creation-ground-390x664.png')});
-  await page.getByTestId('creation-ground-parkland').click();
-  await page.getByTestId('creation-ground-name-input').fill('Brook Lane');
+  await expect(page.getByTestId('creation-ground-style-screen')).toBeVisible();
+  await expect(page.getByText('STEP 4 OF 8 · YOUR GROUND')).toBeVisible();
   await expect(page.getByTestId('creation-ground-preview-stage5')).toBeVisible();
-  await page.screenshot({path:testInfo.outputPath('creation-ground-style-390x664.png')});
-  await page.getByTestId('creation-next-4').click();
+  await expect.poll(()=>page.getByAltText('Traditional ground at stage five')
+    .evaluate(image=>(image as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
+  await page.screenshot({path:testInfo.outputPath('creation-ground-390x664.png')});
+  const groundSwipeSurface=page.getByTestId('creation-ground-swipe-surface');
+  const swipeBounds=await groundSwipeSurface.boundingBox();
+  expect(swipeBounds).not.toBeNull();
+  const swipeFromX=swipeBounds!.x+swipeBounds!.width/2;
+  const swipeAtY=swipeBounds!.y+swipeBounds!.height/2;
+  await page.mouse.move(swipeFromX,swipeAtY);
+  await page.mouse.down();
+  await page.mouse.move(swipeFromX-80,swipeAtY,{steps:5});
+  await page.mouse.up();
+  await expect(page.getByTestId('creation-ground-style-title')).toHaveText('Industrial');
+  await expect(page.getByAltText('Industrial ground at stage five')).toHaveCSS('object-fit','contain');
+  await page.mouse.move(swipeFromX-80,swipeAtY);
+  await page.mouse.down();
+  await page.mouse.move(swipeFromX,swipeAtY,{steps:5});
+  await page.mouse.up();
+  await expect(page.getByTestId('creation-ground-style-title')).toHaveText('Traditional');
+  await page.mouse.click(swipeFromX,swipeAtY);
+  await expect(page.getByTestId('stadium-zoom-viewer')).toBeVisible();
+  await page.getByTestId('stadium-zoom-close').click();
+  await page.getByTestId('creation-ground-style-dot-5').click();
+  await expect(page.getByTestId('creation-ground-style-title')).toHaveText('Parkland');
+  await expect.poll(()=>page.getByAltText('Parkland ground at stage five')
+    .evaluate(image=>(image as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
+  const tallGroundImage=page.getByAltText('Parkland ground at stage five');
+  await expect(tallGroundImage).toHaveCSS('object-fit','contain');
+  await page.getByTestId('creation-ground-starting-inset').click();
+  await expect(page.getByTestId('stadium-zoom-viewer')).toBeVisible();
+  await page.getByTestId('stadium-zoom-close').click();
+  await page.getByTestId('creation-choose-ground').click();
+  await expect(page.getByText('Name your ground')).toBeVisible();
+  await page.getByTestId('creation-ground-name-input').fill('Brook Lane');
+  await page.screenshot({path:testInfo.outputPath('creation-ground-name-390x664.png')});
+  await page.getByTestId('creation-next-5').click();
 
   await expect(page.getByText('Pick your local rival')).toBeVisible();
   const selectedRival=page.getByTestId('creation-rival-club-2');
@@ -131,18 +163,18 @@ test('the seven-step club flow edits the review and starts a saved Division Two 
   const recordIcon=page.getByTestId('derby-record-icon');
   await recordIcon.scrollIntoViewIfNeeded();
   const recordBounds=await recordIcon.boundingBox();
-  const nextBounds=await page.getByTestId('creation-next-5').boundingBox();
+  const nextBounds=await page.getByTestId('creation-next-6').boundingBox();
   expect(recordBounds).not.toBeNull();
   expect(nextBounds).not.toBeNull();
   expect(recordBounds!.y+recordBounds!.height).toBeLessThan(nextBounds!.y);
   await page.screenshot({path:testInfo.outputPath('creation-rival-info-390x664.png')});
-  await page.getByTestId('creation-next-5').click();
+  await page.getByTestId('creation-next-6').click();
 
   await expect(page.getByText('You and your squad')).toBeVisible();
   await page.screenshot({path:testInfo.outputPath('creation-squad-390x664.png')});
   await page.getByTestId('creation-manager-input').fill('J. Hartley');
   await page.getByTestId('creation-squad-balanced').click();
-  await page.getByTestId('creation-next-6').click();
+  await page.getByTestId('creation-next-7').click();
 
   await expect(page.getByText('Check your club')).toBeVisible();
   await page.getByText('Check your club').evaluate(element=>element.scrollIntoView({block:'start'}));
@@ -160,10 +192,11 @@ test('the seven-step club flow edits the review and starts a saved Division Two 
   }
   await page.screenshot({path:testInfo.outputPath('creation-final-club-card-390x664.png')});
   await page.getByTestId('review-ground').click();
-  await expect(page.getByText(/Choose your ground/)).toBeVisible();
-  await page.getByTestId('creation-next-4').click();
+  await expect(page.getByTestId('creation-ground-style-screen')).toBeVisible();
+  await page.getByTestId('creation-choose-ground').click();
   await page.getByTestId('creation-next-5').click();
   await page.getByTestId('creation-next-6').click();
+  await page.getByTestId('creation-next-7').click();
   await page.getByTestId('creation-found-club').click();
 
   await expect(page.getByTestId('nav-club')).toBeVisible();
@@ -192,12 +225,14 @@ test('the seven-step club flow edits the review and starts a saved Division Two 
   await expect(ownClubRow).toBeVisible();
   await expect(ownClubRow.getByRole('img').first()).toBeVisible();
   await page.screenshot({path:testInfo.outputPath('league-table-badge-390x664.png')});
+  await page.getByTestId('nav-home').click();
+  await expect(page.getByTestId('home-club-name')).toHaveText('Ashbrook Town');
+  await expect(page.getByTestId('home-club-badge')).toBeVisible();
+  await page.screenshot({path:testInfo.outputPath('home-created-club-badge-390x664.png')});
   await page.getByTestId('nav-squad').click();
-  await page.getByTestId('nav-transfers').click();
-  await page.getByTestId('transfers-tab-squad-hub').click();
-  await expect(page.getByTestId('squad-hub-club-badge')).toBeVisible();
-  await expect(page.getByTestId('squad-hub-club-name')).toHaveText('Ashbrook Town');
-  await page.screenshot({path:testInfo.outputPath('squad-hub-club-badge-390x664.png')});
+  await expect(page.getByText('Your squad',{exact:true})).toBeVisible();
+  await expect(page.getByText('Squad Hub',{exact:true})).toHaveCount(0);
+  await page.screenshot({path:testInfo.outputPath('squad-created-club-390x664.png')});
   await page.getByTestId('nav-club').click();
   await page.getByTestId('club-edit-identity').click();
   await expect(page.getByText('Design your badge')).toBeVisible();

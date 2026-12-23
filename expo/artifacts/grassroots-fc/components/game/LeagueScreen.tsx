@@ -26,7 +26,7 @@ export function LeagueScreen() {
   const selectedDuplicateIds=selected?duplicateSurnamePlayerIds(selected.squad):new Set<number>();
   return <View testID="league-screen" style={styles.root}>
     <View style={[styles.leagueHeader,{backgroundColor:theme.primary}]}>
-      <Text style={[styles.season,{color:theme.accent}]}>SEASON {game.season} · AFTER {game.round} OF 14</Text>
+      <Text style={[styles.season,{color:theme.accent}]}>SEASON {game.season} · {game.round===0?'MATCHDAY 1 OF 14':`AFTER MATCHDAY ${game.round}`}</Text>
       <Text testID="league-division-title" style={[styles.divisionTitle,{color:theme.onPrimary}]}>{DIVISIONS[division]!.name}</Text>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
         {[...DIVISIONS].map(item=>{
@@ -73,7 +73,7 @@ export function LeagueScreen() {
           <View style={[styles.zone,{backgroundColor:mine?'transparent':promoted?'#278454':relegated?'#c44739':'transparent'}]}/>
           <Text style={[styles.positionCol,styles.positionText,{color:mine?theme.onPrimary:theme.text}]}>{index+1}</Text>
           <View style={styles.clubCol}>
-            <ClubBadge club={club} size={26}/>
+            <ClubBadge club={club} size={26} testID={`league-club-badge-${club.id}`}/>
             <View style={styles.nameAndRecord}>
               <View style={styles.clubNameLine}>
                 <Text numberOfLines={1} style={[styles.clubName,{color:mine?theme.onPrimary:theme.text,fontFamily:mine?bold:medium}]}>{club.name}</Text>
@@ -109,7 +109,7 @@ export function LeagueScreen() {
       </Text>)}
     </View>}
     <View style={[styles.secondaryCard,{borderColor:theme.border}]}>
-      <Text style={[styles.secondaryTitle,{color:theme.text}]}>Next round</Text>
+      <Text style={[styles.secondaryTitle,{color:theme.text}]}>Next matchday</Text>
       {game.round<14?state.schedule[game.round]!.map(fixture=>{
         const home=game.clubs.find(team=>team.id===fixture.homeId)!;
         const away=game.clubs.find(team=>team.id===fixture.awayId)!;

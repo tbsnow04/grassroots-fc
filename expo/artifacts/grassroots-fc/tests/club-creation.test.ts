@@ -73,6 +73,17 @@ test('every badge shape, background, and symbol combination renders valid artwor
 test('new badge emblems are grouped and legacy game symbols remain accepted',()=>{
   assert.equal(BADGE_EMBLEMS.length,69);
   assert.deepEqual(new Set(BADGE_EMBLEMS.map(emblem=>emblem.category)),new Set(['animals','places','symbols']));
+  const expectedPlaces=[
+    'castle','tower','city-gate','spire','cathedral','clock-tower','bridge','viaduct','lighthouse',
+    'windmill','waterwheel','mill','pithead','locomotive','tall-ship','longship','anchor','crane',
+    'hammer-anvil','pickaxes','oak-tree','pines','mountains','waves',
+  ];
+  assert.deepEqual(BADGE_EMBLEMS.filter(emblem=>emblem.category==='places').map(emblem=>emblem.name),expectedPlaces);
+  assert.ok(BADGE_EMBLEMS.every(emblem=>emblem.label.length<=10),
+    'picker labels should fit without clipping');
+  assert.equal(BADGE_EMBLEMS.find(emblem=>emblem.name==='lion-rampant')?.label,'Lion');
+  assert.equal(BADGE_EMBLEMS.find(emblem=>emblem.name==='hammer-anvil')?.label,'Hammer');
+  assert.equal(BADGE_EMBLEMS.find(emblem=>emblem.name==='compass-star')?.label,'Compass');
   assert.equal(isSupportedBadgeSymbol('emblem-lion-rampant'),true);
   assert.equal(isSupportedBadgeSymbol('castle'),true);
   assert.equal(isSupportedBadgeSymbol('unknown-symbol'),false);

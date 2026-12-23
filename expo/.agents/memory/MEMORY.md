@@ -9,3 +9,5 @@
 - [Club identity RNG isolation](club-identity-rng.md) — derive cosmetic identities from separate seeds so identity generation cannot alter match or finance outcomes.
 - [Expo Playwright cold starts](expo-playwright-cold-start.md) — rerun a first-test timeout after Metro warms before treating it as a UI failure.
 - [Realistic kit rendering](realistic-kit-rendering.md) — use Safari/WebKit when the iOS preview is unavailable and preserve native SVG fallback.
+- [Badge emblem identifiers](badge-emblem-id-namespace.md) — new raster emblems need an `emblem-` prefix so legacy game-icon names keep their original artwork.
+- [React Native Web gesture handlers](react-native-web-pan-handlers.md) — attach PanResponder to View; Pressable's own responder handlers override spread gesture handlers.

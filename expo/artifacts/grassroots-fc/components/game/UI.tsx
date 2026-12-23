@@ -241,7 +241,7 @@ const compactStyles=StyleSheet.create({
   pillText:{fontFamily:'Inter_600SemiBold',fontSize:colors.text.sm,color:c.foreground,fontWeight:'600'},
   pillTextSelected:{color:c.primaryForeground},
   playerRow:{
-     minHeight:44,flexDirection:'row',alignItems:'center',gap:colors.space[2],
+      minHeight:45,flexDirection:'row',alignItems:'center',gap:colors.space[2],
     borderBottomWidth:1,borderColor:c.border,paddingHorizontal:colors.space[1],paddingVertical:colors.space[1],
   },
    hubPlayerRow:{minHeight:44,paddingHorizontal:0,gap:colors.space[1]},

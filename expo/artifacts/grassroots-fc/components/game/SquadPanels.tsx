@@ -9,7 +9,7 @@ import { ATTRIBUTES, playerValue } from '@/game/players';
 import { hasFacility } from '@/game/progression';
 import { gameRandom } from '@/game/random';
 import { acceptOffer, canSell, changeAskingPrice, listPlayer, quickSellPlayer, toggleShortlist, withdrawListing } from '@/game/transfers';
-import { MAX_SQUAD_SIZE, MIN_SQUAD_SIZE } from '@/game/constants';
+import { MIN_SQUAD_SIZE } from '@/game/constants';
 import { createLoanOffers } from '@/game/academy';
 import {
   Button, CompactActionSheet, CompactPlayerRow, MarketPlayerRow, money, Note, Panel, PillChip, SegmentedControl, s,
@@ -22,13 +22,13 @@ import { PLAYER_ROLES, renewalDemand } from '@/game/contracts';
 import { respondToIncomingBid, submitTransferTerms, transferWindow, transferWindowStatus } from '@/game/transferMarket';
 import type { PlayerRole } from '@/game/types';
 import type { GameState, Player, TransferBid } from '@/game/types';
-import { ClubBadge } from './ClubBadge';
-type SquadAvailabilityView='squad'|'injuries';
-export function SquadPanel({view,onViewChange,onOpenPlayer}:{
-  view:SquadAvailabilityView;onViewChange:(view:SquadAvailabilityView)=>void;onOpenPlayer:(id:number)=>void;
+export type SquadFilter='All'|'GK'|'DEF'|'MID'|'FWD'|'Injuries';
+export function SquadPanel({filter,onFilterChange,onOpenPlayer,onOpenContract}:{
+  filter:SquadFilter;onFilterChange:(filter:SquadFilter)=>void;
+  onOpenPlayer:(id:number)=>void;onOpenContract:(id:number)=>void;
 }) {
   const {game,act}=useGame();const [selectedPlayerId,setSelectedPlayerId]=useState<number|null>(null);
-  const [positionFilter,setPositionFilter]=useState<'All'|'GK'|'DEF'|'MID'|'FWD'>('All');
+  const [pricePlayerId,setPricePlayerId]=useState<number|null>(null),[priceDraft,setPriceDraft]=useState(0);
   const reduceMotion=useReducedMotion();
   if(!game) return null;
   const club=ownClub(game),starters=startingXI(club).map(p=>p.id);
@@ -44,51 +44,56 @@ export function SquadPanel({view,onViewChange,onOpenPlayer}:{
     {label:'Estimated value',value:money(playerValue(selected))},
     {label:'Last five match ratings',value:selected.history.length?selected.history.map(n=>n.toFixed(1)).join(' · '):'No appearances'},
   ]:[];
-  const actions:CompactAction[]=selected
-    ?view==='injuries'
-      ?[{id:'action-back-to-squad',title:'Back to Squad',onPress:()=>onViewChange('squad')}]
-      :[
-        {id:`action-profile-${selected.id}`,title:'View profile and stats',onPress:()=>onOpenPlayer(selected.id)},
+  const listing=selected&&game.listings.find(item=>item.playerId===selected.id);
+  const actions:CompactAction[]=selected?[
+    {id:`action-profile-${selected.id}`,title:'View profile and stats',onPress:()=>onOpenPlayer(selected.id)},
+    {id:`action-contract-${selected.id}`,title:'Offer new contract',secondary:true,onPress:()=>onOpenContract(selected.id)},
+    ...(listing
+      ?[
+        {id:`action-change-price-${selected.id}`,title:'Change asking price',secondary:true,
+          hint:`Listed at ${money(listing.askingPrice??playerValue(selected))}`,onPress:()=>{
+            setPriceDraft(listing.askingPrice??playerValue(selected));setPricePlayerId(selected.id);
+          }},
+        {id:`action-unlist-${selected.id}`,title:'Take off the transfer list',secondary:true,
+          onPress:()=>act(state=>withdrawListing(state,selected.id))},
       ]
-    :[];
+      :[{id:`action-list-${selected.id}`,title:'List for transfer',secondary:true,disabled:!canSell(game,selected),
+        onPress:()=>act(state=>listPlayer(state,selected.id,gameRandom(state)))}]),
+    ...(selected.age<=21&&!selected.onLoan?[{id:`action-loan-${selected.id}`,title:'Loan out',secondary:true,
+      disabled:!transferWindow(game),onPress:()=>act(state=>createLoanOffers(state,selected.id,'first_team'))}]:[]),
+    {id:`action-quick-sale-${selected.id}`,title:'Quick sale',
+      hint:`60% · ${money(Math.round(playerValue(selected)*.6))} now`,danger:true,
+      disabled:!transferWindow(game)||club.squad.length<=MIN_SQUAD_SIZE||selected.onLoan,
+      onPress:()=>act(state=>quickSellPlayer(state,selected.id))},
+  ]:[];
   const xi=startingXI(club),xiRating=xi.length?Math.round(xi.reduce((sum,p)=>sum+p.overall,0)/xi.length):0;
   const ending=club.squad.filter(player=>player.contract.endSeason<=game.season).length;
-  const visiblePlayers=(view==='injuries'?unavailable:club.squad).filter(player=>positionFilter==='All'||player.position===positionFilter);
-  return <Panel title={view==='injuries'?'Injuries & suspensions':`Your squad · ${club.squad.length}/${MAX_SQUAD_SIZE}`}>
-    <View style={s.row}>
-      <Button title="Squad" secondary={view!=='squad'} id="squad-view-roster" onPress={()=>onViewChange('squad')}/>
-      <Button title={`Injuries & suspensions${unavailable.length?` · ${unavailable.length}`:''}`}
-        secondary={view!=='injuries'} id="squad-view-injuries" onPress={()=>onViewChange('injuries')}/>
-    </View>
-    {view==='injuries'
-      ?unavailable.length
-        ?unavailable.map(player=><CompactPlayerRow key={player.id} id={`compact-injury-player-${player.id}`}
-          name={formatPlayerName(player,duplicateIds)} position={player.position} age={player.age} overall={player.overall}
-          status={[player.injury>0?`injury ${player.injury}`:null,player.ban>0?`ban ${player.ban}`:null].filter(Boolean).join(' · ')}
-          onPress={()=>setSelectedPlayerId(player.id)}/>)
-        :<Note>No injuries or suspensions.</Note>
-      :<>
+  const visiblePlayers=club.squad.filter(player=>filter==='All'||(filter==='Injuries'
+    ?player.injury>0||player.ban>0:player.position===filter));
+  return <>
+    <Panel>
         <View style={styles.squadMetrics}>
           <View style={styles.squadMetric}><Text style={styles.squadMetricValue}>{xiRating}</Text><Text style={styles.metricLabel}>XI rating</Text></View>
           <View style={styles.squadMetric}><Text style={[styles.squadMetricValue,{color:unavailable.length?colors.light.destructive:colors.light.foreground}]}>{unavailable.length}</Text><Text style={styles.metricLabel}>Unavailable</Text></View>
           <View style={styles.squadMetric}><Text style={styles.squadMetricValue}>{ending}</Text><Text style={styles.metricLabel}>Contracts ending</Text></View>
         </View>
-        <View style={styles.positionFilters}>{(['All','GK','DEF','MID','FWD'] as const).map(position=>
+        <View style={styles.positionFilters}>{(['All','GK','DEF','MID','FWD','Injuries'] as const).map(position=>
           <Pressable key={position} testID={`squad-filter-${position.toLowerCase()}`} accessibilityRole="button"
-            accessibilityState={{selected:positionFilter===position}} onPress={()=>setPositionFilter(position)}
-            style={[styles.positionFilter,positionFilter===position&&{backgroundColor:colors.light.primary}]}>
-            <Text style={[styles.positionFilterText,positionFilter===position&&{color:colors.light.primaryForeground}]}>{position}</Text>
+            accessibilityState={{selected:filter===position}} onPress={()=>onFilterChange(position)}
+            style={[styles.positionFilter,filter===position&&{backgroundColor:colors.light.primary}]}>
+            <Text style={[styles.positionFilterText,filter===position&&{color:colors.light.primaryForeground}]}>{position}</Text>
           </Pressable>)}
           <Text style={styles.xiLegend}><Text style={styles.xiDotLegend}>●</Text> XI</Text>
         </View>
         <Note>Tap a player for details and actions. Potential stays hidden until Scouting is built.</Note>
+        {!visiblePlayers.length&&<Note>{filter==='Injuries'?'No injuries or suspensions.':'No players match this position.'}</Note>}
         {visiblePlayers.map(player=>{
           const isStarter=starters.includes(player.id);
           const status=player.injury>0?`Injured · ${player.injury} matches`:player.ban>0?`Suspended · ${player.ban} matches`
             :player.academyGraduate?'Academy':player.contract.endSeason<=game.season?'Expiring'
               :player.history.length&&player.history.slice(-3).reduce((a,b)=>a+b,0)/Math.min(3,player.history.length)>=7.2?'In form':'';
           return <Animated.View key={player.id} entering={reduceMotion?undefined:FadeInUp.delay(Math.min(visiblePlayers.indexOf(player)*22,180)).duration(300)}>
-          <Pressable testID={`compact-squad-player-${player.id}`}
+          <Pressable testID={filter==='Injuries'?`compact-injury-player-${player.id}`:`compact-squad-player-${player.id}`}
             accessibilityRole="button" accessibilityLabel={`${formatPlayerName(player,duplicateIds)}, ${player.position}, age ${player.age}, ${player.overall} rating${status?`, ${status}`:''}`}
             onPress={()=>setSelectedPlayerId(player.id)} style={styles.squadPlayerRow}>
             <View style={[styles.squadPosition,{backgroundColor:colors.position[player.position]}]}>
@@ -106,24 +111,39 @@ export function SquadPanel({view,onViewChange,onOpenPlayer}:{
             </View>
           </Pressable></Animated.View>;
         })}
-      </>}
     <CompactActionSheet visible={!!selected} title={selected?formatPlayerName(selected,duplicateIds):'Player'}
       description={selected?`${selected.position} · age ${selected.age} · ${selected.overall} OVR${selected.injury?` · injury ${selected.injury} match(es)`:''}${selected.ban?` · suspension ${selected.ban} match(es)`:''}`:undefined}
       details={details} actions={actions} onClose={()=>setSelectedPlayerId(null)}/>
-  </Panel>;
+    </Panel>
+    <Modal transparent visible={pricePlayerId!==null} animationType="fade" onRequestClose={()=>setPricePlayerId(null)}>
+      <View style={styles.priceBackdrop}>
+        <View style={styles.priceCard}>
+          <Text style={s.heading}>Change asking price</Text>
+          <Text style={styles.priceValue}>{money(priceDraft)}</Text>
+          <View style={s.row}>
+            <Button title="− £5k" secondary onPress={()=>setPriceDraft(Math.max(500,priceDraft-5000))}/>
+            <Button title="+ £5k" secondary onPress={()=>setPriceDraft(priceDraft+5000)}/>
+          </View>
+          <Button title="Save asking price" id="squad-save-asking-price" onPress={()=>{
+            if(pricePlayerId!==null)act(state=>changeAskingPrice(state,pricePlayerId,priceDraft));
+            setPricePlayerId(null);
+          }}/>
+          <Button title="Cancel" secondary onPress={()=>setPricePlayerId(null)}/>
+        </View>
+      </View>
+    </Modal>
+  </>;
 }
-export function TransfersPanel({onOpenPlayer,onOpenMarketPlayer,onOpenContract,initialTab='Market',initialFilter='All'}:{
+export function TransfersPanel({onOpenPlayer,onOpenMarketPlayer,onOpenContract,initialTab='Market'}:{
   onOpenPlayer:(id:number)=>void;onOpenMarketPlayer:(id:number)=>void;onOpenContract:(id:number)=>void;
-  initialTab?:'Market'|'Shortlist'|'Offers'|'Squad Hub';
-  initialFilter?:'All'|'Listed'|'Ending'|'On loan';
+  initialTab?:'Market'|'Shortlist'|'Offers';
 }) {
   const {game,act}=useGame();
   const [sheet,setSheet]=useState<{
     title:string;description?:string;details:CompactDetail[];actions:CompactAction[];
     actionStyle?:'buttons'|'list';ratingOverall?:number;
   }|null>(null);
-  const [tab,setTab]=useState<'Market'|'Shortlist'|'Offers'|'Squad Hub'>(initialTab);
-  const [filter,setFilter]=useState<'All'|'Listed'|'Ending'|'On loan'>(initialFilter);
+  const [tab,setTab]=useState<'Market'|'Shortlist'|'Offers'>(initialTab);
   const [search,setSearch]=useState(''),[position,setPosition]=useState<'All'|'FWD'|'MID'|'DEF'|'GK'>('All');
   const [ageRange,setAgeRange]=useState<'Any'|'15–21'|'22–27'|'28+'>('Any');
   const [maxFee,setMaxFee]=useState<number|null>(null),[endingThisSeason,setEndingThisSeason]=useState(false);
@@ -135,39 +155,6 @@ export function TransfersPanel({onOpenPlayer,onOpenMarketPlayer,onOpenContract,i
   const marketDuplicateIds=duplicateSurnamePlayerIds([
     ...club.squad,...game.academy.players,...game.academy.candidates,...game.market.map(item=>item.player),
   ]);
-  const totalWages=club.squad.filter(player=>!player.onLoan).reduce((sum,player)=>sum+player.contract.weeklyWage,0);
-  const ending=club.squad.filter(player=>player.contract.endSeason<=game.season).length;
-  const openSquadSheet=(player:typeof club.squad[number])=>{
-    const listing=game.listings.find(item=>item.playerId===player.id);
-    const actions:CompactAction[]=[
-      {id:`hub-profile-${player.id}`,title:'View profile and stats',onPress:()=>onOpenPlayer(player.id)},
-      listing
-        ?{id:`hub-change-price-${player.id}`,title:'Change asking price',
-          hint:`Listed at ${money(listing.askingPrice??playerValue(player))}`,
-          secondary:true,onPress:()=>{
-            setPriceDraft(listing.askingPrice??playerValue(player));setPricePlayerId(player.id);
-          }}
-        :{id:`hub-list-${player.id}`,title:'List for transfer',
-          secondary:true,disabled:!canSell(game,player),
-          onPress:()=>act(state=>listPlayer(state,player.id,gameRandom(state)))},
-      ...(listing?[{id:`hub-unlist-${player.id}`,title:'Take off the transfer list',secondary:true,
-        onPress:()=>act(state=>withdrawListing(state,player.id))}]:[]),
-      {id:`hub-contract-${player.id}`,title:'Offer new contract',secondary:true,
-        onPress:()=>onOpenContract(player.id)},
-      ...(player.age<=21&&!player.onLoan?[{id:`hub-loan-${player.id}`,title:'Loan out',secondary:true,
-        disabled:!transferWindow(game),
-        onPress:()=>act(state=>createLoanOffers(state,player.id,'first_team'))}]:[]),
-      {id:`hub-quick-sale-${player.id}`,title:'Quick sale',
-        hint:`60% · ${money(Math.round(playerValue(player)*.6))} now`,danger:true,
-        disabled:!transferWindow(game)||club.squad.length<=MIN_SQUAD_SIZE||player.onLoan,
-        onPress:()=>act(state=>quickSellPlayer(state,player.id))},
-    ];
-    setSheet({title:formatPlayerName(player,duplicateIds),
-      description:`${player.position} · ${player.age} · ${money(player.contract.weeklyWage)}/wk · ${
-        player.contract.endSeason===game.season?'until this season':`until S${player.contract.endSeason}`
-      } · value ${money(playerValue(player))}`,
-      details:[],actions,actionStyle:'list',ratingOverall:player.overall});
-  };
   const listings=game.listings.flatMap(listing=>{
     const player=club.squad.find(item=>item.id===listing.playerId);
     return player?[{listing,player}]:[];
@@ -175,10 +162,6 @@ export function TransfersPanel({onOpenPlayer,onOpenMarketPlayer,onOpenContract,i
   const offerCount=game.incomingBids.filter(bid=>bid.status==='waiting'||bid.status==='countered').length+
     game.transferBids.filter(bid=>bid.status==='waiting'||bid.status==='countered'||bid.status==='contract talks').length+
     listings.reduce((sum,item)=>sum+item.listing.offers.length,0);
-  const hubPlayers=club.squad.filter(player=>filter==='All'
-    ||(filter==='Listed'&&game.listings.some(item=>item.playerId===player.id))
-    ||(filter==='Ending'&&player.contract.endSeason<=game.season)
-    ||(filter==='On loan'&&player.onLoan));
   const openListing=(player:typeof club.squad[number],listing:typeof game.listings[number])=>{
     setSheet({
       title:formatPlayerName(player,duplicateIds),description:'Transfer offer',
@@ -232,15 +215,7 @@ export function TransfersPanel({onOpenPlayer,onOpenMarketPlayer,onOpenContract,i
       {value:'Market',label:'Market'},
       {value:'Shortlist',label:'Shortlist'},
       {value:'Offers',label:`Offers (${offerCount})`},
-      {value:'Squad Hub',label:'Squad Hub'},
     ]} value={tab} onChange={value=>setTab(value as typeof tab)}/>
-    {tab==='Squad Hub'&&<View testID="squad-hub-identity" style={styles.squadHubIdentity}>
-      <ClubBadge club={club} size={32} testID="squad-hub-club-badge"/>
-      <View style={{flex:1}}>
-        <Text testID="squad-hub-club-name" style={styles.squadHubClubName}>{club.name}</Text>
-        <Text style={s.note}>Squad Hub</Text>
-      </View>
-    </View>}
     {tab==='Market'||tab==='Shortlist'?<>
       {tab==='Market'&&<>
         <KeyboardAvoidingView behavior={Platform.OS==='web'?undefined:'padding'} keyboardVerticalOffset={0}>
@@ -298,7 +273,7 @@ export function TransfersPanel({onOpenPlayer,onOpenMarketPlayer,onOpenContract,i
           <Text style={s.note}>{player.position} · {player.age} · {player.overall} overall · value {money(playerValue(player))} · contract until S{player.contract.endSeason}</Text>
           <Text style={styles.bidAmount}>{money(bid.counterAmount??bid.amount)}</Text>
           <Text style={s.note}>{money(Math.abs(valueDifference))} {valueDifference>=0?'above':'below'} value</Text>
-          <Text style={styles.bidStatus}>{bid.status==='waiting'?'Reply before the next round':bid.status==='countered'
+          <Text style={styles.bidStatus}>{bid.status==='waiting'?'Reply before the next matchday':bid.status==='countered'
             ?'Counter sent · waiting for a reply':bid.status==='accepted'?'Transfer agreed':bid.status==='expired'
               ?'Bid expired':bid.status==='rejected'?'Bid rejected':'Bid closed'}</Text>
           {bid.status==='waiting'&&<View style={s.row}>
@@ -343,33 +318,6 @@ export function TransfersPanel({onOpenPlayer,onOpenMarketPlayer,onOpenContract,i
         status={`Listed · ${money(listing.askingPrice??playerValue(player))} · ${listing.offers.length}/${listing.maxOffers} offers`}
         onPress={()=>openListing(player,listing)}/>)}
     </View>:null}
-    {tab==='Squad Hub'?<>
-      <View style={s.panel}>
-        <View style={styles.summaryStrip}>
-          <HubMetric label="Squad" value={`${club.squad.length} / ${MAX_SQUAD_SIZE}`}/>
-          <HubMetric label="Wages" value={`${money(totalWages)}/wk`}/>
-          <HubMetric label="Ending" value={String(ending)}/>
-        </View>
-        <View style={styles.filterRow}>{(['All','Listed','Ending','On loan'] as const).map(value=><PillChip key={value}
-          title={value} selected={filter===value} id={`hub-filter-${value.toLowerCase().replaceAll(' ','-')}`}
-          onPress={()=>setFilter(value)}/>)}</View>
-        {!hubPlayers.length&&<Note>No players match this filter.</Note>}
-        {hubPlayers.map(player=>{
-          const listing=game.listings.find(item=>item.playerId===player.id);
-          const status=player.injury>0?`Injured · ${player.injury} ${player.injury===1?'game':'games'}`
-            :listing?`Listed · ${money(listing.askingPrice??playerValue(player))}`
-              :player.contract.endSeason<=game.season?'Ends this season'
-                :player.onLoan?'On loan':`Ends S${player.contract.endSeason}`;
-          const statusTone=player.injury>0?'red':listing||player.onLoan?'blue'
-            :player.contract.endSeason<=game.season?'amber':'muted';
-          return <CompactPlayerRow key={player.id} id={`compact-hub-player-${player.id}`}
-            name={formatPlayerName(player,duplicateIds)} position={player.position} age={player.age} overall={player.overall}
-            status={status} statusTone={statusTone} presentation="hub"
-            weeklyWage={player.contract.weeklyWage} value={playerValue(player)}
-            onPress={()=>openSquadSheet(player)}/>;
-        })}
-      </View>
-    </>:null}
     <CompactActionSheet visible={!!sheet} title={sheet?.title??'Player'}
       description={sheet?.description} details={sheet?.details} actions={sheet?.actions??[]}
       actionStyle={sheet?.actionStyle} ratingOverall={sheet?.ratingOverall}
@@ -421,9 +369,6 @@ function TransferTermsForm({bid,player,division,act}:{bid:TransferBid;player:Pla
       disabled={Boolean(bid.termsClosed)||(bid.termsAttempts??0)>=3} onPress={submit}/>
   </View>;
 }
-function HubMetric({label,value}:{label:string;value:string}) {
-  return <View style={styles.hubMetric}><Text style={s.note}>{label}</Text><Text style={styles.hubMetricValue}>{value}</Text></View>;
-}
 const styles=StyleSheet.create({
   squadMetrics:{flexDirection:'row',gap:compact(6)},
   squadMetric:{flex:1,minWidth:0,minHeight:compact(62),justifyContent:'center',paddingHorizontal:compact(10),paddingVertical:compact(7),backgroundColor:colors.light.card,borderWidth:1,borderColor:colors.light.border,borderRadius:compact(14)},
@@ -444,16 +389,10 @@ const styles=StyleSheet.create({
   squadPlayerMeta:{fontSize:compact(11),color:colors.light.mutedForeground},
   squadRating:{width:compact(42),height:compact(42),borderRadius:compact(12),alignItems:'center',justifyContent:'center',backgroundColor:'#eef0f5'},
   squadRatingText:{fontSize:compact(16),fontWeight:'800',color:colors.light.primary,fontVariant:['tabular-nums']},
-  squadHubIdentity:{flexDirection:'row',alignItems:'center',gap:colors.space[2],paddingHorizontal:colors.space[1]},
-  squadHubClubName:{fontSize:colors.text.md,fontWeight:'700',color:colors.light.foreground},
   transfersHeader:{minHeight:compact(36),flexDirection:'row',alignItems:'center',justifyContent:'space-between'},
   transfersTitle:{fontSize:colors.text.lg,fontWeight:'800',color:colors.light.foreground},
   cashLabel:{fontSize:colors.text.sm,color:colors.light.mutedForeground},
   cashValue:{fontWeight:'700',color:colors.light.foreground},
-  filterRow:{flexDirection:'row',flexWrap:'wrap',alignItems:'center',gap:colors.space[1]},
-  summaryStrip:{flexDirection:'row',gap:colors.space[1]},
-  hubMetric:{flex:1,minWidth:0,padding:colors.space[1],borderRadius:colors.radius,backgroundColor:colors.light.secondary},
-  hubMetricValue:{fontWeight:'800',fontSize:colors.text.md,color:colors.light.foreground},
   priceBackdrop:{position:'absolute',top:0,right:0,bottom:0,left:0,flex:1,justifyContent:'center',padding:colors.space[3],backgroundColor:colors.light.shadow},
   priceCard:{width:'100%',maxWidth:compact(420),alignSelf:'center',backgroundColor:colors.light.card,borderRadius:colors.radiusLarge,
     padding:colors.space[3],gap:colors.space[2]},

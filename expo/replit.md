@@ -25,11 +25,13 @@ A local-first football management prototype for web, iOS and Android, built with
 
 - Keep game rules in UI-independent TypeScript modules; use React Native components for the Expo screens.
 - Use the shared compact scale (`UI_SCALE = 0.86`) and theme tokens for responsive type and spacing. Preserve the navy, amber and Fraunces/Inter visual identity.
-- Ground development has five main stages from The Rec through The Cathedral, followed by a separate women's-ground chapter. Keep the agreed prices fixed.
+- Ground development has five main stages from The Rec through The Cathedral, followed by a separate women's-ground chapter. The Town Ground costs £120,000; preserve the other current stage prices unless the user changes them.
 - Facilities remain independent purchases; stage prerequisites are enforced, debt blocks construction, and a club can complete only one ground build per summer.
-- Ground loans cover half the price, use a 50% deposit and fixed 6% interest, and repay over five seasons. The board approves only when last season's cash result is positive and existing repayments remain within the income limit.
+- Ground loans cover half the price, use a 50% deposit and fixed 6% interest, and repay over five seasons. Approval uses projected income with the new ground; deny only if the deposit would put cash below £0 or the prior-season loss exceeds 15% of projected income.
 - The new ground capacity and home-match bonus take effect at the first home match of the next season.
-- Preserve the existing 60% access cap on new grounds until The Fortress. Legacy stadium and access floors must never decrease during migration.
+- Do not apply an early-stage access cap. Legacy stadium and access floors must never decrease during migration.
+- Crowd demand follows division baselines of about 3,000 / 6,000 / 15,000 / 35,000, adjusted for popularity, league success and a one-season new-ground boost.
+- Ground, Facilities and Finances share the Club area's single navy sub-navigation. Ground build and loan forms open as bottom sheets; New game belongs under Club > Settings.
 - Stadium images and hotspot positions stay mapped by style and stage. The creation flow lets users choose one of the seven styles and name the ground.
 - Existing Academy levels, built facilities, stadium access and identity must survive save migration. Academy level upgrades remain separate from facility ownership.
 - Preserve AI club identities and real 18-player squads, using the same simulator as the player's fixtures. All four divisions must be simulated.

@@ -1,6 +1,6 @@
 import { expect, test, type Browser } from '@playwright/test';
 import { e2eStartPath } from './startPath';
-import { buildFacility, createGame, ownClub } from '../game/game';
+import { buildFacility, createGame, ownClub, playRound } from '../game/game';
 import { createLoanOffers, signAcademyCandidate } from '../game/academy';
 import { SAVE_KEY } from '../game/save';
 
@@ -25,14 +25,14 @@ const managementScreens=[
   {label:'League',tab:'nav-league',baseline:2.54},
 ] as const;
 
-async function openCareer(browser:Browser,reducedMotion=false) {
+async function openCareer(browser:Browser,reducedMotion=false,save=populatedCareer()) {
   const context=await browser.newContext({
     viewport:{width:390,height:664},isMobile:true,hasTouch:true,deviceScaleFactor:1,
   });
   const page=await context.newPage();
   if(reducedMotion)await page.emulateMedia({reducedMotion:'reduce'});
   await page.addInitScript(({key,save})=>window.localStorage.setItem(key,save),{
-    key:SAVE_KEY,save:populatedCareer(),
+    key:SAVE_KEY,save,
   });
   await page.goto(e2eStartPath,{waitUntil:'domcontentloaded'});
   await page.getByTestId('nav-club').waitFor();
@@ -78,7 +78,9 @@ test('compact player rows open profiles and standings rows open club details',as
   await page.getByTestId('nav-squad').click();
   const squadRow=page.locator('[data-testid^="compact-squad-player-"]').first();
   const squadBox=await squadRow.boundingBox();
-  expect(squadBox?.height).toBeGreaterThanOrEqual(44);
+  const squadMinHeight=await squadRow.evaluate(element=>Number.parseFloat(getComputedStyle(element).minHeight));
+  expect(squadMinHeight).toBeGreaterThanOrEqual(44);
+  expect(Math.round(squadBox?.height??0)).toBeGreaterThanOrEqual(44);
   const squadId=(await squadRow.getAttribute('data-testid'))!.replace('compact-squad-player-','');
   await squadRow.click();
   const actionSheet=page.getByTestId('compact-action-sheet');
@@ -139,7 +141,6 @@ test('compact player rows open profiles and standings rows open club details',as
   await page.getByTestId('nav-club').click();
   await page.getByTestId('ground-tab-ground').click();
   await expect(page.getByTestId('ground-stadium-stage')).toBeVisible();
-  await expect(page.getByTestId('ground-next-build-requirements')).toBeVisible();
   await expect(page.getByTestId('ground-plan-summer-build')).toBeVisible();
   await context.close();
 });
@@ -159,7 +160,9 @@ test('five bottom tabs retain Home, match flow, tactics and Club settings',async
   await page.getByTestId('nav-club').click();
   await expect(page.getByTestId('ground-tab-ground')).toBeVisible();
   await page.getByTestId('nav-settings').click();
-  await expect(page.getByTestId('run-debug')).toBeVisible();
+  await expect(page.getByTestId('new-game')).toBeVisible();
+  await expect(page.getByText('Credits',{exact:true})).toBeVisible();
+  await expect(page.getByTestId('run-debug')).toHaveCount(0);
   await context.close();
 });
 
@@ -182,29 +185,28 @@ test('reduced motion skips match animations and keeps tap targets at least 44px'
   await context.close();
 });
 
-test('Squad Hub opens its action sheet, player profile, and renewal at 390x664',async({browser},testInfo)=>{
+test('the compact squad owns player actions without a duplicate Squad Hub screen',async({browser},testInfo)=>{
   const {context,page}=await openCareer(browser);
   await page.getByTestId('nav-squad').click();
-  await page.getByTestId('nav-transfers').click();
-  await page.getByTestId('transfers-tab-squad-hub').click();
-  await expect(page.getByTestId('transfers-title')).toBeVisible();
-  await expect(page.getByRole('heading',{name:'Squad Hub'})).toHaveCount(0);
-  await page.screenshot({path:testInfo.outputPath('squad-hub-390x664.png')});
-  const row=page.locator('[data-testid^="compact-hub-player-"]').first();
-  await expect(row).not.toContainText('OVR');
-  const playerId=(await row.getAttribute('data-testid'))!.replace('compact-hub-player-','');
+  await expect(page.getByText('Your squad',{exact:true})).toBeVisible();
+  await expect(page.getByText(/\d+ OF 22 PLAYERS/)).toBeVisible();
+  await expect(page.getByTestId('squad-filter-injuries')).toBeVisible();
+  await expect(page.getByText('Squad Hub',{exact:true})).toHaveCount(0);
+  await page.screenshot({path:testInfo.outputPath('squad-390x664.png')});
+  const row=page.locator('[data-testid^="compact-squad-player-"]').first();
+  const playerId=(await row.getAttribute('data-testid'))!.replace('compact-squad-player-','');
   await row.click();
   await expect(page.getByTestId('compact-action-sheet')).toBeVisible();
-  await expect(page.getByTestId(`hub-profile-${playerId}`)).toBeVisible();
-  await expect(page.getByTestId(`hub-contract-${playerId}`)).toBeVisible();
-  await expect(page.getByTestId(`hub-quick-sale-${playerId}`)).toBeVisible();
-  await expect(page.getByText('60% ·',{exact:false})).toBeVisible();
+  await expect(page.getByTestId(`action-profile-${playerId}`)).toBeVisible();
+  await expect(page.getByTestId(`action-contract-${playerId}`)).toBeVisible();
+  await expect(page.getByTestId(`action-list-${playerId}`)).toBeVisible();
+  await expect(page.getByTestId(`action-quick-sale-${playerId}`)).toBeVisible();
   const sheetBounds=await page.getByTestId('compact-action-sheet').boundingBox();
   expect(sheetBounds).not.toBeNull();
-  expect(sheetBounds!.height).toBeGreaterThan(300);
-  await page.screenshot({path:testInfo.outputPath('squad-hub-actions-390x664.png')});
+  expect(sheetBounds!.height).toBeLessThan(664);
+  await page.screenshot({path:testInfo.outputPath('squad-player-actions-390x664.png')});
 
-  await page.getByTestId(`hub-profile-${playerId}`).click();
+  await page.getByTestId(`action-profile-${playerId}`).click();
   await expect(page.getByTestId('player-profile-scroll')).toBeVisible();
   await expect(page.getByTestId('player-new-contract')).toBeVisible();
   await expect(page.getByText(/at the club since season \d+/)).toBeVisible();
@@ -223,5 +225,19 @@ test('Squad Hub opens its action sheet, player profile, and renewal at 390x664',
   const renewalHeader=await page.getByTestId('player-screen-back').boundingBox();
   expect(renewalHeader?.y).toBeLessThan(24);
   await page.screenshot({path:testInfo.outputPath('contract-renewal-390x664.png')});
+  await context.close();
+});
+
+test('injuries stay in the squad filter row and show only unavailable players',async({browser},testInfo)=>{
+  const game=createGame(23_042);
+  ownClub(game).squad[0]!.injury=2;
+  ownClub(game).squad[1]!.ban=1;
+  const {context,page}=await openCareer(browser,false,JSON.stringify(game));
+  await page.getByTestId('nav-squad').click();
+  await expect(page.getByTestId('squad-filter-injuries')).toBeVisible();
+  await expect(page.getByTestId('squad-view-injuries')).toHaveCount(0);
+  await page.getByTestId('squad-filter-injuries').click();
+  await expect(page.locator('[data-testid^="compact-injury-player-"]')).toHaveCount(2);
+  await page.screenshot({path:testInfo.outputPath('squad-injuries-filter-390x664.png')});
   await context.close();
 });

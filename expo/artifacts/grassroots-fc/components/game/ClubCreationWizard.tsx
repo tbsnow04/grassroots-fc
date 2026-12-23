@@ -1,7 +1,9 @@
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
+import { Image as ExpoImage } from 'expo-image';
 import {
-  Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Switch, TextInput, View,
+  Image, KeyboardAvoidingView, PanResponder, Platform, Pressable, ScrollView, StyleSheet, Switch, TextInput, View,
 } from 'react-native';
+import { LinearGradient } from 'expo-linear-gradient';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { G, Path, Rect, Svg, SvgXml, Circle } from 'react-native-svg';
@@ -28,7 +30,8 @@ import { BadgeArtwork } from './BadgeArtwork';
 import { ClubBadge } from './ClubBadge';
 import { badgeEmblemImageSource } from './emblemAssets';
 import { RealisticKitPreview } from './RealisticKitPreview';
-import { stadiumImage } from './stadiumAssets';
+import { stadiumImage, tallStadiumImage } from './stadiumAssets';
+import { StadiumZoomViewer } from './StadiumZoomViewer';
 import { Button, Note, PillChip, money, s } from './UI';
 
 const c=colors.light;
@@ -171,7 +174,7 @@ export function ClubCreationWizard({onCreate,onSaveIdentity,onCancel,canCancel=f
         rivalDistanceMiles:rivalryDistance(current.town,selectedRival.id),
         derbyName:derbyNameFor(Math.max(0,rivalIndex))}));
     }
-    setStep(5);
+    setStep(6);
   };
   const currentKitKey=kitSide==='Home'?'home':'away';
   const currentKit=draft.identity[currentKitKey];
@@ -432,49 +435,22 @@ export function ClubCreationWizard({onCreate,onSaveIdentity,onCancel,canCancel=f
           </View>
         </View>}
 
-        {step===4&&<View style={styles.stepContent}>
-          <Text style={styles.screenTitle}>Choose your ground’s style</Text>
-          <Text style={styles.intro}>Your ground keeps this character as it grows from a park pitch into a great stadium.</Text>
-          <View testID="creation-ground-preview" style={styles.groundPreview}>
-            <Image testID="creation-ground-preview-stage5" source={stadiumImage(draft.groundStyle,5)}
-              resizeMode="cover" style={styles.groundPreviewLarge}
-              accessibilityLabel={`${draft.groundStyle} ground at stage five`}/>
-            <View style={styles.groundPreviewShade}/>
-            <View style={styles.groundPreviewCaption}>
-              <Text style={styles.groundPreviewKicker}>A GLIMPSE OF THE FUTURE</Text>
-              <Text style={styles.groundPreviewName}>{draft.groundName||'Your ground'}</Text>
-              <Text style={styles.groundPreviewMeta}>{draft.groundStyle} · stage 5</Text>
-            </View>
-            <View style={styles.groundInsetFrame}>
-              <Image testID="creation-ground-preview-stage1" source={stadiumImage(draft.groundStyle,1)}
-                resizeMode="cover" style={styles.groundInsetImage}
-                accessibilityLabel={`${draft.groundStyle} ground at stage one`}/>
-              <Text style={styles.groundInsetLabel}>WHERE YOU START</Text>
-            </View>
+        {step===5&&<View style={styles.stepContent}>
+          <Text style={styles.screenTitle}>Name your ground</Text>
+          <Text style={styles.intro}>Give your new home a name. You can change it before you start your club.</Text>
+          <View style={styles.groundNamePreview}>
+            <ExpoImage source={tallStadiumImage(draft.groundStyle,5) as number} contentFit="contain"
+              style={styles.groundNameImage} accessibilityLabel={`${draft.groundStyle} stage five ground`}/>
           </View>
           <Label>Ground name</Label>
           <TextInput testID="creation-ground-name-input" value={draft.groundName}
             onChangeText={groundName=>setDraft(current=>({...current,groundName}))}
             maxLength={30} placeholder="Name your ground" returnKeyType="done"
             accessibilityLabel="Ground name" style={styles.input}/>
-          <View style={styles.groundChoices}>{GROUND_STYLES.map(style=><Pressable key={style}
-            testID={`creation-ground-${style.toLowerCase()}`} accessibilityRole="button"
-            accessibilityLabel={`${style}, ${groundDescription(style)}`}
-            accessibilityState={{selected:draft.groundStyle===style}}
-            onPress={()=>setDraft(current=>({...current,groundStyle:style}))}
-            style={[styles.groundCard,draft.groundStyle===style&&styles.groundCardSelected]}>
-            <Image source={stadiumImage(style,5)} resizeMode="cover" style={styles.groundChoiceImage}
-              accessibilityLabel={`${style} stadium preview`}/>
-            <View pointerEvents="none" style={styles.groundChoiceShade}/>
-            <Text numberOfLines={1} style={styles.groundTitle}>{style}</Text>
-            <View style={[styles.radio,draft.groundStyle===style&&styles.radioSelected]}>
-              {draft.groundStyle===style&&<View style={styles.radioDot}/>}
-            </View>
-          </Pressable>)}</View>
-          <Note>You can’t change style later. Every rebuild stays true to it.</Note>
+          <Note>Your chosen {draft.groundStyle.toLocaleLowerCase('en-GB')} style stays with this club.</Note>
         </View>}
 
-        {step===5&&<View style={styles.stepContent}>
+        {step===6&&<View style={styles.stepContent}>
           <Text style={styles.screenTitle}>Pick your local rival</Text>
           <Text style={styles.intro}>Clubs near {draft.town}. You can only have one, and it never changes.</Text>
           <View style={styles.rivalList}>{candidates.map((club,index)=>{
@@ -512,7 +488,7 @@ export function ClubCreationWizard({onCreate,onSaveIdentity,onCancel,canCancel=f
           </View>
         </View>}
 
-        {step===6&&<View style={styles.stepContent}>
+        {step===7&&<View style={styles.stepContent}>
           <Text style={styles.screenTitle}>You and your squad</Text>
           <Label>Your name (manager)</Label>
           <TextInput testID="creation-manager-input" value={draft.managerName}
@@ -544,7 +520,7 @@ export function ClubCreationWizard({onCreate,onSaveIdentity,onCancel,canCancel=f
           </View>
         </View>}
 
-        {step===7&&<View style={styles.stepContent}>
+        {step===8&&<View style={styles.stepContent}>
           <Text style={styles.screenTitle}>Check your club</Text>
           <IdentityStripeCard>
             <View style={styles.reviewHeroTop}>
@@ -601,13 +577,14 @@ export function ClubCreationWizard({onCreate,onSaveIdentity,onCancel,canCancel=f
             </View>
           </IdentityStripeCard>
           <View style={styles.reviewRows}>
-            <ReviewRow label="Ground" value={`The Rec · ${draft.groundStyle}`} onPress={()=>setStep(4)} testID="review-ground"/>
+            <ReviewRow label="Ground" value={`${draft.groundName} · ${draft.groundStyle}`}
+              onPress={()=>setStep(4)} testID="review-ground"/>
             <ReviewRow label="Local rival" value={`${selectedRival?.name??'Choose a rival'} · ${selectedRival?rivalryDistance(draft.town,selectedRival.id):0} miles`}
               onPress={openRivalStep} testID="review-rival"/>
-            <ReviewRow label="Manager" value={draft.managerName} onPress={()=>setStep(6)} testID="review-manager"/>
-            <ReviewRow label="Squad" value={squadReview(draft.startingSquad)} onPress={()=>setStep(6)} testID="review-squad"/>
+            <ReviewRow label="Manager" value={draft.managerName} onPress={()=>setStep(7)} testID="review-manager"/>
+            <ReviewRow label="Squad" value={squadReview(draft.startingSquad)} onPress={()=>setStep(7)} testID="review-squad"/>
             <ReviewRow label="Starting cash" value={`${money(80_000)} · same for every new club`}
-              onPress={()=>setStep(6)} testID="review-cash"/>
+              onPress={()=>setStep(7)} testID="review-cash"/>
           </View>
           <Note>Tap any row to change it. Your kits and badge can be refreshed later; the ground’s style is for good.</Note>
         </View>}
@@ -621,18 +598,23 @@ export function ClubCreationWizard({onCreate,onSaveIdentity,onCancel,canCancel=f
       showsVerticalScrollIndicator={false}>
       {scroll.props.children}
     </KeyboardAwareScrollView>;
+  if(mode==='create'&&step===4&&!symbolGrid) {
+    return <GroundStylePicker style={draft.groundStyle} topInset={Platform.OS==='web'?8:insets.top+8}
+      bottomInset={Math.max(insets.bottom,12)} onBack={()=>setStep(3)}
+      onSelect={groundStyle=>setDraft(current=>({...current,groundStyle}))} onChoose={()=>setStep(5)}/>;
+  }
   const content=<>
     <View style={[styles.header,{paddingTop:Platform.OS==='web'?'env(safe-area-inset-top, 0px)':insets.top}]}>
       {(step>1||canCancel)&&<Pressable testID="creation-back" accessibilityRole="button"
         accessibilityLabel={mode==='edit'&&step===2?'Cancel club look':step>1?'Back to previous step':'Cancel club creation'}
-        onPress={()=>mode==='edit'?(step>2?setStep(2):onCancel()):step===6?openRivalStep():step>1?setStep(step-1):onCancel()}
+        onPress={()=>mode==='edit'?(step>2?setStep(2):onCancel()):step===7?openRivalStep():step>1?setStep(step-1):onCancel()}
         style={styles.backButton}>
         <Text style={styles.backArrow}>‹</Text>
       </Pressable>}
       <View style={{flex:1}}>
         <Text style={styles.stepLabel}>{symbolGrid
           ?`${mode==='edit'?'EDIT CLUB LOOK':'FOUND YOUR CLUB'} · BADGE EMBLEMS`
-          :mode==='edit'?`EDIT CLUB LOOK · STEP ${step===2?1:2} OF 2`:`FOUND YOUR CLUB · STEP ${step} OF 7`}</Text>
+          :mode==='edit'?`EDIT CLUB LOOK · STEP ${step===2?1:2} OF 2`:`FOUND YOUR CLUB · STEP ${step} OF 8`}</Text>
       </View>
     </View>
     <View style={styles.bodyFrame}>{keyboardBody}</View>
@@ -643,20 +625,15 @@ export function ClubCreationWizard({onCreate,onSaveIdentity,onCancel,canCancel=f
           :<Button title="Save club look" id="identity-edit-save" onPress={()=>onSaveIdentity?.({
             ...draft.identity,badge,
           })}/>
-        :step<7
-        ?<Button title={`Next: ${['','your badge','your kits','your ground','local rival','you and your squad','check your club'][step]}`}
-          id={`creation-next-${step}`} disabled={step===6&&!draft.managerName.trim()}
+        :step<8
+        ?<Button title={`Next: ${['','your badge','your kits','your ground','ground name','local rival','you and your squad','check your club'][step]}`}
+          id={`creation-next-${step}`} disabled={step===7&&!draft.managerName.trim()}
           onPress={()=>{
-            if(step===4) {
+            if(step===5) {
               openRivalStep();
               return;
             }
             if(step===2)initializeHomeKitFromBadge();
-            if(step===5&&!candidates.some(club=>club.id===draft.rivalId)) {
-              const first=candidates[0];
-              if(first)setDraft(current=>({...current,rivalId:first.id,
-                rivalDistanceMiles:rivalryDistance(current.town,first.id),derbyName:derbyNameFor(0)}));
-            }
             setStep(step+1);
           }}/>
         :<Button title={`Found ${clubName}`} id="creation-found-club"
@@ -672,6 +649,82 @@ export function ClubCreationWizard({onCreate,onSaveIdentity,onCancel,canCancel=f
   return Platform.OS==='web'
     ?<View style={styles.screen}>{content}</View>
     :<KeyboardAvoidingView style={styles.screen} behavior="padding" keyboardVerticalOffset={0}>{content}</KeyboardAvoidingView>;
+}
+
+function GroundStylePicker({style,topInset,bottomInset,onBack,onSelect,onChoose}:{
+  style:GroundStyle;topInset:number;bottomInset:number;onBack:()=>void;
+  onSelect:(style:GroundStyle)=>void;onChoose:()=>void;
+}) {
+  const [zoomOpen,setZoomOpen]=useState(false);
+  const [zoomStage,setZoomStage]=useState(5);
+  const styleRef=useRef(style);
+  const didSwipe=useRef(false);
+  const currentIndex=GROUND_STYLES.indexOf(style);
+  styleRef.current=style;
+  const swipeResponder=useMemo(()=>PanResponder.create({
+    onStartShouldSetPanResponder:()=>true,
+    onPanResponderGrant:()=>{didSwipe.current=false;},
+    onPanResponderMove:(_,gesture)=>{
+      if(Math.abs(gesture.dx)>18||Math.abs(gesture.dy)>18)didSwipe.current=true;
+    },
+    onPanResponderRelease:(_,gesture)=>{
+      const wasGesture=didSwipe.current;
+      didSwipe.current=false;
+      if(Math.abs(gesture.dx)>42&&Math.abs(gesture.dx)>Math.abs(gesture.dy)) {
+        const nextIndex=Math.max(0,Math.min(GROUND_STYLES.length-1,
+          GROUND_STYLES.indexOf(styleRef.current)+(gesture.dx<0?1:-1)));
+        const next=GROUND_STYLES[nextIndex];
+        if(next)onSelect(next);
+      } else if(!wasGesture) {
+        setZoomStage(5);
+        setZoomOpen(true);
+      }
+    },
+    onPanResponderTerminationRequest:()=>false,
+  }),[onSelect]);
+  return <View testID="creation-ground-style-screen" style={styles.groundStyleScreen}>
+    <View testID="creation-ground-preview" style={StyleSheet.absoluteFill}>
+      <View testID="creation-ground-swipe-surface" accessible accessibilityRole="button"
+        accessibilityLabel={`${style}, tap to view full size, swipe to change style`}
+        style={StyleSheet.absoluteFill} {...swipeResponder.panHandlers}>
+          <ExpoImage testID="creation-ground-preview-stage5" pointerEvents="none"
+            source={tallStadiumImage(style,5) as number}
+          contentFit="contain" style={styles.groundStyleMainImage}
+          accessibilityLabel={`${style} ground at stage five`}/>
+      </View>
+    </View>
+    <LinearGradient pointerEvents="none" colors={['rgba(8,14,24,0)','rgba(8,14,24,.12)','rgba(8,14,24,.94)']}
+      locations={[0,.38,1]} start={{x:0,y:0}} end={{x:0,y:1}} style={styles.groundStyleFade}/>
+    <View style={[styles.groundStyleTop,{paddingTop:topInset}]}>
+      <Pressable testID="creation-back" accessibilityRole="button" accessibilityLabel="Back to previous step"
+        onPress={onBack} style={styles.groundStyleBack}><Text style={styles.groundStyleBackText}>‹</Text></Pressable>
+      <Text style={styles.groundStyleStep}>STEP 4 OF 8 · YOUR GROUND</Text>
+      <View style={styles.groundStyleTopSpacer}/>
+    </View>
+    <Pressable testID="creation-ground-starting-inset" accessibilityRole="button"
+      accessibilityLabel={`${style} where you start`} onPress={()=>{setZoomStage(1);setZoomOpen(true);}}
+      style={[styles.groundStyleInset,{top:topInset+58}]}>
+      <ExpoImage source={tallStadiumImage(style,1) as number} contentFit="contain" style={styles.groundStyleInsetImage}/>
+      <Text style={styles.groundStyleInsetLabel}>WHERE YOU START</Text>
+    </Pressable>
+    <View style={[styles.groundStyleBottom,{paddingBottom:bottomInset}]}>
+      <Text style={styles.groundStyleKicker}>{currentIndex+1} OF {GROUND_STYLES.length} · SWIPE FOR MORE STYLES</Text>
+      <Text testID="creation-ground-style-title" style={styles.groundStyleTitle}>{style}</Text>
+      <Text style={styles.groundStyleDescription}>{groundDescription(style)}</Text>
+      <View style={styles.groundStyleDots}>{GROUND_STYLES.map((option,index)=><Pressable key={option}
+        testID={`creation-ground-style-dot-${index+1}`} accessibilityRole="button"
+        accessibilityLabel={`Choose ${option}`} accessibilityState={{selected:style===option}}
+        onPress={()=>onSelect(option)} style={styles.groundStyleDotHit}>
+        <View style={[styles.groundStyleDot,style===option&&styles.groundStyleDotActive]}/>
+      </Pressable>)}</View>
+      <Pressable testID="creation-choose-ground" accessibilityRole="button" onPress={onChoose}
+        style={styles.groundStyleChoose}>
+        <Text style={styles.groundStyleChooseText}>Choose {style}</Text>
+      </Pressable>
+    </View>
+    <StadiumZoomViewer visible={zoomOpen} source={stadiumImage(style,zoomStage) as number}
+      label={`${style} ground · stage ${zoomStage}`} onClose={()=>setZoomOpen(false)}/>
+  </View>;
 }
 
 function groundDescription(style:GroundStyle):string {
@@ -772,6 +825,38 @@ const styles=StyleSheet.create({
     paddingHorizontal:colors.space[2],borderBottomWidth:1,borderColor:c.border},
   reviewLabel:{fontSize:colors.text.md,color:c.mutedForeground},
   reviewValue:{flex:1,fontSize:colors.text.md,fontWeight:'600',color:c.foreground,textAlign:'right'},
+  groundStyleScreen:{flex:1,overflow:'hidden',backgroundColor:'#101726'},
+  groundStyleFade:{position:'absolute',left:0,right:0,bottom:0,height:compact(310)},
+  groundStyleMainImage:{...StyleSheet.absoluteFill},
+  groundStyleTop:{position:'absolute',top:0,left:0,right:0,minHeight:compact(62,44),paddingHorizontal:colors.space[2],
+    flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:colors.space[2]},
+  groundStyleBack:{width:44,height:44,borderRadius:colors.radiusPill,alignItems:'center',justifyContent:'center',
+    backgroundColor:'rgba(20,26,36,.42)'},
+  groundStyleBackText:{fontSize:compact(28),lineHeight:compact(32),color:'#ffffff'},
+  groundStyleStep:{flex:1,textAlign:'center',fontSize:colors.text.xs,fontWeight:'800',letterSpacing:colors.tracking.wide,
+    color:'#ffffff',textShadowColor:'rgba(0,0,0,.5)',textShadowRadius:4},
+  groundStyleTopSpacer:{width:44,height:44},
+  groundStyleInset:{position:'absolute',left:colors.space[2],width:compact(102),height:compact(144),overflow:'hidden',
+    backgroundColor:'rgba(23,38,64,.94)',borderRadius:colors.radius, borderWidth:1.5,borderColor:'#ffffff'},
+  groundStyleInsetImage:{width:'100%',height:'100%'},
+  groundStyleInsetLabel:{position:'absolute',left:0,right:0,bottom:0,minHeight:compact(28),paddingVertical:compact(5),
+    backgroundColor:'rgba(12,25,47,.84)',color:'#ffffff',fontSize:compact(8),fontWeight:'800',letterSpacing:.5,textAlign:'center'},
+  groundStyleBottom:{position:'absolute',left:0,right:0,bottom:0,paddingHorizontal:colors.space[2],
+    paddingTop:compact(12),gap:compact(5)},
+  groundStyleKicker:{fontSize:colors.text.xs,fontWeight:'800',letterSpacing:colors.tracking.wide,color:COLOURS.amber},
+  groundStyleTitle:{fontFamily:'Fraunces_600SemiBold',fontSize:compact(34),lineHeight:compact(40),
+    color:'#ffffff',fontWeight:'600'},
+  groundStyleDescription:{fontSize:colors.text.md,lineHeight:colors.lineHeight.body,color:'#ffffff',maxWidth:compact(360)},
+  groundStyleDots:{height:44,flexDirection:'row',alignItems:'center',justifyContent:'center'},
+  groundStyleDotHit:{width:44,height:44,alignItems:'center',justifyContent:'center'},
+  groundStyleDot:{width:compact(7),height:compact(7),borderRadius:colors.radiusPill,backgroundColor:'rgba(255,255,255,.55)'},
+  groundStyleDotActive:{width:compact(20),backgroundColor:'#ffffff'},
+  groundStyleChoose:{minHeight:compact(52,44),borderRadius:colors.radiusLarge,alignItems:'center',justifyContent:'center',
+    paddingHorizontal:colors.space[3],backgroundColor:COLOURS.amber},
+  groundStyleChooseText:{fontSize:colors.text.lg,fontWeight:'800',color:COLOURS.navy},
+  groundNamePreview:{width:compact(120),height:compact(214),alignSelf:'center',overflow:'hidden',
+    borderRadius:colors.radiusLarge,backgroundColor:c.muted,borderWidth:1,borderColor:c.border},
+  groundNameImage:{width:'100%',height:'100%'},
   groundPreview:{height:compact(206),minHeight:180,position:'relative',overflow:'hidden',borderRadius:colors.radiusLarge,
     backgroundColor:c.primary,borderWidth:1,borderColor:c.border},
   groundPreviewLarge:{position:'absolute',top:0,right:0,bottom:0,left:0,width:'100%',height:'100%'},

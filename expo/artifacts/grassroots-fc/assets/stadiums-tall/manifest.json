@@ -1,0 +1,33 @@
+{
+ "note": "Tall 9:16 stadium pictures, 1080x1920. Show uncropped (contain). bandTopPct/bandBottomPct = where the original wide picture sits vertically, for converting wide hotspot %: y_tall = top + y_wide*(bottom-top)/100.",
+ "styles": {
+  "traditional": {
+   "bandTopPct": 32.46,
+   "bandBottomPct": 70.12
+  },
+  "industrial": {
+   "bandTopPct": 29.3,
+   "bandBottomPct": 70.98
+  },
+  "modern": {
+   "bandTopPct": 29.57,
+   "bandBottomPct": 67.11
+  },
+  "coastal": {
+   "bandTopPct": 31.37,
+   "bandBottomPct": 68.98
+  },
+  "parkland": {
+   "bandTopPct": 31.17,
+   "bandBottomPct": 69.02
+  },
+  "city": {
+   "bandTopPct": 29.3,
+   "bandBottomPct": 67.58
+  },
+  "hills": {
+   "bandTopPct": 27.27,
+   "bandBottomPct": 64.65
+  }
+ }
+}

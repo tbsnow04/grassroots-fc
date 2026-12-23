@@ -57,10 +57,20 @@ async function openGround(browser:Browser,save:string,reducedMotion=false) {
 test('ground, summer build, loan, and facilities screens match the compact layouts',async({browser},testInfo)=>{
   test.setTimeout(120_000);
   const traditional=await openGround(browser,groundSave('Traditional'));
-  await expect(traditional.page.getByText('TRADITIONAL · STAGE 3 OF 5')).toBeVisible();
+  await expect(traditional.page.getByTestId('ground-scene-kicker')).toHaveText('TRADITIONAL · STAGE 3 OF 5');
   await expect(traditional.page.getByText('Saved on this device')).toHaveCount(0);
+  const stagePhoto=traditional.page.getByTestId('ground-stadium-photo').locator('img');
+  await expect(stagePhoto).toHaveCSS('object-fit','contain');
+  await stagePhoto.click();
+  await expect(traditional.page.getByTestId('stadium-zoom-viewer')).toBeVisible();
+  await traditional.page.getByTestId('stadium-zoom-close').click();
+  await expect(traditional.page.getByTestId('stadium-zoom-viewer')).toBeHidden();
+  await traditional.page.waitForTimeout(150);
   await traditional.page.screenshot({path:testInfo.outputPath('ground-traditional-390x664.png')});
+  await expect(traditional.page.getByText('The Grand Ground',{exact:true})).toHaveCount(1);
   await expect(traditional.page.getByTestId('ground-hotspot-main-stand')).toHaveCount(0);
+  await expect(traditional.page.getByTestId('ground-hotspot-clubShop')).toHaveCount(0);
+  await expect(traditional.page.getByTestId('ground-hotspot-medical')).toHaveCount(0);
   await traditional.page.getByTestId('ground-hotspot-academy').click();
   await expect(traditional.page.getByTestId('ground-hotspot-label-academy')).toBeVisible();
   await expect(traditional.page.getByTestId(/^ground-hotspot-label-/)).toHaveCount(1);
@@ -69,18 +79,60 @@ test('ground, summer build, loan, and facilities screens match the compact layou
   await expect(traditional.page.getByTestId('ground-hotspot-label-trainingPitch')).toBeVisible();
   await expect(traditional.page.getByTestId(/^ground-hotspot-label-/)).toHaveCount(1);
   await traditional.page.screenshot({path:testInfo.outputPath('ground-hotspots-selected-390x664.png')});
+  await traditional.page.getByTestId('ground-buildings-toggle').click();
+  await expect(traditional.page.getByTestId('ground-hotspot-trainingPitch')).toHaveCount(0);
+  await traditional.page.getByTestId('ground-buildings-toggle').click();
+  await expect(traditional.page.getByTestId('ground-hotspot-trainingPitch')).toBeVisible();
   await traditional.page.getByTestId('ground-tab-finances').click();
-  await expect(traditional.page.getByText('Venue costs per matchday')).toBeVisible();
+  await expect(traditional.page.getByText('This season so far',{exact:true})).toBeVisible();
+  await expect(traditional.page.getByText('Projected end-of-season cash',{exact:true})).toBeVisible();
+  await expect(traditional.page.getByText('Ground loans',{exact:true})).toBeVisible();
   await traditional.page.screenshot({path:testInfo.outputPath('club-finances-390x664.png'),fullPage:true});
   await traditional.page.getByTestId('ground-tab-club').click();
+  await traditional.page.waitForTimeout(450);
   await traditional.page.screenshot({path:testInfo.outputPath('club-overview-390x664.png')});
   await traditional.page.getByTestId('nav-settings').click();
-  await expect(traditional.page.getByText('Saved on this device')).toBeVisible();
+  await expect(traditional.page.getByText('Credits')).toBeVisible();
+  await expect(traditional.page.getByTestId('settings-version')).toBeVisible();
+  await expect(traditional.page.getByTestId('developer-mode-controls')).toHaveCount(0);
   await traditional.page.screenshot({path:testInfo.outputPath('club-settings-390x664.png')});
   await traditional.page.getByTestId('new-game').click();
   await expect(traditional.page.getByTestId('confirm-new-game')).toBeVisible();
   await traditional.page.screenshot({path:testInfo.outputPath('club-settings-new-game-confirm-390x664.png')});
   await traditional.page.getByTestId('new-game').click();
+  for(let tap=0;tap<7;tap++)await traditional.page.getByTestId('settings-version').click();
+  await expect(traditional.page.getByTestId('developer-mode-toggle')).toBeVisible();
+  await traditional.page.getByTestId('developer-mode-toggle').click();
+  await traditional.page.getByTestId('nav-club').click();
+  await traditional.page.getByTestId('ground-tab-ground').click();
+  await traditional.page.getByTestId('ground-place-dots-toggle').click();
+  await expect(traditional.page.getByTestId('ground-position-output')).toContainText('Traditional:');
+  const positionOutput=traditional.page.getByTestId('ground-position-output');
+  const positionsBefore=await positionOutput.textContent();
+  const trainingMarker=traditional.page.getByTestId('ground-hotspot-trainingPitch');
+  const markerBefore=await trainingMarker.boundingBox();
+  expect(markerBefore).not.toBeNull();
+  const markerPoint={
+    x:markerBefore!.x+markerBefore!.width/2,
+    y:markerBefore!.y+markerBefore!.height/2,
+  };
+  await traditional.page.mouse.move(markerPoint.x,markerPoint.y);
+  await traditional.page.mouse.down();
+  await traditional.page.mouse.move(markerPoint.x+24,markerPoint.y+18,{steps:4});
+  await traditional.page.mouse.up();
+  await expect.poll(()=>positionOutput.textContent()).not.toBe(positionsBefore);
+  const markerAfter=await trainingMarker.boundingBox();
+  expect(markerAfter).not.toBeNull();
+  expect(markerAfter!.x).toBeGreaterThan(markerBefore!.x+12);
+  await traditional.page.screenshot({path:testInfo.outputPath('ground-hotspots-positioned-390x664.png')});
+  await expect(traditional.page.getByTestId('ground-place-style-hills')).toBeVisible();
+  await traditional.page.getByTestId('ground-place-style-hills').click();
+  await expect(traditional.page.getByTestId('ground-scene-kicker')).toContainText('HILLS');
+  await traditional.page.getByTestId('ground-copy-positions').click();
+  await expect(traditional.page.getByTestId('ground-copy-positions')).toContainText(/Copied|Copy positions/);
+  await traditional.page.getByTestId('ground-place-dots-toggle').click();
+  await traditional.page.getByTestId('nav-settings').click();
+  await expect(traditional.page.getByTestId('developer-mode-toggle')).toBeVisible();
   await traditional.page.getByTestId('nav-club').click();
   await traditional.page.getByTestId('ground-tab-ground').click();
   await traditional.page.getByTestId('ground-tab-facilities').click();
@@ -92,7 +144,7 @@ test('ground, summer build, loan, and facilities screens match the compact layou
   await traditional.context.close();
 
   const coastal=await openGround(browser,groundSave('Coastal'));
-  await expect(coastal.page.getByText('COASTAL · STAGE 3 OF 5')).toBeVisible();
+  await expect(coastal.page.getByTestId('ground-scene-kicker')).toHaveText('COASTAL · STAGE 3 OF 5');
   await coastal.page.screenshot({path:testInfo.outputPath('ground-coastal-390x664.png')});
   await coastal.context.close();
 
@@ -102,12 +154,11 @@ test('ground, summer build, loan, and facilities screens match the compact layou
   await women.page.waitForTimeout(600);
   await women.page.screenshot({path:testInfo.outputPath('ground-womens-build-390x664.png'),fullPage:true});
   await women.page.getByTestId('ground-build-full').click();
-  await expect(women.page.getByTestId('womens-ground-panel')).toBeVisible();
-  await expect(women.page.getByLabel('Parkland women’s ground aerial view')).toBeVisible();
-  await women.page.getByTestId('womens-ground-panel').scrollIntoViewIfNeeded();
-  await women.page.waitForTimeout(600);
-  await expect(women.page.getByText('Separate capacity')).toBeVisible();
-  await women.page.screenshot({path:testInfo.outputPath('ground-womens-390x664.png'),fullPage:true});
+  await expect(women.page.getByLabel('Parkland ground, stage 6 aerial view')).toBeVisible();
+  await expect(women.page.getByTestId('ground-hotspot-womensGround')).toBeVisible();
+  await expect(women.page.getByLabel('View women’s ground, 12,000 seats')).toBeVisible();
+  await women.page.waitForTimeout(450);
+  await women.page.screenshot({path:testInfo.outputPath('ground-womens-390x664.png')});
   await women.context.close();
 
   const summer=await openGround(browser,groundSave('Traditional',true));
@@ -123,7 +174,8 @@ test('ground, summer build, loan, and facilities screens match the compact layou
   await summer.page.getByTestId('ground-build-loan').click();
   await summer.page.getByTestId('ground-tab-finances').click();
   await expect(summer.page.getByText('Ground loans')).toBeVisible();
-  await expect(summer.page.getByText('Outstanding balance')).toBeVisible();
+  await expect(summer.page.getByText('Annual repayment')).toBeVisible();
+  await expect(summer.page.getByText('Payments left')).toBeVisible();
   await summer.page.waitForTimeout(600);
   await summer.page.screenshot({path:testInfo.outputPath('ground-finances-loan-390x664.png'),fullPage:true});
   await summer.context.close();

@@ -32,20 +32,20 @@ test('lineup opens full-screen with opponent, formation, fit, and auto-pick cont
 
 test('live playback keeps a scrollable log of revealed events',()=>{
   assert.match(playbackSource,/<ScrollView style=\{styles\.liveEventScroll\}/);
-  assert.match(playbackSource,/Match events · \{visibleEvents\.length\}/);
+  assert.match(playbackSource,/Match feed · \{visibleEvents\.length\}/);
   assert.match(playbackSource,/newestPlaybackEvents\(visibleEvents\)\.map/);
 });
 
 test('live scoreboard derives its score from revealed events rather than the final result',()=>{
   assert.match(playbackSource,/liveScore\(playbackMatch\.events,playbackMatch\.homeId,visibleEventCount\)/);
-  assert.match(playbackSource,/score\.homeGoals\} – \{score\.awayGoals/);
+  assert.match(playbackSource,/<MatchScoreHeader homeClub=\{homeClub\} awayClub=\{awayClub\} homeGoals=\{score\.homeGoals\}/);
   assert.doesNotMatch(playbackSource,/<Text style=\{styles\.score\}>\{playbackMatch\.homeGoals\}/);
 });
 
 test('live clock uses one-minute steps and displays half-time and full-time markers',()=>{
   assert.match(playbackSource,/playbackClockStep\(clock,targetMinute\)/);
   assert.match(playbackSource,/HT · 45′/);
-  assert.match(playbackSource,/FULL TIME · 90′/);
+  assert.match(playbackSource,/kicker="FULL TIME" clock="FT · 90′"/);
 });
 
 test('full-time summary uses a bounded scroll area and a match timeline',()=>{
@@ -65,7 +65,7 @@ test('yellow and red cards use distinct semantic accents',()=>{
 test('screen content scrolls independently from the bottom navigation',()=>{
   assert.match(screenSource,/<ScrollView key=\{section\} testID="whole-screen-scroll"/);
   assert.match(screenSource,/styles\.header/);
-  assert.match(screenSource,/styles\.navigation/);
+  assert.match(screenSource,/styles\.managementHero/);
   assert.match(screenSource,/styles\.content/);
   assert.doesNotMatch(screenSource,/styles\.footer/);
   assert.match(screenSource,/screenScrollContent:\{flexGrow:1\}/);
@@ -77,11 +77,11 @@ test('five primary destinations preserve the existing navigation paths',()=>{
   for(const tab of ['home','squad','match','league','club']) {
     assert.match(screenSource,new RegExp(`name:'${tab[0]!.toUpperCase()+tab.slice(1)}' as Section`));
   }
-  assert.match(screenSource,/id="nav-tactics"/);
+  assert.match(screenSource,/testID="nav-tactics"/);
   assert.match(screenSource,/testID="nav-settings"/);
   assert.match(screenSource,/onPress=\{\(\)=>onNavigate\('Debug'\)\}/);
   assert.match(screenSource,/Ground','Facilities','Finances/);
-  assert.match(screenSource,/\['Squad','Transfers','Academy'\]/);
+  assert.match(screenSource,/const tabs=\[\['Squad','Squad'\],\['Transfers','Transfers'\],\['Academy','Academy'\]\] as const/);
 });
 
 test('Home and League use live career data and the shared type styles',()=>{
@@ -123,9 +123,10 @@ test('injury notices appear after a match and availability links open Squad deta
   assert.match(playbackSource,/<MatchStatistics match=\{playbackMatch\}/);
   assert.match(clubSource,/club-injuries-link/);
   assert.match(clubSource,/onPress=\{onOpenInjuries\}/);
-  assert.match(screenSource,/setSquadView\('injuries'\);setSection\('Squad'\)/);
-  assert.match(screenSource,/view=\{squadView\} onViewChange=\{setSquadView\}/);
-  assert.match(tacticsSource,/Injuries & suspensions/);
+  assert.match(screenSource,/setSquadFilter\('Injuries'\);setSection\('Squad'\)/);
+  assert.match(screenSource,/filter=\{squadFilter\} onFilterChange=\{setSquadFilter\}/);
+  assert.match(tacticsSource,/filter==='Injuries'/);
+  assert.match(tacticsSource,/\['All','GK','DEF','MID','FWD','Injuries'\] as const/);
   assert.match(tacticsSource,/compact-injury-player-\$\{player\.id\}/);
   assert.match(tacticsSource,/player\.injury/);
   assert.match(tacticsSource,/player\.ban/);
@@ -146,7 +147,7 @@ test('full-time reports use plain timeline names and the shared aligned statisti
   assert.match(timelineSource,/styles\.statsHome/);
   assert.match(timelineSource,/styles\.statsLabel/);
   assert.match(timelineSource,/styles\.statsAway/);
-  assert.match(timelineSource,/event:\{gap:colors\.space\[1\],minHeight:compact\(36\),justifyContent:'center'\}/);
+  assert.match(timelineSource,/event:\{gap:compact\(2\),minHeight:compact\(36\),justifyContent:'center'/);
 });
 
 test('match ratings use event-derived emoji markers without redundant stat labels',()=>{
@@ -207,14 +208,14 @@ test('Club screen warns about intake deadlines and the age-19 academy rule',()=>
 test('Ground screen shows only current and next stadium steps with independent facilities',()=>{
   assert.match(clubSource,/<Panel>/);
   assert.match(clubSource,/testID="ground-stadium-stage"/);
-  assert.match(clubSource,/accessibilityLabel=\{`\$\{entry\.label\}, stage \$\{stage\} of 5`\}/);
+  assert.match(clubSource,/accessibilityLabel=\{`\$\{sceneTitle\}, stage \$\{stage\}`\}/);
   assert.match(clubSource,/ground-hotspot-\$\{item\.id\}/);
   assert.match(clubSource,/progressionCost\(game\.progressIndex\+1\)/);
   assert.doesNotMatch(clubSource,/17-step stadium path/);
   assert.match(screenSource,/ground-tab-\$\{name\.toLowerCase\(\)\}/);
   assert.match(clubSource,/Modal visible=\{sheet==='build'\}/);
   assert.match(clubSource,/Modal visible=\{sheet==='loan'\}/);
-  assert.match(clubSource,/game\.facilities\.includes\(item\.id\)/);
+  assert.match(clubSource,/game\.facilities\.includes\(facility\.id\)/);
   assert.doesNotMatch(clubSource,/label:'Pitch'|label:'Home end'|label:'Main stand'/);
   assert.match(clubSource,/facility-row-\$\{facility\.id\}/);
   assert.match(clubSource,/ground-plan-summer-build/);

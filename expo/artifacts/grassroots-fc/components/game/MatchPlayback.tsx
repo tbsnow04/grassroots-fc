@@ -6,13 +6,14 @@ import {
   getLastPlaybackSpeed, getPlaybackSummary, liveScore, playerEventMarkers,
   newestPlaybackEvents, playbackClockStep, playbackSchedule, rememberPlaybackSpeed, skipPlaybackToFullTime, skipPlaybackToHalfTime,
 } from '@/game/playback';
-import type { GameState, HalfTimeChoices, MatchEvent, MatchResult, PendingRoundState, Player, PlayerMatchStats } from '@/game/types';
+import type { Club, GameState, HalfTimeChoices, MatchEvent, MatchResult, PendingRoundState, Player, PlayerMatchStats } from '@/game/types';
 import type { PlaybackSpeed } from '@/game/playback';
 import { Button, Line, Note, s } from './UI';
 import { AppText as Text } from './AppText';
 import { HalfTimePanel } from './HalfTimePanel';
 import { MatchStatistics, MatchTimeline as TimelineView } from './MatchPlaybackTimeline';
 import { ClubBadge } from './ClubBadge';
+import { clubTheme } from './clubTheme';
 import {
   duplicateSurnamePlayerIds, formatPlayerName, formatPlayerNamesInText, playerBadgePrefix,
 } from './playerBadges';
@@ -37,13 +38,14 @@ function playerName(players:Player[],id:number|undefined,duplicateIds:ReadonlySe
   return player?formatPlayerName(player,duplicateIds):`Player ${id}`;
 }
 
-function ToneEvent({event,homePlayers,awayPlayers,homeDuplicateIds,awayDuplicateIds,allDuplicateIds,homeClubId}:{
+function ToneEvent({event,homePlayers,awayPlayers,homeDuplicateIds,awayDuplicateIds,allDuplicateIds,homeClubId,highlightColor}:{
   event:MatchEvent;homePlayers:Player[];awayPlayers:Player[];homeClubId:string;
   homeDuplicateIds:ReadonlySet<number>;awayDuplicateIds:ReadonlySet<number>;allDuplicateIds:ReadonlySet<number>;
+  highlightColor:string;
 }) {
   const tone=event.type==='goal'?styles.goal:event.type==='yellow'?styles.yellowCard:event.type==='red'?styles.card:
     event.type==='injury'?styles.injury:event.type==='save'?styles.save:styles.neutralMoment;
-  return <View accessibilityLiveRegion="polite" style={[styles.eventCard,tone]}>
+  return <View accessibilityLiveRegion="polite" style={[styles.eventCard,tone,{borderLeftColor:highlightColor}]}>
     <View style={styles.eventHeader}>
       <Text style={styles.eventTitle}>{momentLabel(event)}</Text>
       <Text style={styles.eventMinute}>{event.minute}′</Text>
@@ -54,6 +56,42 @@ function ToneEvent({event,homePlayers,awayPlayers,homeDuplicateIds,awayDuplicate
         event.clubId===homeClubId?awayPlayers:homePlayers,event.chance.goalkeeperId,
         event.clubId===homeClubId?awayDuplicateIds:homeDuplicateIds,
       )}.</Note>}
+  </View>;
+}
+
+function eventColor(event:MatchEvent,game:GameState):string {
+  if(event.type==='yellow')return c.yellow;
+  if(event.type==='red'||event.type==='injury')return c.destructive;
+  if(event.type==='save')return c.primary;
+  const club=game.clubs.find(item=>item.id===event.clubId);
+  return clubTheme(club).primary;
+}
+
+function MatchScoreHeader({homeClub,awayClub,homeGoals,awayGoals,kicker,clock,scoreTestID,clockTestID}:{
+  homeClub:Club;awayClub:Club;homeGoals:number;awayGoals:number;kicker:string;clock?:string;
+  scoreTestID?:string;clockTestID?:string;
+}) {
+  const homeTheme=clubTheme(homeClub),awayTheme=clubTheme(awayClub);
+  return <View testID="match-score-header" style={[styles.matchScoreHeader,{backgroundColor:homeTheme.primary}]}>
+    <View style={styles.scoreHeaderTop}>
+      <Text style={[styles.kicker,{color:homeTheme.accent}]}>{kicker}</Text>
+      {!!clock&&<Text testID={clockTestID} accessibilityLabel={clock.includes('HT')?'Half-time at 45 minutes':`Match clock ${clock}`}
+        style={[styles.clock,{color:homeTheme.onPrimary}]}>{clock}</Text>}
+    </View>
+    <View style={styles.scoreHeaderTeams}>
+      <View style={styles.scoreHeaderTeam}>
+        <ClubBadge club={homeClub} size={40}/>
+        <Text numberOfLines={2} style={[styles.scoreHeaderName,{color:homeTheme.onPrimary}]}>{homeClub.name}</Text>
+      </View>
+      <Text testID={scoreTestID} style={[styles.score,{color:homeTheme.accent}]}>
+        {homeGoals} – {awayGoals}
+      </Text>
+      <View style={styles.scoreHeaderTeam}>
+        <ClubBadge club={awayClub} size={40}/>
+        <Text numberOfLines={2} style={[styles.scoreHeaderName,{color:homeTheme.onPrimary}]}>{awayClub.name}</Text>
+      </View>
+    </View>
+    <View style={[styles.awayAccent,{backgroundColor:awayTheme.accent}]}/>
   </View>;
 }
 
@@ -218,19 +256,9 @@ export function MatchPlayback({
     {phase==='halftime'&&pendingRound
       ?<HalfTimePanel game={game} match={playbackMatch} pending={pendingRound} onContinue={continueAtHalfTime}/>
       :phase!=='fulltime'?<>
-      <View style={styles.topRow}>
-        <View><Text style={styles.kicker}>{isDerby?`${playerClub.derbyName??'LOCAL DERBY'} · DERBY`:'MATCHDAY'} · {playbackMatch.homeId===game.ownClubId?'HOME':'AWAY'}</Text><Text style={styles.subtitle}>{homeClub.name} vs {awayClub.name}</Text></View>
-        <Text
-          testID="playback-clock"
-          accessibilityLabel={phase==='halftime'?'Half-time at 45 minutes':`Match clock ${clock} minutes`}
-          style={styles.clock}
-        >{phase==='halftime'?'HT · 45′':`${clock}′`}</Text>
-      </View>
-      <View style={styles.scoreboard} accessibilityLabel={`${homeClub.name} ${score.homeGoals}, ${awayClub.name} ${score.awayGoals}`}>
-        <View style={styles.scoreTeam}><ClubBadge club={homeClub} size={34}/><Text style={styles.teamName} numberOfLines={2}>{homeClub.name}</Text></View>
-        <Text testID="live-score" style={styles.score}>{score.homeGoals} – {score.awayGoals}</Text>
-        <View style={styles.scoreTeam}><ClubBadge club={awayClub} size={34}/><Text style={styles.teamName} numberOfLines={2}>{awayClub.name}</Text></View>
-      </View>
+      <MatchScoreHeader homeClub={homeClub} awayClub={awayClub} homeGoals={score.homeGoals} awayGoals={score.awayGoals}
+        kicker={`${isDerby?`${playerClub.derbyName??'LOCAL DERBY'} · DERBY`:'MATCHDAY'} · ${playbackMatch.homeId===game.ownClubId?'HOME':'AWAY'}`}
+        clock={phase==='halftime'?'HT · 45′':`${clock}′`} scoreTestID="live-score" clockTestID="playback-clock"/>
       <View style={styles.progressTrack}><View style={[styles.progressFill,{width:`${Math.min(100,clock/90*100)}%`}]}/></View>
       <View style={styles.liveArea}>
         {buildupEvent&&<View style={styles.buildup}>
@@ -240,17 +268,25 @@ export function MatchPlayback({
            </Text>
         </View>}
          {currentEvent&&<ToneEvent event={currentEvent} homePlayers={homePlayers} awayPlayers={awayPlayers}
-           homeDuplicateIds={homeDuplicateIds} awayDuplicateIds={awayDuplicateIds} allDuplicateIds={allDuplicateIds} homeClubId={playbackMatch.homeId}/>}
-         {!currentEvent&&!buildupEvent&&previousEvent&&<ToneEvent event={previousEvent} homePlayers={homePlayers} awayPlayers={awayPlayers}
-           homeDuplicateIds={homeDuplicateIds} awayDuplicateIds={awayDuplicateIds} allDuplicateIds={allDuplicateIds} homeClubId={playbackMatch.homeId}/>}
+            homeDuplicateIds={homeDuplicateIds} awayDuplicateIds={awayDuplicateIds} allDuplicateIds={allDuplicateIds}
+            homeClubId={playbackMatch.homeId} highlightColor={eventColor(currentEvent,game)}/>}
+          {!currentEvent&&!buildupEvent&&previousEvent&&<ToneEvent event={previousEvent} homePlayers={homePlayers} awayPlayers={awayPlayers}
+            homeDuplicateIds={homeDuplicateIds} awayDuplicateIds={awayDuplicateIds} allDuplicateIds={allDuplicateIds}
+            homeClubId={playbackMatch.homeId} highlightColor={eventColor(previousEvent,game)}/>}
         {!currentEvent&&!buildupEvent&&!previousEvent&&<Text style={styles.waiting}>The teams are settling into the match.</Text>}
         <View style={styles.liveEventLog}>
-          <Text style={s.heading}>Match events · {visibleEvents.length}</Text>
+           <Text style={s.heading}>Match feed · {visibleEvents.length}</Text>
           <ScrollView style={styles.liveEventScroll} contentContainerStyle={styles.liveEventContent} scrollEnabled={visibleEvents.length>3}>
-             {visibleEvents.length?newestPlaybackEvents(visibleEvents).map((event,index)=><View testID="live-event-item" key={`${event.minute}-${index}`} style={styles.liveEventItem}>
-              <Text style={styles.liveEventLabel}>{event.minute}′ · {momentLabel(event)}</Text>
-                <Text style={styles.liveEventText}>{formatPlayerNamesInText(event.text,[...homePlayers,...awayPlayers],allDuplicateIds)}</Text>
-            </View>):<Note>Match events will appear here.</Note>}
+              {visibleEvents.length?newestPlaybackEvents(visibleEvents).map((event,index)=>{
+                const accent=eventColor(event,game);
+                const background=event.type==='goal'?'#fff5df':event.type==='yellow'?'#fff8dc'
+                  :event.type==='red'||event.type==='injury'?'#fff0ee':'#ffffff';
+                return <View testID="live-event-item" key={`${event.minute}-${index}`}
+                  style={[styles.liveEventItem,{borderLeftColor:accent,backgroundColor:background}]}>
+                  <Text style={[styles.liveEventLabel,{color:accent}]}>{event.minute}′ · {momentLabel(event)}</Text>
+                  <Text style={styles.liveEventText}>{formatPlayerNamesInText(event.text,[...homePlayers,...awayPlayers],allDuplicateIds)}</Text>
+                </View>;
+              }):<Note>Match events will appear here.</Note>}
           </ScrollView>
         </View>
       </View>
@@ -263,12 +299,10 @@ export function MatchPlayback({
       </View>
     </>:<>
       <ScrollView testID="match-summary-scroll" style={styles.summaryScroll} contentContainerStyle={styles.summaryContent}>
-        <View style={styles.fullTimeHeader}>
-          <Text style={styles.kicker}>FULL TIME · 90′</Text>
-          <Text style={styles.finalScore}>{playbackMatch.homeGoals} – {playbackMatch.awayGoals}</Text>
-          <Text style={styles.subtitle}>{homeClub.name} · {awayClub.name}</Text>
-        </View>
-        <TimelineView match={playbackMatch} homePlayers={homePlayers} awayPlayers={awayPlayers}/>
+        <MatchScoreHeader homeClub={homeClub} awayClub={awayClub} homeGoals={playbackMatch.homeGoals} awayGoals={playbackMatch.awayGoals}
+          kicker="FULL TIME" clock="FT · 90′" scoreTestID="final-score"/>
+        <TimelineView match={playbackMatch} homePlayers={homePlayers} awayPlayers={awayPlayers}
+          homeColor={clubTheme(homeClub).primary} awayColor={clubTheme(awayClub).primary}/>
         {playbackMatch.events.some(event=>event.type==='injury'&&event.clubId===game.ownClubId)&&
           <View testID="post-match-injury-notices" style={styles.summaryBlock}>
             <Text style={s.heading}>Injury update</Text>
@@ -294,15 +328,17 @@ export function MatchPlayback({
 
 const styles=StyleSheet.create({
   screen:{flex:1,minHeight:0,backgroundColor:c.background,paddingHorizontal:colors.space[3],paddingTop:colors.space[2],gap:colors.space[2]},
-  topRow:{flexDirection:'row',justifyContent:'space-between',alignItems:'center',gap:colors.space[2]},
-  kicker:{fontSize:colors.text.sm,fontWeight:'700',letterSpacing:colors.tracking.display,color:c.mutedForeground},
-  subtitle:{fontSize:colors.text.md,color:c.mutedForeground,marginTop:colors.space[1]},
-  clock:{fontSize:colors.text.display,fontWeight:'700',color:c.primary,minWidth:compact(64),textAlign:'right'},
-  scoreboard:{backgroundColor:c.card,borderWidth:1,borderColor:c.border,padding:colors.space[3],alignItems:'center',gap:colors.space[1]},
-  scoreTeam:{flexDirection:'row',alignItems:'center',justifyContent:'center',gap:colors.space[1]},
-  teamName:{fontSize:colors.text.lg,fontWeight:'600',color:c.foreground,textAlign:'center',maxWidth:'100%'},
-  score:{fontSize:colors.text.score,fontWeight:'700',color:c.primary,fontVariant:['tabular-nums']},
-  progressTrack:{height:compact(5),backgroundColor:c.border},
+  matchScoreHeader:{marginHorizontal:-colors.space[3],marginTop:-colors.space[2],paddingHorizontal:colors.space[3],
+    paddingTop:colors.space[2],paddingBottom:colors.space[2],gap:colors.space[2],borderBottomLeftRadius:compact(18),borderBottomRightRadius:compact(18)},
+  scoreHeaderTop:{minHeight:compact(24),flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:colors.space[2]},
+  kicker:{fontSize:colors.text.xs,fontWeight:'800',letterSpacing:colors.tracking.wide,color:c.mutedForeground},
+  clock:{fontSize:colors.text.md,fontWeight:'800',color:c.primary,minWidth:compact(64),textAlign:'right',fontVariant:['tabular-nums']},
+  scoreHeaderTeams:{flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:colors.space[1]},
+  scoreHeaderTeam:{flex:1,minWidth:0,alignItems:'center',justifyContent:'center',gap:compact(3)},
+  scoreHeaderName:{fontSize:colors.text.xs,lineHeight:colors.lineHeight.small,fontWeight:'700',textAlign:'center'},
+  score:{minWidth:compact(96),fontSize:colors.text.score,fontWeight:'800',textAlign:'center',fontVariant:['tabular-nums']},
+  awayAccent:{height:compact(3),borderRadius:compact(3),width:'100%'},
+  progressTrack:{height:compact(4),backgroundColor:c.border,borderRadius:compact(3),overflow:'hidden'},
   progressFill:{height:compact(5),backgroundColor:c.primary},
   liveArea:{flex:1,gap:colors.space[2],minHeight:0},
   waiting:{fontSize:colors.text.lg,color:c.mutedForeground,textAlign:'center',padding:colors.space[4]},
@@ -312,10 +348,11 @@ const styles=StyleSheet.create({
   liveEventLog:{flex:1,minHeight:compact(70),borderWidth:1,borderColor:c.border,backgroundColor:c.card,padding:colors.space[2],gap:colors.space[1]},
   liveEventScroll:{flex:1},
   liveEventContent:{gap:colors.space[1],paddingBottom:colors.space[1]},
-  liveEventItem:{borderTopWidth:1,borderTopColor:c.border,paddingTop:colors.space[1],gap:colors.space[1]},
+  liveEventItem:{borderLeftWidth:compact(3),borderRadius:compact(7),paddingHorizontal:colors.space[1],
+    paddingVertical:compact(4),gap:compact(2)},
   liveEventText:{fontSize:colors.text.sm,lineHeight:colors.lineHeight.compact,color:c.foreground},
   liveEventLabel:{fontSize:colors.text.sm,fontWeight:'700',letterSpacing:colors.tracking.normal,color:c.mutedForeground},
-  eventCard:{borderWidth:1,padding:colors.space[3],gap:colors.space[1]},
+  eventCard:{borderWidth:1,borderLeftWidth:compact(4),padding:colors.space[2],gap:colors.space[1],borderRadius:colors.radius},
   eventHeader:{flexDirection:'row',justifyContent:'space-between',alignItems:'center',gap:colors.space[2]},
   eventTitle:{fontSize:colors.text.sm,fontWeight:'700',letterSpacing:colors.tracking.wide,color:c.foreground},
   eventMinute:{fontSize:colors.text.md,fontWeight:'700',color:c.mutedForeground},
@@ -328,8 +365,6 @@ const styles=StyleSheet.create({
   neutralMoment:{borderColor:c.border,backgroundColor:c.card},
   controls:{gap:colors.space[2],paddingBottom:colors.space[2]},
   speedControls:{flexDirection:'row',gap:colors.space[2]},
-  fullTimeHeader:{alignItems:'center',paddingTop:colors.space[2],gap:colors.space[1]},
-  finalScore:{fontSize:colors.text.hero,fontWeight:'700',color:c.primary,fontVariant:['tabular-nums']},
   summaryScroll:{flex:1,minHeight:0,alignSelf:'stretch'},
   summaryContent:{gap:colors.space[3],paddingVertical:colors.space[2],paddingBottom:colors.space[4]},
   summaryBlock:{backgroundColor:c.card,borderWidth:1,borderColor:c.border,padding:colors.space[3],gap:colors.space[1]},

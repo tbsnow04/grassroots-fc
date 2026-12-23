@@ -16,7 +16,7 @@ import { DIVISIONS } from './league';
 import { BADGE_BACKGROUNDS, BADGE_SHAPES, COLLARS, PATTERNS, isSupportedBadgeSymbol, randomIdentity } from './clubIdentity';
 import { AI_CLUB_LOCATIONS, badgeEstText, NATIONAL_LEAGUE_CLUBS } from './clubCreation';
 import { seededRandom } from './random';
-import { assignClubIdentity, generateClub } from './world';
+import { assignClubIdentity, generateClub, normalizeAiClubBadges } from './world';
 import { applyTableResult, countMatch, createSchedule, createTable, emptyMatchTotals } from './league';
 import { simulateMatch } from './sim';
 import { recordPlayerSeasonStats } from './playerStats';
@@ -325,7 +325,10 @@ const worldSchema=worldV7Schema.extend({
   legacyAccessCapacityFloor:nonnegative.optional(),
   groundLoans:groundLoan.array().default([]),
 });
-const worldV9Schema=worldSchema.extend({version:z.literal(9)});
+const worldV9Schema=worldSchema.extend({
+  version:z.literal(9),
+  recentResults:result.array().max(3).optional(),
+});
 function upgradePlayer(playerData:LegacyPlayer,season:number,division:number):Player {
   return {
     ...playerData,
@@ -605,6 +608,7 @@ export function parseSave(raw:string):GameState {
   if(!game.academy)game.academy=createAcademyState(hasFacility(game as GameState,'academy')?1:0);
   if(!game.objectives)game.objectives=assignSeasonObjectives(game as GameState);
   if(game.objectives.season!==game.season)throw new Error('Save contains objectives for a different season. It has not been overwritten.');
+  normalizeAiClubBadges(game as GameState);
   rebuildTransferMarket(game as GameState);
   const clubIds=new Set(game.clubs.map(c=>c.id));
   const ownClub=game.clubs.find(club=>club.id===game.ownClubId)!;

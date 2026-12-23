@@ -30,10 +30,10 @@ export function transferWindow(game:TransferState):TransferWindow|null {
 
 export function transferWindowStatus(game:TransferState):string {
   if(game.seasonReviewPending)return `Summer window open · closes when you start season ${(game.season??0)+1}`;
-  if(game.round===0)return 'Summer window open · closes at kick-off of round 1';
-  if(game.round===6)return 'January window open · closes at kick-off of round 8';
+  if(game.round===0)return 'Summer window open · closes at kick-off on Matchday 1';
+  if(game.round===6)return 'January window open · closes at kick-off on Matchday 8';
   return game.round<6
-    ?`Transfer window closed · next opens after round 6`
+    ?`Transfer window closed · next opens after Matchday 6`
     :game.round<14
       ?'Transfer window closed · next opens after season rollover'
       :'Summer window opens after season rollover';
@@ -294,7 +294,7 @@ export function advanceTransferMarket(game:GameState,rng:()=>number):void {
 export function submitPreContract(
   game:GameState,playerId:number,toClubId:string,terms:RenewalDemand,
 ):{accepted:boolean;chance:number} {
-  if(game.round<8)throw new Error('Pre-contracts open from round 8.');
+  if(game.round<8)throw new Error('Pre-contracts open from Matchday 9.');
   const seller=game.clubs.find(club=>club.id!==game.ownClubId&&club.squad.some(item=>item.id===playerId));
   const player=seller?.squad.find(item=>item.id===playerId);
   const buyer=game.clubs.find(club=>club.id===toClubId);

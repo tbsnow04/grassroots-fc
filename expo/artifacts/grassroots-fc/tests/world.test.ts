@@ -1,8 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { existsSync, readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { buildFacility, createGame, ownClub, playRound, rolloverSeason, finalizeSeasonReview } from '../game/game';
 import { divisionState, sortedTable } from '../game/league';
-import { NATIONAL_LEAGUE_CLUBS } from '../game/clubCreation';
+import { defaultClubSetup, NATIONAL_LEAGUE_CLUBS } from '../game/clubCreation';
+import { BADGE_EMBLEMS, isBadgeEmblemSymbol } from '../game/clubIdentity';
+import { colorContrast } from '../game/colorMath';
 import { createLoanOffers, generateAcademyIntake, signAcademyCandidate } from '../game/academy';
 import { divisionWageMultiplier, weeklyWageForOverall } from '../game/contracts';
 import { parseSave } from '../game/save';
@@ -42,6 +47,41 @@ test('world contains four eight-club divisions with unique persistent squads',()
   }
   playRound(game);
   assert.ok(game.leagues.every(l=>l.totals.games===4));
+});
+test('every AI club has a bundled visible emblem and own badge migration is untouched',()=>{
+  const first=createGame(881_203),second=createGame(881_203);
+  const aiClubs=first.clubs.filter(club=>club.id!==first.ownClubId);
+  const secondClubs=new Map(second.clubs.map(club=>[club.id,club]));
+  const testDir=dirname(fileURLToPath(import.meta.url));
+  const emblemSource=readFileSync(join(testDir,'../components/game/emblemAssets.ts'),'utf8');
+  assert.equal(aiClubs.length,31);
+  for(const club of aiClubs) {
+    const badge=club.identity!.badge,emblemName=badge.symbol.slice('emblem-'.length);
+    assert.ok(isBadgeEmblemSymbol(badge.symbol),`${club.name} must use one of the 69 supplied emblems`);
+    assert.ok(existsSync(join(testDir,`../assets/badge-emblems/${emblemName}.png`)),
+      `${club.name} emblem ${emblemName} must have an image asset`);
+    assert.match(emblemSource,new RegExp(`(?:'${emblemName}'|${emblemName}):\\s*require\\(`),
+      `${club.name} emblem ${emblemName} must be registered for rendering`);
+    assert.ok(colorContrast(badge.field,badge.metal)>=3,
+      `${club.name} emblem should contrast with its badge field`);
+    assert.equal(badge.symbol,secondClubs.get(club.id)!.identity!.badge.symbol,
+      `${club.name} emblem selection should be deterministic`);
+  }
+
+  const setup=defaultClubSetup();
+  setup.identity.badge.symbol='emblem-waves';
+  setup.identity.badge.field='#1c2f5e';
+  setup.identity.badge.metal='#e8a93a';
+  const saved=createGame(881_203,setup);
+  const ownBadge=JSON.parse(JSON.stringify(ownClub(saved).identity!.badge));
+  const damagedAi=saved.clubs.find(club=>club.id!==saved.ownClubId)!;
+  damagedAi.identity!.badge.symbol='castle';
+  damagedAi.identity!.badge.metal=damagedAi.identity!.badge.field;
+  const loaded=parseSave(JSON.stringify(saved));
+  assert.deepEqual(ownClub(loaded).identity!.badge,ownBadge);
+  const repaired=loaded.clubs.find(club=>club.id===damagedAi.id)!.identity!.badge;
+  assert.ok(isBadgeEmblemSymbol(repaired.symbol));
+  assert.ok(colorContrast(repaired.field,repaired.metal)>=3);
 });
 test('promotion and relegation swap actual clubs at both boundaries without cascading',()=>{
   const game=createGame(),before=new Map(game.clubs.map(c=>[c.id,c.division]));

@@ -211,7 +211,9 @@ export function finishHalfTimeRound(game:GameState,choices:HalfTimeChoices={},pa
     applyTableResult(league.table,result);
     countMatch(game.totals,result);countMatch(league.totals,result);
   }
-  game.lastRound=results;game.lastMatch=ownResult;
+  game.lastRound=results;
+  game.recentResults=[...(game.recentResults??(game.lastMatch?[game.lastMatch]:[])),ownResult].slice(-3);
+  game.lastMatch=ownResult;
   delete game.pendingRound;
   applyFinances(game,ownResult.homeId===game.ownClubId);
   updateSeasonObjectiveAfterRound(game,ownResult);
@@ -251,7 +253,9 @@ export function playRound(game:GameState,deferRollover=false):void {
   recordDerbyResults(game,results);
   recordLoanRound(game,rng);
   game.lastRound=results;
-  game.lastMatch=results.find(r=>r.homeId===game.ownClubId||r.awayId===game.ownClubId)!;
+  const ownResult=results.find(r=>r.homeId===game.ownClubId||r.awayId===game.ownClubId)!;
+  game.recentResults=[...(game.recentResults??(game.lastMatch?[game.lastMatch]:[])),ownResult].slice(-3);
+  game.lastMatch=ownResult;
   applyFinances(game,game.lastMatch.homeId===game.ownClubId);
   updateSeasonObjectiveAfterRound(game,game.lastMatch);
   if(game.cash<0) game.debtWarning=true;

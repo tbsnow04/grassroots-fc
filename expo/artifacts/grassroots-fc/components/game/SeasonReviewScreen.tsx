@@ -8,6 +8,7 @@ import { hasFacility } from '@/game/progression';
 import { groupSeasonAwards, objectiveResultText, seasonAwardGroupTitle } from '@/game/seasonReviewDisplay';
 import type { GameState, SeasonReview } from '@/game/types';
 import { ownClub } from '@/game/game';
+import { clubTheme } from './clubTheme';
 import { Button, Line, money, Note, Panel, s } from './UI';
 import { AppText as Text } from './AppText';
 
@@ -61,6 +62,7 @@ export function SeasonReviewScreen({
 }:Props) {
   const [step,setStep]=useState(0);
   const own=ownClub(game);
+  const theme=clubTheme(own);
   const currentStatus=useMemo(()=>new Map(review.expiringContracts.map(item=>{
     const player=own.squad.find(candidate=>candidate.id===item.playerId);
     const status=!player||player.contract.leaveAtExpiry?'leaving':
@@ -116,17 +118,20 @@ export function SeasonReviewScreen({
       {!!error&&<Text accessibilityRole="alert" style={styles.error}>{error}</Text>}
     </View>
   );
-  return <View testID="season-review-screen" style={styles.screen}>
-    <View style={styles.header}>
-      <Text style={styles.eyebrow}>SEASON {review.season} REVIEW · {step+1} OF 4</Text>
+  return <View testID="season-review-screen" style={[styles.screen,{backgroundColor:theme.background}]}>
+    <View style={[styles.header,{backgroundColor:theme.primary}]}>
+      <View style={styles.headerCopy}>
+        <Text style={[styles.eyebrow,{color:theme.accent}]}>SEASON {review.season} REVIEW · {step+1} OF 4</Text>
+        <Text testID="season-review-title" style={[styles.title,{color:theme.onPrimary}]}>{title}</Text>
+      </View>
       <Button title={pending?'View club':'Close'} secondary
         id={pending?'season-review-dismiss':'season-review-close-top'} onPress={onClose}/>
     </View>
     <View style={styles.progressRow} accessibilityLabel={`Review step ${step+1} of 4`}>
-      {steps.map((item,index)=><View key={item} style={[styles.progressTrack,index<=step&&styles.progressDone]}/>)}
+      {steps.map((item,index)=><View key={item}
+        style={[styles.progressTrack,index<=step&&styles.progressDone,{backgroundColor:index<=step?theme.accent:theme.border}]}/>)}
     </View>
     <ScrollView style={styles.scroll} contentContainerStyle={styles.content} testID="season-review-scroll">
-      <Text style={styles.title}>{title}</Text>
       {step===0&&<>
         <Panel title="Your season">
           <Text style={s.text}>{review.newDivision>review.division?'Promoted':review.newDivision<review.division?'Relegated':'Stayed in division'} ·
@@ -271,11 +276,12 @@ export function SeasonReviewScreen({
 }
 const styles=StyleSheet.create({
   screen:{flex:1,width:'100%',maxWidth:compact(900),alignSelf:'center',backgroundColor:c.background},
-  header:{minHeight:compact(48,44),paddingHorizontal:colors.space[3],paddingVertical:colors.space[1],
-    flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:colors.space[2]},
-  eyebrow:{fontSize:colors.text.xs,fontWeight:'700',letterSpacing:.7,color:c.mutedForeground},
-  title:{paddingHorizontal:colors.space[3],paddingBottom:colors.space[2],fontSize:colors.text.xl,
-    fontWeight:'700',color:c.foreground},
+  header:{minHeight:compact(78),paddingHorizontal:colors.space[3],paddingVertical:colors.space[2],
+    flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:colors.space[2],
+    borderBottomLeftRadius:compact(18),borderBottomRightRadius:compact(18)},
+  headerCopy:{flex:1,minWidth:0,gap:colors.space[1]},
+  eyebrow:{fontSize:colors.text.xs,fontWeight:'800',letterSpacing:colors.tracking.wide,color:c.mutedForeground},
+  title:{fontFamily:'Fraunces_600SemiBold',fontSize:colors.text.lg,lineHeight:colors.lineHeight.large,fontWeight:'700'},
   progressRow:{flexDirection:'row',gap:colors.space[1],paddingHorizontal:colors.space[3],paddingBottom:colors.space[2]},
   progressTrack:{height:compact(4),flex:1,borderRadius:compact(2),backgroundColor:c.border},
   progressDone:{backgroundColor:c.primary},

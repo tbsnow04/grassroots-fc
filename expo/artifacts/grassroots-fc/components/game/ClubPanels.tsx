@@ -1,12 +1,17 @@
-import React, { useEffect, useState } from 'react';
-import { Image, Modal, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Image as ExpoImage } from 'expo-image';
+import {
+  Image, Modal, PanResponder, Pressable, ScrollView, StyleSheet, TextInput, View,
+  useWindowDimensions,
+} from 'react-native';
+import type { GestureResponderEvent, PanResponderGestureState } from 'react-native';
+import { LinearGradient } from 'expo-linear-gradient';
 import { Feather } from '@expo/vector-icons';
 import Animated, { FadeInUp, SlideInLeft, SlideInRight, ZoomIn, useAnimatedStyle, useReducedMotion, useSharedValue, withSequence, withTiming } from 'react-native-reanimated';
 import { useGame } from '@/context/GameContext';
 import { ownClub } from '@/game/game';
-import { DIVISIONS, divisionState, sortedTable, prizeMoney } from '@/game/league';
-import { matchdayBudget, projectedSeasonEndBalance } from '@/game/finances';
-import { academyWages } from '@/game/academy';
+import { DIVISIONS, divisionState, sortedTable } from '@/game/league';
+import { projectedSeasonEndBalance } from '@/game/finances';
 import { averageAge } from '@/game/players';
 import { startingXI, teamStrength } from '@/game/lineup';
 import {
@@ -22,8 +27,11 @@ import { duplicateSurnamePlayerIds, formatPlayerName, formatPlayerNamesInText } 
 import colors, { compact } from '@/constants/colors';
 import { ClubBadge } from './ClubBadge';
 import { RealisticKitPreview } from './RealisticKitPreview';
-import { stadiumImage, womensGroundImage } from './stadiumAssets';
+import { stadiumImage, tallStadiumImage, womensGroundImage } from './stadiumAssets';
+import { StadiumZoomViewer } from './StadiumZoomViewer';
 import type { GroundStyle } from '@/game/types';
+import { GROUND_STYLES } from '@/game/clubCreation';
+import { WIDE_GROUND_COORDINATES, tallYToWide, wideYToTall } from '@/game/groundCoordinates';
 export function ClubPanel({onPlayMatch,onViewLatestMatch,onOpenAcademy,onOpenInjuries,onOpenEndingContracts,onOpenSeasonReview,onEditIdentity,
   onOpenGround,onOpenFinances,showMatchPreview=true,showClubDetails=true}:{
   onPlayMatch:()=>void;onViewLatestMatch:()=>void;onOpenAcademy:()=>void;onOpenInjuries:()=>void;
@@ -93,6 +101,9 @@ export function ClubPanel({onPlayMatch,onViewLatestMatch,onOpenAcademy,onOpenInj
             <AnimatedProgress progress={(game.progressIndex+1)/PROGRESSION.length} color={colors.light.accent}
               trackColor="rgba(255,255,255,.3)" style={styles.groundProgress}/>
           </View>
+          <ExpoImage source={tallStadiumImage(club.groundStyle??'Traditional',Math.min(game.progressIndex+1,6)) as number}
+            contentFit="contain" style={styles.groundHeroImage}
+            accessibilityLabel={`${club.groundStyle??'Traditional'} stadium, stage ${Math.min(game.progressIndex+1,6)}`}/>
         </View>
       </Animated.View>
       {!!nextGroundStep&&<Animated.View entering={reduceMotion?undefined:FadeInUp.delay(70).duration(300)}>
@@ -156,7 +167,7 @@ export function ClubPanel({onPlayMatch,onViewLatestMatch,onOpenAcademy,onOpenInj
         ?<>
       <View style={[styles.matchStage,{backgroundColor:club.identity?.home.main??colors.light.primary}]}>
         <View style={[styles.matchStageAway,{backgroundColor:opponent.identity?.away.main??'#2861b2'}]}/>
-        <Text style={styles.matchEyebrow}>ROUND {game.round+1} · SAT 15:00</Text>
+        <Text style={styles.matchEyebrow}>MATCHDAY {game.round+1} · SAT 15:00</Text>
         <Text style={styles.matchTitle}>{isDerby?(club.derbyName??'Derby day'):'Matchday'}</Text>
         <View testID="next-match-teams" style={styles.matchTeams}>
           <View testID="next-match-home" style={styles.matchTeam}>
@@ -206,7 +217,7 @@ export function ClubPanel({onPlayMatch,onViewLatestMatch,onOpenAcademy,onOpenInj
       <Animated.View style={kickPulseStyle}><Button title="Pick lineup and kick off" id="play-match" onPress={onPlayMatch}/></Animated.View>
       <Note>Saves the first half before playback. Other fixtures finish after your half-time decision.</Note>
         </>
-        :<Note>All 14 rounds are complete. Open the season review to see the final tables and start the next season.</Note>}
+        :<Note>All 14 matchdays are complete. Open the season review to see the final tables and start the next season.</Note>}
       </Panel>
     </Animated.View>}
     {showClubDetails&&<Panel title="Squad and club links">
@@ -214,7 +225,7 @@ export function ClubPanel({onPlayMatch,onViewLatestMatch,onOpenAcademy,onOpenInj
         value={`${derbyRecord.wins}–${derbyRecord.draws}–${derbyRecord.losses}`}/>}
       {game.round>=7&&expiring.length>0&&<Pressable
         accessibilityRole="button"
-        accessibilityLabel={`${expiring.length} contracts end this season. Open Squad Hub filtered to Ending.`}
+        accessibilityLabel={`${expiring.length} contracts end this season. Open the squad to review them.`}
         testID="club-contract-expiry-link"
         onPress={onOpenEndingContracts}
         style={styles.contractExpiryLink}>
@@ -268,7 +279,7 @@ export function LeaguePanel() {
   return <>
     <Panel title={DIVISIONS[division]!.name}>
       <View style={s.row}>{DIVISIONS.map((d,i)=><Button key={i} title={d.name} secondary={i!==division} onPress={()=>{setSelectedDivision(i);setClubId(null);}}/>)}</View>
-      <Note>Season {game.season} · {game.round}/14 rounds complete. Sort: points, goal difference, goals scored.</Note>
+      <Note>Season {game.season} · {game.round}/14 matchdays complete. Sort: points, goal difference, goals scored.</Note>
       <Text style={s.note}>P = played · GD = goal difference · Pts = points</Text>
       {sortedTable(league.table).map((row,index)=>{
         const team=game.clubs.find(c=>c.id===row.clubId)!;
@@ -289,7 +300,7 @@ export function LeaguePanel() {
       <Note>{selected.squad.length} players · average age {averageAge(selected.squad).toFixed(1)}</Note>
       {selected.squad.map(p=><Line key={p.id} label={`${formatPlayerName(p,selectedDuplicateIds)} · ${p.subPosition} · ${p.age}`} value={`${p.overall} OVR${p.injury?' · Injured':''}${p.ban?' · Banned':''}`}/>)}
     </Panel></View>}
-    <Panel title="Next round">
+    <Panel title="Next matchday">
       {game.round<14?league.schedule[game.round]!.map(f=>{
         const home=game.clubs.find(c=>c.id===f.homeId)!,away=game.clubs.find(c=>c.id===f.awayId)!;
         const derby=(home.id===game.ownClubId&&away.id===ownClub(game).rivalId)
@@ -315,60 +326,73 @@ export function LeaguePanel() {
 }
 export function FinancesPanel() {
   const {game}=useGame();if(!game) return null;
-  const home=matchdayBudget(game,true),away=matchdayBudget(game,false);
-  const own=ownClub(game);
-  const nameRecords=[
-    ...game.clubs.flatMap(club=>club.squad),
-    ...game.market.map(item=>item.player),
-    ...game.academy.players,...game.academy.candidates,
-  ];
-  const duplicateIds=new Set<number>();
-  game.clubs.forEach(club=>duplicateSurnamePlayerIds(club.squad).forEach(id=>duplicateIds.add(id)));
-  duplicateSurnamePlayerIds([...own.squad,...game.academy.players,...game.academy.candidates])
-    .forEach(id=>duplicateIds.add(id));
-  duplicateSurnamePlayerIds([...own.squad,...game.academy.players,...game.academy.candidates,...game.market.map(item=>item.player)])
-    .forEach(id=>duplicateIds.add(id));
   return <>
-    <Panel>
-      <Line label="Available cash" value={money(game.cash)}/>
-      <Line label="Operating net this season" value={money(game.totals.operatingNet)}/>
-      <Line label="Wages per matchday" value={money(home.wages)}/>
-      <Line label="Venue costs per matchday" value={money(home.operatingCosts)}/>
-      <Line label="Academy payroll per matchday" value={money(academyWages(game))}/>
-      <Line label="Projected home / away net" value={`${money(home.net)} / ${money(away.net)}`}/>
-      <Line label="14-round net at current levels" value={money(7*(home.net+away.net))}/>
-      <Line label="Projected season-end balance" value={money(projectedSeasonEndBalance(game))}/>
-      <Line label="Mid-table prize at current division" value={money(prizeMoney(game.division,5))}/>
-      {game.summaries.at(-1)?.forcedSale&&<Line label="Last board-forced sale" value={formatPlayerNamesInText(game.summaries.at(-1)!.forcedSale!,nameRecords,duplicateIds)}/>}
-      <Note>Venue costs scale with a division-average ground and squad budget. Projection uses current fan demand and a mid-table prize; it excludes transfers, upgrades and any promotion bonus.</Note>
-      <Note>Income, wages and prizes scale by division; the wage spread is moderated so mid-table budgets stay predictable.</Note>
+    <Panel title="This season so far">
+      <Line label="Income" value={money(game.totals.totalIncome)}/>
+      <Line label="Wages" value={`−${money(game.totals.totalWages)}`}/>
+      <Line label="Other costs" value={`−${money(game.totals.totalOperatingCosts)}`}/>
+      <Line label="Net" value={money(game.totals.operatingNet)}/>
     </Panel>
-    {game.groundLoans.length>0&&<Panel title="Ground loans">
+    <Panel title="Projected end-of-season cash">
+      <Line label="Cash at season end" value={money(projectedSeasonEndBalance(game))}/>
+    </Panel>
+    <Panel title="Ground loans">
+      {!game.groundLoans.length&&<Note>No active ground loans.</Note>}
       {game.groundLoans.map(loan=><View key={loan.id} testID={`ground-loan-${loan.id}`} style={s.separator}>
-        <Line label={PROGRESSION[loan.stageIndex]?.label??'Ground build'} value={`${loan.paymentsRemaining} payments left`}/>
-        <Line label="Outstanding balance" value={money(loan.remainingBalance)}/>
+        <Line label={PROGRESSION[loan.stageIndex]?.label??'Ground build'} value={money(loan.remainingBalance)}/>
         <Line label="Annual repayment" value={money(loan.annualPayment)}/>
-        <Note>{loan.firstPaymentSeason>game.season
-          ?`First repayment is due at the end of season ${loan.firstPaymentSeason}.`
-          :`Repayments are due at the end of each season.`}</Note>
+        <Line label="Payments left" value={loan.paymentsRemaining}/>
       </View>)}
-    </Panel>}
-    <Panel title="Transaction ledger">
-       {!game.ledger.length?<Note>No transactions yet.</Note>:[...game.ledger].reverse().slice(0,80).map((e,i)=><Line key={i} label={`S${e.season} R${e.round} · ${formatPlayerNamesInText(e.description,nameRecords,duplicateIds)}`} value={money(e.amount)}/>)}
-      {game.ledger.length>80&&<Note>Showing the latest 80 entries; older records remain in your save.</Note>}
     </Panel>
   </>;
 }
-export function GroundPanel() {
+type GroundMarkerId='trainingPitch'|'academy'|'indoorTraining'|'womensGround';
+type GroundPoint={x:number;y:number};
+type GroundPositionSet=Record<GroundStyle,Record<GroundMarkerId,GroundPoint>>;
+type GroundMarkerDefinition={id:GroundMarkerId;label:string};
+const groundMarkerDefinitions:GroundMarkerDefinition[]=[
+  {id:'trainingPitch',label:'Training ground'},
+  {id:'academy',label:'Youth academy'},
+  {id:'indoorTraining',label:'Indoor hall'},
+  {id:'womensGround',label:"Women’s ground"},
+];
+const initialGroundPositions=():GroundPositionSet=>Object.fromEntries(GROUND_STYLES.map(style=>{
+  const wide=WIDE_GROUND_COORDINATES[style];
+  return [style,{
+    trainingPitch:{x:wide.trainingPitch.x,y:wideYToTall(style,wide.trainingPitch.y)},
+    academy:{x:wide.academy.x,y:wideYToTall(style,wide.academy.y)},
+    indoorTraining:{x:wide.indoorTraining.x,y:wideYToTall(style,wide.indoorTraining.y)},
+    // No women’s-ground coordinates were included, so use wide-image centre until adjusted in Place dots.
+    womensGround:{x:50,y:wideYToTall(style,50)},
+  }];
+})) as GroundPositionSet;
+
+export function GroundPanel({header,developerMode=false}:{
+  header?:React.ReactNode;developerMode?:boolean;
+}) {
   const {game,act}=useGame();
   const reduceMotion=useReducedMotion();
+  const {width,height}=useWindowDimensions();
   const [sheet,setSheet]=useState<'build'|'loan'|null>(null);
   const [selectedHotspot,setSelectedHotspot]=useState<string|null>(null);
+  const [buildingsVisible,setBuildingsVisible]=useState(true);
+  const [placeDots,setPlaceDots]=useState(false);
+  const [previewStyle,setPreviewStyle]=useState<GroundStyle|null>(null);
+  const [groundPositions,setGroundPositions]=useState<GroundPositionSet>(initialGroundPositions);
+  const [photoSize,setPhotoSize]=useState({width:0,height:0});
+  const [zoom,setZoom]=useState<{visible:boolean;source:number;label:string}>({
+    visible:false,source:stadiumImage('Traditional',1) as number,label:'Stadium',
+  });
+  const [copiedPositions,setCopiedPositions]=useState(false);
   if(!game)return null;
   const club=ownClub(game);
-  const style:GroundStyle=club.groundStyle??'Traditional';
-  const stage=Math.min(game.progressIndex+1,5);
+  const clubStyle:GroundStyle=club.groundStyle??'Traditional';
+  const editingPositions=developerMode&&placeDots;
+  const style=editingPositions?(previewStyle??clubStyle):clubStyle;
+  const landscape=width>height;
+  const stage=Math.min(game.progressIndex+1,6);
   const entry=PROGRESSION[Math.min(game.progressIndex,4)]??PROGRESSION[0]!;
+  const sceneTitle=stage===6?"The women’s ground":entry.label;
   const next=PROGRESSION[game.progressIndex+1];
   const capacity=stadiumCapacity(game);
   const demand=clubCrowdDemand(game,club);
@@ -382,77 +406,156 @@ export function GroundPanel() {
   const loan=next?loanEligibility(game,nextIndex):null;
   const buildAvailable=Boolean(next&&game.seasonReviewPending&&game.groundBuildSeason!==game.season
     &&missing.length===0&&game.cash>=0);
-  const hotSpots=(GROUND_HOTSPOTS[style]?.[stage]??GROUND_HOTSPOTS[style]?.[1]??[])
-    .filter(item=>game.facilities.includes(item.id))
-    .filter(item=>item.id!=='clubShop'||!game.facilities.includes('megastore'));
+  const currentPositions=groundPositions[style];
+  const visibleMarkers=groundMarkerDefinitions.filter(marker=>{
+    if(editingPositions)return true;
+    if(marker.id==='trainingPitch'||marker.id==='academy')return game.facilities.includes(marker.id);
+    if(marker.id==='indoorTraining')return stage>=5&&game.facilities.includes('indoorTraining');
+    return stage>=6&&womenGroundCapacity(game)>0;
+  }).map(marker=>{
+    const position=currentPositions[marker.id];
+    return {...marker,x:position.x,y:landscape?tallYToWide(style,position.y):position.y};
+  });
+  const imageSource=(landscape?stadiumImage(style,stage):tallStadiumImage(style,stage)) as number;
+  const sceneImageLabel=`${style} ground, stage ${stage} aerial view`;
+  const updatePosition=(id:GroundMarkerId,point:GroundPoint)=>{
+    const tallY=landscape?wideYToTall(style,point.y):point.y;
+    setGroundPositions(current=>({...current,[style]:{
+      ...current[style],[id]:{x:Math.max(3,Math.min(97,point.x)),y:Math.max(3,Math.min(97,tallY))},
+    }}));
+    setSelectedHotspot(id);
+  };
+  const positionsText=GROUND_STYLES.map(groundStyle=>{
+    const positions=groundPositions[groundStyle];
+    return `${groundStyle}: ${groundMarkerDefinitions.map(marker=>{
+      const point=positions[marker.id];
+      const wideY=Math.max(0,Math.min(100,tallYToWide(groundStyle,point.y)));
+      return `${marker.id} ${Math.round(point.x)},${Math.round(wideY)}`;
+    }).join(' · ')}`;
+  }).join('\n');
+  const copyPositions=async()=>{
+    try {
+      const clipboard=(globalThis as typeof globalThis&{navigator?:{clipboard?:{writeText?:(text:string)=>Promise<void>}}})
+        .navigator?.clipboard;
+      if(!clipboard?.writeText) {
+        setCopiedPositions(false);
+        return;
+      }
+      await clipboard.writeText(positionsText);
+      setCopiedPositions(true);
+    } catch {
+      setCopiedPositions(false);
+    }
+  };
   return <>
-    <Animated.View entering={reduceMotion?undefined:FadeInUp.duration(320)}>
-      <Panel>
-        <View testID="ground-stadium-stage" accessibilityLabel={`${entry.label}, stage ${stage} of 5`}
-          style={styles.stadiumPhotoFrame}>
-          <Image source={stadiumImage(style,stage)} resizeMode="cover" style={styles.stadiumPhoto}
-            accessibilityLabel={`${style} ground, stage ${stage} aerial view`}/>
-          <View pointerEvents="none" style={styles.photoShade}/>
-          <View style={styles.photoCaption}>
-            <Text style={styles.photoKicker}>{style.toLocaleUpperCase('en-GB')} GROUND · STAGE {stage}</Text>
-            <Text numberOfLines={1} style={styles.photoName}>{entry.label}</Text>
-          </View>
-          {hotSpots.map(item=><React.Fragment key={item.id}>
-            <Pressable testID={`ground-hotspot-${item.id}`} accessibilityRole="button"
-              accessibilityLabel={`${item.label}${selectedHotspot===item.id?', selected':''}`}
-              accessibilityState={{selected:selectedHotspot===item.id}}
-              onPress={()=>setSelectedHotspot(selectedHotspot===item.id?null:item.id)}
-              style={[styles.hotspot,{left:`${item.x}%`,top:`${item.y}%`}]}>
-              <View style={styles.hotspotPin}/>
-            </Pressable>
-            {selectedHotspot===item.id&&<View pointerEvents="none"
-              testID={`ground-hotspot-label-${item.id}`}
-              style={[styles.hotspotLabelBubble,{left:`${item.x}%`,top:`${Math.max(5,item.y-11)}%`}]}>
-              <Text numberOfLines={1} style={styles.hotspotLabel}>{item.label}</Text>
-            </View>}
-          </React.Fragment>)}
-        </View>
-        <View style={styles.groundStats}>
-          <View style={styles.attendanceNumber}><Text style={styles.attendanceLabel}>EXPECTED CROWD</Text>
-            <AnimatedCount value={attendance} format={value=>value.toLocaleString('en-GB')} style={styles.attendanceValue}/></View>
-          <View style={styles.capacityNumber}><Text style={styles.attendanceLabel}>CAPACITY</Text>
-            <AnimatedCount value={capacity} format={value=>value.toLocaleString('en-GB')} style={styles.capacityValue}/></View>
-          <View style={styles.fullnessBadge}><AnimatedCount value={fullness} format={value=>`${value}%`} style={styles.fullnessValue}/>
-            <Text style={styles.attendanceLabel}>FULL</Text></View>
-        </View>
-        <AnimatedProgress progress={Math.min(1,Math.max(0,fullness/100))} color={colors.light.accent}
-          trackColor={colors.light.secondary} style={styles.groundFillTrack}/>
-        <View style={styles.stageProgressRow}>
-          {PROGRESSION.slice(0,5).map((item,index)=><View key={item.id} style={styles.stageMark}>
-            <View style={[styles.stageDot,index<=game.progressIndex&&styles.stageDotComplete]}/>
-            <Text numberOfLines={1} style={[styles.stageName,index===game.progressIndex&&styles.stageNameCurrent]}>{item.label}</Text>
-          </View>)}
-        </View>
-        <Line label="Ground access" value={`${capacity.toLocaleString('en-GB')} places`}/>
-        {next&&<View style={styles.requirementChecklist} testID="ground-next-build-requirements">
-          <Text style={styles.requirementTitle}>NEXT BUILD · {next.label}</Text>
-          {requirements.map(id=>{
-            const ready=hasRequirement(id);
-            return <View key={id} style={styles.requirementRow} testID={`ground-requirement-${id}`}>
-              <Feather name={ready?'check':'x'} size={compact(15)} color={ready?colors.light.pitch:colors.light.destructive}/>
-              <Text style={[styles.requirementText,{color:ready?colors.light.foreground:colors.light.mutedForeground}]}>
-                {FACILITIES.find(item=>item.id===id)?.label??id}
+    <View testID="ground-scene-screen" style={styles.groundScene}>
+      <View testID="ground-stadium-stage" accessibilityLabel={`${sceneTitle}, stage ${stage}`}
+        onLayout={event=>setPhotoSize({width:event.nativeEvent.layout.width,height:event.nativeEvent.layout.height})}
+        style={StyleSheet.absoluteFill}>
+        <Pressable testID="ground-stadium-photo" accessibilityRole="button"
+          accessibilityLabel={`${sceneImageLabel}, tap to zoom`} onPress={()=>{
+            setZoom({visible:true,source:stadiumImage(style,stage) as number,label:sceneImageLabel});
+          }} style={StyleSheet.absoluteFill}>
+          <ExpoImage source={imageSource} contentFit="contain" style={styles.stadiumSceneImage}
+            accessibilityLabel={sceneImageLabel}/>
+        </Pressable>
+        <View pointerEvents="none" style={styles.sceneImageShade}/>
+        {buildingsVisible&&visibleMarkers.map(item=><GroundMarker key={item.id} item={item}
+          selected={selectedHotspot===item.id} movable={editingPositions}
+          imageWidth={photoSize.width} imageHeight={photoSize.height}
+          onPress={()=>setSelectedHotspot(selectedHotspot===item.id?null:item.id)}
+          onMove={point=>updatePosition(item.id,point)}/>)}
+      </View>
+      <LinearGradient pointerEvents="none" colors={['rgba(8,17,34,0)','rgba(8,17,34,.2)','rgba(8,17,34,.82)']}
+        locations={[0,.34,1]} start={{x:0,y:0}} end={{x:0,y:1}} style={styles.groundSceneFade}/>
+      {header&&<View style={styles.groundHeaderOverlay}>{header}</View>}
+      {developerMode&&<View testID="ground-place-dots-tools" style={styles.groundDeveloperTools}>
+        <View style={styles.groundDeveloperRow}>
+          <Pressable testID="ground-place-dots-toggle" accessibilityRole="button"
+            accessibilityState={{selected:placeDots}} onPress={()=>{
+              setPlaceDots(value=>!value);setPreviewStyle(clubStyle);setCopiedPositions(false);setSelectedHotspot(null);
+            }} style={[styles.groundDeveloperButton,placeDots&&styles.groundDeveloperButtonActive]}>
+            <Text style={styles.groundDeveloperButtonText}>{placeDots?'Done placing':'Place dots'}</Text>
+          </Pressable>
+          {placeDots&&<ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.groundDeveloperStyles}>
+            {GROUND_STYLES.map(groundStyle=><Pressable key={groundStyle}
+              testID={`ground-place-style-${groundStyle.toLowerCase()}`}
+              accessibilityRole="button" accessibilityState={{selected:style===groundStyle}}
+              onPress={()=>{setPreviewStyle(groundStyle);setSelectedHotspot(null);}}
+              style={[styles.groundDeveloperStyle,style===groundStyle&&styles.groundDeveloperStyleSelected]}>
+              <Text style={[styles.groundDeveloperStyleText,style===groundStyle&&styles.groundDeveloperStyleTextSelected]}>
+                {groundStyle}
               </Text>
-            </View>;
-          })}
-        </View>}
-        {next&&<Button title={`Plan summer build · ${money(nextCost)}`}
-          secondary id="ground-plan-summer-build" onPress={()=>setSheet('build')}/>}
-        {game.groundOpeningSeason===game.season&&!game.groundOpened&&
-          <Note>The new ground opens at your first home match this season.</Note>}
-        <Note>Tap an amber dot to see its building name.</Note>
-      </Panel>
-      {game.progressIndex>=5&&<Panel title="Women’s ground" testID="womens-ground-panel">
-        <Image source={womensGroundImage(style)} resizeMode="cover" style={styles.womenGroundPhoto}
-          accessibilityLabel={`${style} women’s ground aerial view`}/>
-        <Line label="Separate capacity" value={`${womenGroundCapacity(game).toLocaleString('en-GB')} seats`}/>
-      </Panel>}
-    </Animated.View>
+            </Pressable>)}
+          </ScrollView>}
+          {placeDots&&<Pressable testID="ground-copy-positions" accessibilityRole="button"
+            onPress={copyPositions} style={styles.groundDeveloperCopy}>
+            <Text style={styles.groundDeveloperButtonText}>{copiedPositions?'Copied':'Copy positions'}</Text>
+          </Pressable>}
+        </View>
+        {placeDots&&<Text testID="ground-position-output" selectable numberOfLines={4}
+          style={styles.groundPositionOutput}>{positionsText}</Text>}
+      </View>}
+      <Animated.View style={styles.groundSceneFooter} entering={reduceMotion?undefined:FadeInUp.duration(320)}>
+        <View style={styles.groundSceneTitleRow}>
+          <View style={styles.groundSceneTitleCopy}>
+            <Text testID="ground-scene-kicker" style={styles.groundSceneKicker}>
+              {style.toLocaleUpperCase('en-GB')} · STAGE {stage===6?'6':`${stage} OF 5`}
+            </Text>
+            <Text testID="ground-scene-title" numberOfLines={1} style={styles.groundSceneTitle}>{sceneTitle}</Text>
+          </View>
+          <Pressable testID="ground-buildings-toggle" accessibilityRole="button"
+            accessibilityState={{selected:buildingsVisible}}
+            accessibilityLabel={`${buildingsVisible?'Hide':'Show'} buildings`}
+            onPress={()=>{setBuildingsVisible(value=>!value);setSelectedHotspot(null);}}
+            style={styles.groundBuildingsToggle}>
+            <Text style={styles.groundBuildingsText}>Buildings</Text>
+            <Feather name={buildingsVisible?'chevron-down':'chevron-up'} size={compact(16)} color="#ffffff"/>
+          </Pressable>
+        </View>
+        <View style={styles.sceneStatsCard}>
+          <View style={styles.sceneStat}>
+            <AnimatedCount value={attendance} format={value=>value.toLocaleString('en-GB')} style={styles.sceneStatValue}/>
+            <Text style={styles.sceneStatLabel}>Avg crowd</Text>
+          </View>
+          <View style={styles.sceneStat}>
+            <AnimatedCount value={capacity} format={value=>value.toLocaleString('en-GB')} style={styles.sceneStatValue}/>
+            <Text style={styles.sceneStatLabel}>Capacity</Text>
+          </View>
+          <View style={styles.sceneStat}>
+            <AnimatedCount value={fullness} format={value=>`${value}%`} style={styles.sceneStatValue}/>
+            <Text style={styles.sceneStatLabel}>Full</Text>
+          </View>
+        </View>
+        {stage===6&&<Pressable testID="ground-womens-close-up" accessibilityRole="button"
+          accessibilityLabel={`View women’s ground, ${womenGroundCapacity(game).toLocaleString('en-GB')} seats`}
+          onPress={()=>setZoom({visible:true,source:womensGroundImage(style) as number,label:"Women’s ground"})}
+          style={styles.womenGroundSceneCard}>
+          <Image source={womensGroundImage(style)} resizeMode="cover" style={styles.womenGroundSceneImage}
+            accessibilityLabel={`${style} women’s ground wide aerial view`}/>
+          <View style={styles.womenGroundSceneCopy}>
+            <Text style={styles.womenGroundSceneTitle}>Women’s ground</Text>
+            <Text style={styles.womenGroundSceneDetail}>{womenGroundCapacity(game).toLocaleString('en-GB')} seats · tap to zoom</Text>
+          </View>
+        </Pressable>}
+        {next&&<Pressable testID="ground-plan-summer-build" accessibilityRole="button"
+          accessibilityLabel={`Plan summer build ${next.label}, ${money(nextCost)}`}
+          onPress={()=>setSheet('build')} style={styles.groundNextBuild}>
+          <View style={styles.groundNextBuildCopy}>
+            <View style={styles.groundNextBuildTitleRow}>
+              <Text numberOfLines={1} style={styles.groundNextBuildTitle}>Next: {next.label}</Text>
+              <Text style={styles.groundNextBuildCost}>{money(nextCost)}</Text>
+            </View>
+            <Text numberOfLines={1} style={styles.groundNextBuildDetail}>
+              {(next.capacity??capacity).toLocaleString('en-GB')} seats · {requirements.length-missing.length} of {requirements.length} needs done
+            </Text>
+          </View>
+          <View style={styles.groundNextBuildAction}><Text style={styles.groundNextBuildActionText}>Plan build</Text></View>
+        </Pressable>}
+      </Animated.View>
+    </View>
+    <StadiumZoomViewer visible={zoom.visible} source={zoom.source} label={zoom.label}
+      onClose={()=>setZoom(current=>({...current,visible:false}))}/>
     <Modal visible={sheet==='build'} transparent animationType="slide" onRequestClose={()=>setSheet(null)}>
       <View style={styles.sheetBackdrop}>
         <Pressable style={StyleSheet.absoluteFill} accessibilityRole="button" accessibilityLabel="Close summer build"
@@ -568,26 +671,101 @@ export function FacilitiesPanel() {
   </Panel></Animated.View>;
 }
 
-type GroundHotspot={id:string;label:string;x:number;y:number};
-const hotspotSet:Record<number,GroundHotspot[]>={
-  1:[{id:'trainingPitch',label:'Training ground',x:75,y:20},{id:'academy',label:'Youth academy',x:77,y:42},{id:'clubShop',label:'Club shop',x:18,y:55}],
-  2:[{id:'trainingPitch',label:'Training ground',x:76,y:20},{id:'academy',label:'Youth academy',x:77,y:42},{id:'clubShop',label:'Club shop',x:18,y:55},{id:'clubOffices',label:'Offices',x:78,y:56},{id:'medical',label:'Medical',x:24,y:32},{id:'scouting',label:'Scouting',x:48,y:58}],
-  3:[{id:'trainingPitch',label:'Training ground',x:76,y:20},{id:'academy',label:'Youth academy',x:77,y:42},{id:'clubShop',label:'Club shop',x:18,y:55},{id:'clubOffices',label:'Offices',x:78,y:56},{id:'medical',label:'Medical',x:24,y:32},{id:'scouting',label:'Scouting',x:48,y:58},{id:'playerLodge',label:'Player lodge',x:32,y:25}],
-  4:[{id:'trainingPitch',label:'Training ground',x:76,y:20},{id:'academy',label:'Youth academy',x:77,y:42},{id:'clubShop',label:'Club shop',x:18,y:55},{id:'clubOffices',label:'Offices',x:78,y:56},{id:'medical',label:'Medical',x:24,y:32},{id:'scouting',label:'Scouting',x:48,y:58},{id:'playerLodge',label:'Player lodge',x:32,y:25}],
-  5:[{id:'trainingPitch',label:'Training ground',x:76,y:20},{id:'academy',label:'Youth academy',x:77,y:42},{id:'clubShop',label:'Club shop',x:18,y:55},{id:'clubOffices',label:'Offices',x:78,y:56},{id:'medical',label:'Medical',x:24,y:32},{id:'scouting',label:'Scouting',x:48,y:58},{id:'playerLodge',label:'Player lodge',x:32,y:25},{id:'indoorTraining',label:'Indoor hall',x:82,y:25},{id:'clubMuseum',label:'Club museum',x:26,y:49},{id:'megastore',label:'Megastore',x:18,y:55}],
-  6:[{id:'trainingPitch',label:'Training ground',x:76,y:20},{id:'academy',label:'Youth academy',x:77,y:42},{id:'clubShop',label:'Club shop',x:18,y:55},{id:'clubOffices',label:'Offices',x:78,y:56},{id:'medical',label:'Medical',x:24,y:32},{id:'scouting',label:'Scouting',x:48,y:58},{id:'playerLodge',label:'Player lodge',x:32,y:25},{id:'indoorTraining',label:'Indoor hall',x:82,y:25},{id:'clubMuseum',label:'Club museum',x:26,y:49},{id:'megastore',label:'Megastore',x:18,y:55}],
-};
-const hotspotOffsets:Record<GroundStyle,{x:number;y:number}>={
-  Traditional:{x:0,y:0},Industrial:{x:3,y:-2},Modern:{x:-2,y:3},Coastal:{x:2,y:2},
-  Parkland:{x:-4,y:-1},City:{x:4,y:1},Hills:{x:-3,y:2},
-};
-const GROUND_HOTSPOTS=Object.fromEntries(Object.entries(hotspotOffsets).map(([style,offset])=>[
-  style,Object.fromEntries(Object.entries(hotspotSet).map(([stage,items])=>[
-    Number(stage),items.map(item=>({...item,x:Math.max(8,Math.min(92,item.x+offset.x)),
-      y:Math.max(8,Math.min(58,item.y+offset.y))})),
-  ])),
-])) as Record<GroundStyle,Record<number,GroundHotspot[]>>;
+function GroundMarker({item,selected,movable,imageWidth,imageHeight,onPress,onMove}:{
+  item:GroundMarkerDefinition&GroundPoint;selected:boolean;movable:boolean;
+  imageWidth:number;imageHeight:number;onPress:()=>void;onMove:(point:GroundPoint)=>void;
+}) {
+  const pointRef=useRef<GroundPoint>({x:item.x,y:item.y});
+  const dragOrigin=useRef<GroundPoint>({x:item.x,y:item.y});
+  const moveRef=useRef(onMove);
+  pointRef.current={x:item.x,y:item.y};
+  moveRef.current=onMove;
+  const responder=useMemo(()=>PanResponder.create({
+    onStartShouldSetPanResponder:()=>movable,
+    onMoveShouldSetPanResponder:(_:GestureResponderEvent,gesture:PanResponderGestureState)=>
+      movable&&(Math.abs(gesture.dx)>3||Math.abs(gesture.dy)>3),
+    onPanResponderGrant:()=>{dragOrigin.current={...pointRef.current};},
+    onPanResponderMove:(_:GestureResponderEvent,gesture:PanResponderGestureState)=>{
+      if(!imageWidth||!imageHeight)return;
+      moveRef.current({
+        x:Math.max(3,Math.min(97,dragOrigin.current.x+gesture.dx/imageWidth*100)),
+        y:Math.max(3,Math.min(97,dragOrigin.current.y+gesture.dy/imageHeight*100)),
+      });
+    },
+    onPanResponderTerminationRequest:()=>false,
+  }),[imageHeight,imageWidth,movable]);
+  return <>
+    {movable
+      ?<View testID={`ground-hotspot-${item.id}`} accessible accessibilityRole="button"
+        accessibilityLabel={`Drag ${item.label}`} accessibilityState={{selected}}
+        style={[styles.hotspot,{left:`${item.x}%`,top:`${item.y}%`}]}
+        {...responder.panHandlers}>
+        <View style={styles.hotspotPin}/>
+      </View>
+      :<Pressable testID={`ground-hotspot-${item.id}`} accessibilityRole="button"
+        accessibilityLabel={item.label} accessibilityState={{selected}} onPress={onPress}
+        style={[styles.hotspot,{left:`${item.x}%`,top:`${item.y}%`}]}>
+        <View style={styles.hotspotPin}/>
+      </Pressable>}
+    {selected&&<View pointerEvents="none" testID={`ground-hotspot-label-${item.id}`}
+      style={[styles.hotspotLabelBubble,{left:`${item.x}%`,top:`${Math.max(3,item.y-8)}%`}]}>
+      <Text numberOfLines={1} style={styles.hotspotLabel}>{item.label}</Text>
+    </View>}
+  </>;
+}
 const styles=StyleSheet.create({
+  groundScene:{flex:1,position:'relative',overflow:'hidden',backgroundColor:'#162743'},
+  stadiumSceneImage:{width:'100%',height:'100%'},
+  sceneImageShade:{...StyleSheet.absoluteFill,backgroundColor:'rgba(11,22,40,.08)'},
+  groundSceneFade:{position:'absolute',left:0,right:0,bottom:0,height:'58%'},
+  groundHeaderOverlay:{position:'absolute',top:0,left:0,right:0,zIndex:20},
+  groundDeveloperTools:{position:'absolute',top:compact(130),left:compact(10),right:compact(10),zIndex:19,
+    padding:compact(8),borderRadius:compact(12),backgroundColor:'rgba(16,29,52,.92)',gap:compact(5)},
+  groundDeveloperRow:{flexDirection:'row',alignItems:'center',gap:compact(5)},
+  groundDeveloperButton:{minHeight:44,justifyContent:'center',paddingHorizontal:compact(10),
+    borderRadius:compact(10),backgroundColor:'rgba(255,255,255,.16)'},
+  groundDeveloperButtonActive:{backgroundColor:colors.light.accent},
+  groundDeveloperButtonText:{fontSize:compact(10),fontWeight:'800',color:'#ffffff',textAlign:'center'},
+  groundDeveloperStyles:{flex:1,maxHeight:44},
+  groundDeveloperStyle:{minHeight:44,justifyContent:'center',paddingHorizontal:compact(8),borderRadius:compact(9)},
+  groundDeveloperStyleSelected:{backgroundColor:colors.light.accent},
+  groundDeveloperStyleText:{fontSize:compact(9),fontWeight:'700',color:'#ffffff'},
+  groundDeveloperStyleTextSelected:{color:colors.light.primary},
+  groundDeveloperCopy:{minHeight:44,justifyContent:'center',paddingHorizontal:compact(8),borderRadius:compact(9),
+    backgroundColor:colors.light.primary},
+  groundPositionOutput:{maxHeight:compact(70),fontSize:compact(8),lineHeight:compact(12),color:'#ffffff'},
+  groundSceneFooter:{position:'absolute',left:compact(12),right:compact(12),bottom:compact(10),zIndex:12,gap:compact(7)},
+  groundSceneTitleRow:{minHeight:compact(43),flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:compact(8)},
+  groundSceneTitleCopy:{flex:1,minWidth:0},
+  groundSceneKicker:{fontSize:compact(9),fontWeight:'800',letterSpacing:.8,color:'#f4cf6f',textShadowColor:'rgba(0,0,0,.55)',textShadowRadius:4},
+  groundSceneTitle:{fontFamily:'Fraunces_600SemiBold',fontSize:compact(26),lineHeight:compact(32),fontWeight:'600',
+    color:'#ffffff',textShadowColor:'rgba(0,0,0,.55)',textShadowRadius:5},
+  groundBuildingsToggle:{minHeight:44,flexDirection:'row',alignItems:'center',justifyContent:'center',gap:compact(4),
+    paddingHorizontal:compact(10),borderRadius:compact(12),backgroundColor:'rgba(18,35,65,.72)'},
+  groundBuildingsText:{fontSize:compact(10),fontWeight:'700',color:'#ffffff'},
+  sceneStatsCard:{minHeight:compact(58),flexDirection:'row',alignItems:'center',justifyContent:'space-between',
+    paddingHorizontal:compact(7),paddingVertical:compact(6),borderRadius:compact(14),backgroundColor:colors.light.card,
+    borderWidth:1,borderColor:'rgba(20,35,60,.08)',shadowColor:'#0b1830',shadowOpacity:.12,shadowRadius:10,elevation:3},
+  sceneStat:{flex:1,minWidth:0,alignItems:'flex-start',paddingHorizontal:compact(7)},
+  sceneStatValue:{fontFamily:'Fraunces_600SemiBold',fontSize:compact(18),lineHeight:compact(22),color:colors.light.foreground},
+  sceneStatLabel:{fontSize:compact(9),fontWeight:'600',color:colors.light.mutedForeground},
+  groundNextBuild:{minHeight:compact(68),flexDirection:'row',alignItems:'center',justifyContent:'space-between',
+    gap:compact(8),paddingHorizontal:compact(11),paddingVertical:compact(8),borderRadius:compact(14),
+    borderWidth:1,borderColor:colors.light.border,backgroundColor:colors.light.card},
+  groundNextBuildCopy:{flex:1,minWidth:0,gap:compact(3)},
+  groundNextBuildTitleRow:{flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:compact(6)},
+  groundNextBuildTitle:{flex:1,minWidth:0,fontFamily:'Fraunces_600SemiBold',fontSize:compact(14),color:colors.light.foreground},
+  groundNextBuildCost:{fontSize:compact(12),fontWeight:'800',color:colors.light.foreground},
+  groundNextBuildDetail:{fontSize:compact(10),color:colors.light.mutedForeground},
+  groundNextBuildAction:{minHeight:44,minWidth:compact(82),alignItems:'center',justifyContent:'center',
+    borderRadius:compact(11),paddingHorizontal:compact(10),backgroundColor:colors.light.primary},
+  groundNextBuildActionText:{fontSize:compact(11),fontWeight:'800',color:'#ffffff'},
+  womenGroundSceneCard:{minHeight:compact(58),flexDirection:'row',alignItems:'center',gap:compact(8),
+    padding:compact(6),borderRadius:compact(12),backgroundColor:colors.light.card},
+  womenGroundSceneImage:{width:compact(84),height:compact(46),borderRadius:compact(8),backgroundColor:colors.light.secondary},
+  womenGroundSceneCopy:{flex:1,gap:compact(2)},
+  womenGroundSceneTitle:{fontFamily:'Fraunces_600SemiBold',fontSize:compact(13),color:colors.light.foreground},
+  womenGroundSceneDetail:{fontSize:compact(10),color:colors.light.mutedForeground},
   groundHeader:{flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:compact(8),
     padding:compact(12),backgroundColor:colors.light.primary,borderTopLeftRadius:compact(16),
     borderTopRightRadius:compact(16),marginBottom:-compact(5)},
@@ -692,8 +870,10 @@ const styles=StyleSheet.create({
   placeholderDetail:{fontSize:colors.text.sm,fontWeight:'600',color:colors.light.mutedForeground},
   placeholderProgress:{marginTop:compact(10)},
   clubDashboard:{gap:compact(10),marginBottom:compact(4)},
-  groundHero:{minHeight:compact(138),overflow:'hidden',justifyContent:'center',borderRadius:compact(16),backgroundColor:colors.light.placeholder},
-  groundHeroCopy:{padding:colors.space[3],gap:compact(3)},
+  groundHero:{minHeight:compact(138),flexDirection:'row',overflow:'hidden',alignItems:'center',
+    borderRadius:compact(16),backgroundColor:colors.light.secondary},
+  groundHeroCopy:{flex:1,minWidth:0,padding:colors.space[3],gap:compact(3)},
+  groundHeroImage:{width:compact(84),height:compact(138),alignSelf:'stretch',backgroundColor:colors.light.secondary},
   groundKicker:{fontSize:compact(9),fontWeight:'700',letterSpacing:.8,color:colors.light.mutedForeground},
   groundTitle:{fontFamily:'Fraunces_600SemiBold',fontSize:compact(23),color:colors.light.foreground},
   groundStage:{fontSize:compact(11),fontWeight:'600',color:colors.light.mutedForeground},

@@ -37,6 +37,7 @@ export function HomeScreen({onOpenMatch,onOpenLeague,onOpenClub,onOpenSquad,onOp
   const lastWasOwn=Boolean(last&&(last.homeId===club.id||last.awayId===club.id));
   const ownGoals=lastWasOwn?(last!.homeId===club.id?last!.homeGoals:last!.awayGoals):0;
   const oppGoals=lastWasOwn?(last!.homeId===club.id?last!.awayGoals:last!.homeGoals):0;
+  const recentResults=(game.recentResults??(lastWasOwn&&last?[last]:[])).slice(-3).reverse();
   const news=injured>0
     ?{title:'Squad availability',copy:`${injured} ${injured===1?'player is':'players are'} currently unavailable.`,action:onOpenSquad,label:'Review squad'}
     :academyAlerts>0
@@ -52,7 +53,7 @@ export function HomeScreen({onOpenMatch,onOpenLeague,onOpenClub,onOpenSquad,onOp
     <Animated.View entering={reduceMotion?undefined:FadeInUp.duration(380)}>
     <LinearGradient colors={[theme.primaryDeep,theme.primary]} start={{x:0,y:0}} end={{x:1,y:1}} style={styles.hero}>
       <View style={styles.kickerRow}>
-        <Text style={[styles.kicker,{color:theme.accent}]}>SEASON {game.season} · ROUND {Math.min(game.round+1,14)} OF 14</Text>
+        <Text style={[styles.kicker,{color:theme.accent}]}>SEASON {game.season} · MATCHDAY {Math.min(game.round+1,14)} OF 14</Text>
         <AnimatedCount style={[styles.kicker,{color:theme.onPrimary}]} value={game.cash}
           format={n=>`${n<0?'-':''}£${Math.abs(n).toLocaleString('en-GB')}`}/>
       </View>
@@ -108,7 +109,7 @@ export function HomeScreen({onOpenMatch,onOpenLeague,onOpenClub,onOpenSquad,onOp
           <Text style={[styles.primaryActionText,{color:theme.onPrimary}]}>Go to match</Text>
         </Pressable>
       </>:<>
-        <Text style={[styles.emptyFixture,{color:theme.muted}]}>All 14 rounds are complete. Your season review is ready.</Text>
+        <Text style={[styles.emptyFixture,{color:theme.muted}]}>All 14 matchdays are complete. Your season review is ready.</Text>
         <Pressable testID="home-open-season-review" accessibilityRole="button" onPress={onOpenClub}
           style={[styles.primaryAction,{backgroundColor:theme.primary}]}>
           <Text style={[styles.primaryActionText,{color:theme.onPrimary}]}>Open club</Text>
@@ -122,6 +123,25 @@ export function HomeScreen({onOpenMatch,onOpenLeague,onOpenClub,onOpenSquad,onOp
       <StatTile label="Squad" value={club.squad.length} note={injured?`${injured} injured`:'First team'} theme={theme}/>
     </Animated.View>
 
+    {!!recentResults.length&&<Animated.View entering={reduceMotion?undefined:FadeInUp.delay(165).duration(360)}>
+      <View testID="home-latest-results" style={[styles.resultsCard,{borderColor:theme.border}]}>
+        <Text style={[styles.sectionTitle,{color:theme.text}]}>Latest results</Text>
+        {recentResults.map((result,index)=>{
+          const home=game.clubs.find(team=>team.id===result.homeId);
+          const away=game.clubs.find(team=>team.id===result.awayId);
+          if(!home||!away)return null;
+          return <View key={`${result.homeId}-${result.awayId}-${index}`} testID="home-result-row" style={styles.resultRow}>
+            <ClubBadge club={home} size={22}/>
+            <Text numberOfLines={1} style={[styles.resultTeam,{color:theme.text}]}>{home.name}</Text>
+            <Text style={[styles.resultScore,{color:theme.primary}]}>{result.homeGoals}–{result.awayGoals}</Text>
+            <ClubBadge club={away} size={22}/>
+            <Text numberOfLines={1} style={[styles.resultTeam,{color:theme.text,textAlign:'right'}]}>{away.name}</Text>
+          </View>;
+        })}
+      </View>
+    </Animated.View>}
+
+    <Text style={[styles.sectionTitle,styles.newsHeading,{color:theme.text}]}>Latest news</Text>
     <Animated.View entering={reduceMotion?undefined:FadeInUp.delay(180).duration(380)}>
     <Pressable testID="home-news-card" accessibilityRole="button" onPress={news.action}
       style={({pressed})=>[styles.newsCard,{backgroundColor:theme.primary,opacity:pressed?.86:1}]}>
@@ -198,6 +218,12 @@ const styles=StyleSheet.create({
   statValue:{fontFamily:bold,fontSize:compact(24),lineHeight:compact(28),fontVariant:['tabular-nums']},
   statNote:{fontFamily:sans,fontSize:compact(10),marginTop:compact(2)},
   newsCard:{minHeight:compact(66),marginHorizontal:compact(6),borderRadius:compact(16),padding:compact(12),flexDirection:'row',alignItems:'center',gap:compact(10)},
+  resultsCard:{marginHorizontal:compact(6),padding:compact(12),gap:compact(7),backgroundColor:'#ffffff',borderWidth:1,borderRadius:compact(16)},
+  sectionTitle:{fontFamily:serif,fontSize:compact(16),fontWeight:'700'},
+  newsHeading:{marginHorizontal:compact(8),marginBottom:-compact(8)},
+  resultRow:{minHeight:compact(30),flexDirection:'row',alignItems:'center',gap:compact(5)},
+  resultTeam:{flex:1,minWidth:0,fontFamily:medium,fontSize:compact(11)},
+  resultScore:{minWidth:compact(40),textAlign:'center',fontFamily:bold,fontSize:compact(13),fontVariant:['tabular-nums']},
   newsIcon:{width:compact(38),height:compact(38),borderRadius:compact(12),alignItems:'center',justifyContent:'center'},
   newsIconText:{fontFamily:bold,fontSize:compact(20)},
   newsCopy:{flex:1,minWidth:0,gap:compact(3)},

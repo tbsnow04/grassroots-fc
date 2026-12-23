@@ -10,7 +10,9 @@ import {
 } from './contracts';
 import { MAX_SQUAD_SIZE } from './constants';
 import { surnameKeyForName } from './playerNames';
-import { randomIdentity } from './clubIdentity';
+import {
+  BADGE_EMBLEMS, contrastingBadgeMetal, isBadgeEmblemSymbol, randomIdentity,
+} from './clubIdentity';
 import { aiWagesFitCrowdBudget } from './aiEconomy';
 import {
   AI_CLUB_LOCATIONS, applyStartingSquad, badgeEstText, clubNameFor, NATIONAL_LEAGUE_CLUBS,
@@ -64,6 +66,25 @@ export function assignClubIdentity(club:Club,seed:number,location:{town:string;r
   club.region=location.region;
   const match=club.id.match(/^club-(\d+)$/);
   club.identity=makeClubIdentity(club,seed,club.name,match?Number(match[1]):identityIndex);
+}
+export function normalizeAiClubBadges(game:Pick<GameState,'clubs'|'ownClubId'>):void {
+  for(const club of game.clubs) {
+    if(club.id===game.ownClubId)continue;
+    if(!club.identity) {
+      const match=club.id.match(/^club-(\d+)$/);
+      const clubIndex=match?Number(match[1]):0;
+      const year=String(1900+(Math.max(0,clubIndex)*17)%120);
+      const seed=stableIdentitySeed(0x6d2b79f5,club.id);
+      club.identity=randomIdentity(seededRandom(seed),club.name,year);
+      club.identity.badge.est=badgeEstText(club.identity.badge.shape,year);
+    }
+    const badge=club.identity.badge;
+    if(!isBadgeEmblemSymbol(badge.symbol)) {
+      const emblemIndex=stableIdentitySeed(0,club.id)%BADGE_EMBLEMS.length;
+      badge.symbol=BADGE_EMBLEMS[emblemIndex]!.id;
+    }
+    badge.metal=contrastingBadgeMetal(badge.field,badge.second,badge.metal);
+  }
 }
 function makeClubIdentity(club:Club,seed:number,name:string,clubIndex:number) {
   const year=String(1900+(Math.max(0,clubIndex)*17)%120);

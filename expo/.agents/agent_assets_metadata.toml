@@ -812,3 +812,255 @@ mtime_ms = 1797680489583
 storage_uri = "gcs://replit-rams-assets-spock/rams/assets/repl:e4fc93e0-b092-4954-b850-ecd16c5a49a2/cdb271ed-c553-4b90-a819-687dc319a5bf/82b11d1a-55b6-48d2-9f52-50da7911afbb"
 storage_version_token = "1797681096221728"
 content_type = "image/png"
+
+[[outputs]]
+id = "C4_TH4dd20E994kpGx3RT"
+uri = "file://generated-artifacts/playwright-results/club-creation-the-seven-st-bca46-a-saved-Division-Two-career/club-next-match-390x664.png"
+type = "image"
+title = "Grassroots FC next-match kit preview"
+description = "390×664 web preview showing both clubs’ realistic shirts on the Club tab."
+logical_id = "d8549738-c28b-4bf9-b70b-7f67d8b03fa1"
+content_hash = "sha256:cbebd9f2f302c3167f2c69291534d177bd744d2dd9003a46a63b760e118ff74d"
+size = 61246
+mtime_ms = 1797682040166
+storage_uri = "gcs://replit-rams-assets-spock/rams/assets/repl:e4fc93e0-b092-4954-b850-ecd16c5a49a2/d8549738-c28b-4bf9-b70b-7f67d8b03fa1/9e870b04-d374-455f-8bb8-d43850b05ee2"
+storage_version_token = "1797682566312817"
+content_type = "image/png"
+
+[[outputs]]
+id = "mrGjX5X0WT3Z7C0ZSbD9E"
+uri = "file://generated-artifacts/sponsor-contrast-checks.zip"
+type = "unspecified"
+title = "Kit sponsor contrast checks"
+description = "390×664 production-static screenshots: the slow-load SVG placeholder, stripes, halves, quarters, sash, and white away kit."
+logical_id = "b4a4f8ab-74e6-4cdc-864f-1d864015cf4d"
+content_hash = "sha256:3532883edb8c76077d7392387a25ba139546d9fea9faa5d8dff8ea3b4b11b658"
+size = 466299
+mtime_ms = 1797685306342
+storage_uri = "gcs://replit-rams-assets-spock/rams/assets/repl:e4fc93e0-b092-4954-b850-ecd16c5a49a2/b4a4f8ab-74e6-4cdc-864f-1d864015cf4d/8c9099b4-273e-4758-831a-7f4b77d6eb95"
+storage_version_token = "1797685334082879"
+content_type = "application/octet-stream"
+
+[[outputs]]
+id = "YTFJ4SUDQQ432KWytFHnS"
+uri = "file://generated-artifacts/home-390x664.png"
+type = "image"
+title = "Home — 390 × 664"
+description = "Verified Home screen at the requested mobile viewport."
+logical_id = "d0d49d17-95c3-408b-92ba-d262a3e14159"
+content_hash = "sha256:87eb2d52f4824f8af51694fb4885e851c88bd63a4aeaea4bf41af7a2a208f3ab"
+size = 64042
+mtime_ms = 1797694119722
+storage_uri = "gcs://replit-rams-assets-spock/rams/assets/repl:e4fc93e0-b092-4954-b850-ecd16c5a49a2/d0d49d17-95c3-408b-92ba-d262a3e14159/c58a90cd-0abf-42b6-a192-7c9fca3e7e9e"
+storage_version_token = "1797694330880377"
+content_type = "image/png"
+
+[[outputs]]
+id = "4SyvRXYlkzDQ-DZjt-lGS"
+uri = "file://generated-artifacts/league-390x664.png"
+type = "image"
+title = "League — 390 × 664"
+description = "Verified League screen at the requested mobile viewport."
+logical_id = "8af4821b-8b45-4611-b37b-02c1ff6f8211"
+content_hash = "sha256:f6d246745fefe578ccf1a45e076bdfa2f167f315bfccc71cd894a6b8936f2b32"
+size = 60069
+mtime_ms = 1797694119774
+storage_uri = "gcs://replit-rams-assets-spock/rams/assets/repl:e4fc93e0-b092-4954-b850-ecd16c5a49a2/8af4821b-8b45-4611-b37b-02c1ff6f8211/caa00620-eda8-426a-88a2-1559506597b3"
+storage_version_token = "1797694331471476"
+content_type = "image/png"
+
+[[outputs]]
+id = "HjUJrjPXPRG4af4uHgXKI"
+uri = "file://generated-artifacts/grassroots-fc-part2-screenshots.zip"
+type = "unspecified"
+title = "All 39 Grassroots FC screenshots"
+description = "Clean static build screenshots at 390×664, including management, season review, transfers, and club creation."
+logical_id = "f5b2dc1b-1b0a-49bc-8ce6-e57c9be06b57"
+content_hash = "sha256:ae0e6964c018a1a9241383ac23592d09d5a8bbc02ecd79587f041ead2adff20c"
+size = 2286116
+mtime_ms = 1797720027149
+storage_uri = "gcs://replit-rams-assets-spock/rams/assets/repl:e4fc93e0-b092-4954-b850-ecd16c5a49a2/f5b2dc1b-1b0a-49bc-8ce6-e57c9be06b57/b6b54654-ee1d-4230-93dd-b701cc5447a5"
+storage_version_token = "1797720103602460"
+content_type = "application/octet-stream"
+
+[[outputs]]
+id = "FsjvghL8QzDCuO9xdqiOm"
+uri = "file://generated-artifacts/grassroots-fc-part2-screenshots/management/01-home.png"
+type = "image"
+title = "Home · 390×664"
+description = "Compact Home screen from the clean browser run."
+logical_id = "10b7f0a6-8161-4270-a621-ae1a253f4f73"
+content_hash = "sha256:f8b464394982c92acde53f6d3b3d48d7a3b2aefa4212cb8867f8e81c946222e1"
+size = 56939
+mtime_ms = 1797719956177
+storage_uri = "gcs://replit-rams-assets-spock/rams/assets/repl:e4fc93e0-b092-4954-b850-ecd16c5a49a2/10b7f0a6-8161-4270-a621-ae1a253f4f73/dc47aeb9-b359-4dc3-8258-910559484c1b"
+storage_version_token = "1797720104234691"
+content_type = "image/png"
+
+[[outputs]]
+id = "yxMa7wmoboNk7hY4S_AMH"
+uri = "file://generated-artifacts/grassroots-fc-part2-screenshots/management/02-match-preview.png"
+type = "image"
+title = "Match preview · 390×664"
+description = "Compact Match screen from the clean browser run."
+logical_id = "91dcd9ef-ea9b-4253-bb07-49ba98b18f3a"
+content_hash = "sha256:0457c70fb6b75560575129b71b5a69a648dc66bb7c0e621022dd736a47e5d6d9"
+size = 70427
+mtime_ms = 1797719958481
+storage_uri = "gcs://replit-rams-assets-spock/rams/assets/repl:e4fc93e0-b092-4954-b850-ecd16c5a49a2/91dcd9ef-ea9b-4253-bb07-49ba98b18f3a/d3d68273-4bf7-4df3-a910-42f098d84645"
+storage_version_token = "1797720104838024"
+content_type = "image/png"
+
+[[outputs]]
+id = "_tjCbaKixMQVs78oLYcZB"
+uri = "file://generated-artifacts/grassroots-fc-part2-screenshots/management/03-club-dashboard.png"
+type = "image"
+title = "Club · 390×664"
+description = "Compact Club dashboard from the clean browser run."
+logical_id = "86f3c64d-b39a-4395-b5ab-0b883f34cc10"
+content_hash = "sha256:995606ca30dcb59435ce376d6501a45a02044a2625253f2001094c3230bec5ba"
+size = 47463
+mtime_ms = 1797719959561
+storage_uri = "gcs://replit-rams-assets-spock/rams/assets/repl:e4fc93e0-b092-4954-b850-ecd16c5a49a2/86f3c64d-b39a-4395-b5ab-0b883f34cc10/e227abdf-b4a7-411c-9876-09aa1ff1cf57"
+storage_version_token = "1797720105392370"
+content_type = "image/png"
+
+[[outputs]]
+id = "vowtoi8BulBxxpZKnEplQ"
+uri = "file://generated-artifacts/grassroots-fc-part2-screenshots/management/04-squad.png"
+type = "image"
+title = "Squad · 390×664"
+description = "Compact Squad screen from the clean browser run."
+logical_id = "b6bd9283-debf-4b0e-82f5-d0923b9446bb"
+content_hash = "sha256:964a9aec2eae4f22793b3ee7d0c8f8240ba19426dce988a952248320c03837a6"
+size = 55436
+mtime_ms = 1797719960621
+storage_uri = "gcs://replit-rams-assets-spock/rams/assets/repl:e4fc93e0-b092-4954-b850-ecd16c5a49a2/b6bd9283-debf-4b0e-82f5-d0923b9446bb/f62fc224-6f8f-4e30-87b3-03c5b27d0a69"
+storage_version_token = "1797720105959444"
+content_type = "image/png"
+
+[[outputs]]
+id = "nyPFbTUChrfyd7nXGJC6q"
+uri = "file://generated-artifacts/grassroots-fc-part2-screenshots/management/05-league.png"
+type = "image"
+title = "League · 390×664"
+description = "Compact League table from the clean browser run."
+logical_id = "55260352-5235-4b39-8567-e7088bb3e4b6"
+content_hash = "sha256:2cf0c811faae03bbec9067b5c13cbc6700d790d82b7f1e18fb6dcf87b870b1b4"
+size = 55853
+mtime_ms = 1797719964369
+storage_uri = "gcs://replit-rams-assets-spock/rams/assets/repl:e4fc93e0-b092-4954-b850-ecd16c5a49a2/55260352-5235-4b39-8567-e7088bb3e4b6/b26a1638-fed1-41d9-b379-23018463c506"
+storage_version_token = "1797720106501050"
+content_type = "image/png"
+
+[[outputs]]
+id = "R0YVvfkI9qGqgesTdJUnh"
+uri = "file://generated-artifacts/grassroots-fc-part2-screenshots/management/06-academy.png"
+type = "image"
+title = "Academy · 390×664"
+description = "Compact Academy screen from the clean browser run."
+logical_id = "fa3db44e-244a-44d7-a7d2-d88cc7acb428"
+content_hash = "sha256:92d7f5c6890a50217a780dbe248ec3bd2dbff7815acbb1d54176e82e344b2459"
+size = 58068
+mtime_ms = 1797719961713
+storage_uri = "gcs://replit-rams-assets-spock/rams/assets/repl:e4fc93e0-b092-4954-b850-ecd16c5a49a2/fa3db44e-244a-44d7-a7d2-d88cc7acb428/ef12d4db-a69f-49ff-a22a-5cb1de0a50bb"
+storage_version_token = "1797720107054529"
+content_type = "image/png"
+
+[[outputs]]
+id = "i-axmb2qmvAcokg87iBXk"
+uri = "file://generated-artifacts/grassroots-fc-part2-screenshots/management/07-transfers.png"
+type = "image"
+title = "Transfers · 390×664"
+description = "Compact Transfers screen from the clean browser run."
+logical_id = "bbae194a-e267-426d-b87a-834a2d10e564"
+content_hash = "sha256:430e6ebf5ec9f2580c125b70ffc2ddc982c3b3f002583053efeeb61d3931104e"
+size = 54473
+mtime_ms = 1797719963277
+storage_uri = "gcs://replit-rams-assets-spock/rams/assets/repl:e4fc93e0-b092-4954-b850-ecd16c5a49a2/bbae194a-e267-426d-b87a-834a2d10e564/4e420bd5-c1f8-4d58-b8b9-4541ec9a924b"
+storage_version_token = "1797720107689186"
+content_type = "image/png"
+
+[[outputs]]
+id = "bhPsQyuqmsLtfvp-s-qCR"
+uri = "file://generated-artifacts/grassroots-fc-part2-screenshots/club-creation/07-review.png"
+type = "image"
+title = "Club creation review · 390×664"
+description = "Final club review step from the clean browser run."
+logical_id = "dad71b28-de83-4ea2-9cab-6c5bde56c970"
+content_hash = "sha256:ed46d4b46b78d591a00c1828553b4a1b5328b5e04b2f1974f5b4f8e17550687f"
+size = 73336
+mtime_ms = 1797719922521
+storage_uri = "gcs://replit-rams-assets-spock/rams/assets/repl:e4fc93e0-b092-4954-b850-ecd16c5a49a2/dad71b28-de83-4ea2-9cab-6c5bde56c970/b5da7bd7-10f2-4c0e-bfa7-786869ab06b7"
+storage_version_token = "1797720108229664"
+content_type = "image/png"
+
+[[outputs]]
+id = "Cy2ShqAF-OOmUSYhOADoF"
+uri = "file://generated-artifacts/grassroots-fc-part2-screenshots/club-creation/match-preview-with-club-kits.png"
+type = "image"
+title = "Match preview with club kits · 390×664"
+description = "Match screen with the created club's realistic kits."
+logical_id = "477ec2a1-9249-4665-8656-f6c75e279fb3"
+content_hash = "sha256:0b44d492e1638801c7880f7e0ac0aa0dd0ef49751f001f4081a02c614802fd65"
+size = 69689
+mtime_ms = 1797719926753
+storage_uri = "gcs://replit-rams-assets-spock/rams/assets/repl:e4fc93e0-b092-4954-b850-ecd16c5a49a2/477ec2a1-9249-4665-8656-f6c75e279fb3/3e8115da-f327-4918-bd05-20a36a676700"
+storage_version_token = "1797720108761706"
+content_type = "image/png"
+
+[[outputs]]
+id = "N-jfB3tWnbunHptbGzT8l"
+uri = "file://generated-artifacts/club-creation-screenshots.zip"
+type = "unspecified"
+title = "Final club creation screenshots"
+description = "12 screenshots at 390×664, re-captured after aligning the compact SVG patterns to the shirt crop."
+logical_id = "5a48d853-572f-4f7b-bc1e-891d9a3fa4e9"
+content_hash = "sha256:ebaf499642d92279dd9eab265b8e7d427aed71a57d1a47145b35ddc540b193f8"
+size = 943474
+mtime_ms = 1797819598789
+storage_uri = "gcs://replit-rams-assets-spock/rams/assets/repl:e4fc93e0-b092-4954-b850-ecd16c5a49a2/5a48d853-572f-4f7b-bc1e-891d9a3fa4e9/1cb82d4f-6355-461c-ba67-1ded536f7e24"
+storage_version_token = "1797819603672258"
+content_type = "application/octet-stream"
+
+[[outputs]]
+id = "yUTD_AarW2cAf-Bse6kVD"
+uri = "file://generated-artifacts/grassroots-fc-redesigned-screenshots-390x664.zip"
+type = "unspecified"
+title = "Grassroots FC redesigned screens"
+description = "62 Playwright screenshots from the clean static build at 390×664, grouped by screen and flow."
+logical_id = "eb5acfb5-b1fe-44b6-940f-f2bf81a68a05"
+content_hash = "sha256:cb9a401ac622414581c3978d534bbd907c598afad18785f1e99614946b13a942"
+size = 4750711
+mtime_ms = 1797896529226
+storage_uri = "gcs://replit-rams-assets-spock/rams/assets/repl:e4fc93e0-b092-4954-b850-ecd16c5a49a2/eb5acfb5-b1fe-44b6-940f-f2bf81a68a05/0f31e469-5337-485d-9b51-3c06f4d4ad23"
+storage_version_token = "1797896541332616"
+content_type = "application/octet-stream"
+
+[[outputs]]
+id = "TSOgF5_BRH1XuL72HWAvm"
+uri = "file://generated-artifacts/grassroots-fc-screenshots.zip"
+type = "unspecified"
+title = "Grassroots FC screen captures"
+description = "67 PNG screenshots, including the updated ground markers and the single selected-building label state."
+logical_id = "733a2ac5-1e46-4ade-9c88-a493d5ef9989"
+content_hash = "sha256:402651e2b3eee30845e1fca6ab5daa057204dcd2baa52354beead332a982f2a3"
+size = 5719736
+mtime_ms = 1797957781214
+storage_uri = "gcs://replit-rams-assets-spock/rams/assets/repl:e4fc93e0-b092-4954-b850-ecd16c5a49a2/733a2ac5-1e46-4ade-9c88-a493d5ef9989/e84f3721-0acd-4f71-a9fb-5181f8fdedf2"
+storage_version_token = "1797958418334426"
+content_type = "application/octet-stream"
+
+[[outputs]]
+id = "Wb2bKsJgdYUv1C4f2sSXG"
+uri = "file://generated-artifacts/grassroots-fc-before-after-screenshots.zip"
+type = "unspecified"
+title = "Grassroots FC stadium and screen screenshots"
+description = "67 earlier and 73 current screenshots. Includes the stadium style viewer, uncropped ground screens, building labels, and a dragged Place dots state."
+logical_id = "a0284653-b36d-4676-93ad-4990585c9791"
+content_hash = "sha256:76ee79981c3d3dda9b8d717c30dedea5e97c929451e6937e7ab83895f5b86527"
+size = 12210427
+mtime_ms = 1798028807721
+storage_uri = "gcs://replit-rams-assets-spock/rams/assets/repl:e4fc93e0-b092-4954-b850-ecd16c5a49a2/a0284653-b36d-4676-93ad-4990585c9791/f7a5bb46-425f-44e5-bc19-14af28d76eed"
+storage_version_token = "1798028857809946"
+content_type = "application/octet-stream"

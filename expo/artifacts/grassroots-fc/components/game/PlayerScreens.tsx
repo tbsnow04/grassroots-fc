@@ -115,7 +115,7 @@ export function PlayerScreens({game,playerId,mode,onModeChange,onClose,act}:{
     });
     if(ok) {
       if(freeAgent)onClose();
-      else setFeedback(`£${offerFee.toLocaleString('en-GB')} offer sent. The club replies after the next round.`);
+      else setFeedback(`£${offerFee.toLocaleString('en-GB')} offer sent. The club replies after the next matchday.`);
     }
   };
   const submitPreContractOffer=()=>{
@@ -200,7 +200,7 @@ export function PlayerScreens({game,playerId,mode,onModeChange,onClose,act}:{
               <Button title="Submit offer" id="market-submit-offer"
                 disabled={!canSubmitTransferOffer(game,player.id)||game.cash<0}
                 onPress={sendMarketOffer}/>
-              <Note>The club replies after the next round. If accepted, you then agree wages and contract length.</Note>
+              <Note>The club replies after the next matchday. If accepted, you then agree wages and contract length.</Note>
             </View>}
           {targetClub&&game.round>=8&&player.contract.endSeason===game.season&&!existingPreContract&&
             <View style={styles.marketOffer}>

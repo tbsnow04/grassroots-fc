@@ -240,6 +240,7 @@ export interface GameState {
   leagues: DivisionState[]; market: MarketPlayer[]; listings: Listing[];freeAgents:Player[];shortlist:number[];
   transferBids:TransferBid[];incomingBids:IncomingBid[];preContracts:PreContract[];
   ledger: LedgerEntry[]; lastMatch: MatchResult | null; lastRound: MatchResult[];
+  recentResults?:MatchResult[];
   pendingRound?:PendingRoundState;
   academy:YouthAcademy;
   objectives:SeasonObjectives;

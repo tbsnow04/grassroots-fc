@@ -63,6 +63,15 @@ test('save round-trip preserves RNG and the next round; invalid saves are reject
   const corrupt=JSON.parse(JSON.stringify(game));corrupt.clubs[1].squad[0].id=corrupt.clubs[0].squad[0].id;
   assert.throws(()=>parseSave(JSON.stringify(corrupt)));
 });
+test('recent own-club results persist the latest three matchdays',()=>{
+  const game=createGame(51_209);
+  for(let matchday=0;matchday<5;matchday++)playRound(game,true);
+  assert.equal(game.recentResults?.length,3);
+  assert.deepEqual(game.recentResults?.at(-1),game.lastMatch);
+  assert.ok(game.recentResults?.every(result=>
+    result.homeId===game.ownClubId||result.awayId===game.ownClubId));
+  assert.deepEqual(parseSave(JSON.stringify(game)).recentResults,game.recentResults);
+});
 test('free-agent signings and sales preserve squad identities and update cash',()=>{
   const game=createGame();game.cash=10000000;ownClub(game).squad.pop();
   const source=game.clubs.find(club=>club.id!==game.ownClubId)!;

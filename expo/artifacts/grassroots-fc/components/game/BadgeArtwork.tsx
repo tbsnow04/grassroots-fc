@@ -1,7 +1,7 @@
 import React from 'react';
 import { Image, StyleSheet, View } from 'react-native';
 import { SvgXml } from 'react-native-svg';
-import { badgeSvg, isBadgeEmblemSymbol } from '@/game/clubIdentity';
+import { badgeSvg, COLOURS, isBadgeEmblemSymbol } from '@/game/clubIdentity';
 import type { Badge } from '@/game/clubIdentity';
 import { badgeEmblemImageSource } from './emblemAssets';
 
@@ -19,6 +19,13 @@ export function BadgeArtwork({
   testID?: string;
 }) {
   const emblem = isBadgeEmblemSymbol(badge.symbol) ? badgeEmblemImageSource(badge.symbol) : undefined;
+  const emblemLayout=small
+    ?styles.smallEmblem
+    :badge.shape==='roundel'
+      ?styles.roundelEmblem
+      :badge.shape==='crest'
+        ?styles.crestEmblem
+        :styles.emblem;
   return (
     <View
       testID={testID}
@@ -33,7 +40,7 @@ export function BadgeArtwork({
           pointerEvents="none"
           source={emblem}
           resizeMode="contain"
-          style={[small ? styles.smallEmblem : styles.emblem, { tintColor: badge.metal }]}
+          style={[emblemLayout, { tintColor: badge.shape==='roundel'?COLOURS.navy:badge.metal }]}
         />
       )}
     </View>
@@ -46,16 +53,30 @@ const styles = StyleSheet.create({
   },
   emblem: {
     position: 'absolute',
-    left: '31%',
-    top: '25%',
-    width: '38%',
-    height: '30%',
+    left: '20%',
+    top: '18%',
+    width: '60%',
+    height: '50%',
+  },
+  crestEmblem: {
+    position: 'absolute',
+    left: '22%',
+    top: '19%',
+    width: '56%',
+    height: '38%',
+  },
+  roundelEmblem: {
+    position: 'absolute',
+    left: '27%',
+    top: '22.5%',
+    width: '46%',
+    height: '55%',
   },
   smallEmblem: {
     position: 'absolute',
-    left: '25%',
-    top: '28%',
-    width: '50%',
-    height: '40%',
+    left: '22%',
+    top: '22%',
+    width: '56%',
+    height: '45%',
   },
 });
