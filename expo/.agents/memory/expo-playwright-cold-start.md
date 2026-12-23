@@ -3,8 +3,8 @@ name: Expo Playwright cold starts
 description: Distinguish transient first-route timing from app regressions after Metro restarts.
 ---
 
-A newly restarted Expo workflow may spend roughly 20 seconds bundling its first web page. The first Playwright test can reach its timeout before the route hydrates, then pass immediately after the bundle warms.
+A newly restarted Expo workflow may spend roughly 20–30 seconds bundling its first web page. Browser snapshots can time out or capture a blank page before Metro and the app finish hydrating; the same route renders after the bundle warms. Keep a visible loading state while fonts load instead of returning a blank root.
 
-**Why:** the season-review work produced one cold-start timeout in the first club-creation test; the isolated rerun and the complete mobile suite both passed without code changes.
+**Why:** the season-review work first showed a cold-start timeout, and a later preview captured white during initial loading; direct browser checks rendered the route after Metro warmed.
 
-**How to apply:** if the first browser test fails only after restarting Metro, check the workflow is serving and rerun that test once before changing app code or increasing test timeouts globally.
+**How to apply:** if the first browser test or snapshot fails after restarting Metro, check the Expo status endpoint, allow the initial bundle to finish, then verify the rendered route. Avoid changing global test timeouts when warm runs succeed.

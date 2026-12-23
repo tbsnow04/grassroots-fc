@@ -1,9 +1,11 @@
 import React, { useEffect } from 'react';
+import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { KeyboardProvider } from 'react-native-keyboard-controller';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { ErrorBoundary } from '@/components/ErrorBoundary';
+import colors from '@/constants/colors';
 import {
   Inter_400Regular,
   Inter_500Medium,
@@ -47,7 +49,15 @@ export default function RootLayout() {
     }
   }, [fontsLoaded, fontError]);
 
-  if (!fontsLoaded && !fontError) return null;
+  if (!fontsLoaded && !fontError) {
+    return (
+      <View style={styles.loading}>
+        <Text style={styles.loadingTitle}>Grassroots FC</Text>
+        <ActivityIndicator color={colors.light.accent} />
+        <Text style={styles.loadingMessage}>Loading Grassroots FC…</Text>
+      </View>
+    );
+  }
 
   return (
     <SafeAreaProvider>
@@ -63,3 +73,22 @@ export default function RootLayout() {
     </SafeAreaProvider>
   );
 }
+
+const styles = StyleSheet.create({
+  loading: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 12,
+    backgroundColor: colors.light.background,
+  },
+  loadingTitle: {
+    color: colors.light.primary,
+    fontSize: 24,
+    fontWeight: '700',
+  },
+  loadingMessage: {
+    color: colors.light.mutedForeground,
+    fontSize: 14,
+  },
+});
